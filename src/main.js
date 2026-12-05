@@ -18,25 +18,37 @@
   // dano por golpe, espera entre golpes (segundos), alcance (metros), distancia = atira de longe
   var ARMAS = [
     { id: 'graveto', nome: 'Graveto', icone: '🪵', preco: 0, dano: 5, espera: 0.55, alcance: 1.8, cor: 0x8b5a2b, modelo: 'pau' },
+    { id: 'adaga', nome: 'Adaga', icone: '🔪', preco: 90, dano: 11, espera: 0.32, alcance: 1.6, cor: 0xcfd8dc, modelo: 'espada', curta: true },
     { id: 'espada-madeira', nome: 'Espada de madeira', icone: '🗡️', preco: 40, dano: 8, espera: 0.55, alcance: 2.0, cor: 0xc08a4a, modelo: 'espada' },
     { id: 'espada-ferro', nome: 'Espada de ferro', icone: '⚔️', preco: 180, dano: 17, espera: 0.5, alcance: 2.1, cor: 0xcfd8dc, modelo: 'espada' },
     { id: 'machado', nome: 'Machado', icone: '🪓', preco: 500, dano: 34, espera: 0.75, alcance: 2.2, cor: 0x90a4ae, modelo: 'machado' },
+    { id: 'besta', nome: 'Besta', icone: '🎯', preco: 700, dano: 30, espera: 0.8, alcance: 24, distancia: true, cor: 0x8b5a2b, modelo: 'besta', tiro: 0xfff1c1 },
     { id: 'arco', nome: 'Arco e flecha', icone: '🏹', preco: 1100, dano: 38, espera: 0.6, alcance: 22, distancia: true, cor: 0xa1662f, modelo: 'arco', tiro: 0xfff1c1 },
+    { id: 'machado-duplo', nome: 'Machado duplo', icone: '🪓', preco: 1600, dano: 60, espera: 0.8, alcance: 2.3, cor: 0x90a4ae, modelo: 'machado', duplo: true },
     { id: 'lanca', nome: 'Lança de prata', icone: '🔱', preco: 2400, dano: 85, espera: 0.6, alcance: 3.2, cor: 0xe0f2fe, modelo: 'lanca' },
+    { id: 'tridente', nome: 'Tridente', icone: '🔱', preco: 3500, dano: 100, espera: 0.6, alcance: 3.4, cor: 0x38bdf8, modelo: 'lanca', tridente: true },
     { id: 'varinha-gelo', nome: 'Varinha de gelo', icone: '❄️', preco: 5500, dano: 115, espera: 0.55, alcance: 24, distancia: true, gelo: true, cor: 0x7dd3fc, modelo: 'varinha', tiro: 0x3aa0ff },
+    { id: 'cajado-raio', nome: 'Cajado do raio', icone: '🌩️', preco: 8000, dano: 170, espera: 0.5, alcance: 26, distancia: true, cor: 0xfde047, modelo: 'varinha', tiro: 0xfff176 },
     { id: 'espada-fogo', nome: 'Espada de fogo', icone: '🔥', preco: 12000, dano: 290, espera: 0.5, alcance: 2.4, cor: 0xff7a1a, modelo: 'espada', brilha: true },
+    { id: 'foice-sombria', nome: 'Foice sombria', icone: '🌙', preco: 18000, dano: 420, espera: 0.6, alcance: 2.8, cor: 0xa855f7, modelo: 'foice', brilha: true },
     { id: 'martelo-trovao', nome: 'Martelo do trovão', icone: '⚡', preco: 27000, dano: 580, espera: 0.65, alcance: 2.6, cor: 0xfacc15, modelo: 'martelo', brilha: true },
-    { id: 'lamina-estelar', nome: 'Lâmina estelar', icone: '🌟', preco: 65000, dano: 1050, espera: 0.45, alcance: 26, distancia: true, cor: 0xe879f9, modelo: 'espada', brilha: true, tiro: 0xf5d0fe }
+    { id: 'espada-cristal', nome: 'Espada de cristal', icone: '💠', preco: 40000, dano: 800, espera: 0.45, alcance: 2.5, cor: 0x67e8f9, modelo: 'espada', brilha: true },
+    { id: 'lamina-estelar', nome: 'Lâmina estelar', icone: '🌟', preco: 65000, dano: 1050, espera: 0.45, alcance: 26, distancia: true, cor: 0xe879f9, modelo: 'espada', brilha: true, tiro: 0xf5d0fe },
+    { id: 'arco-fogo', nome: 'Arco de fogo', icone: '☄️', preco: 95000, dano: 1500, espera: 0.5, alcance: 28, distancia: true, cor: 0xff7a1a, modelo: 'arco', fogo: true, tiro: 0xff8a1e }
   ];
   // defesa = parte do dano que a armadura segura; vida = vida extra
   var ARMADURAS = [
     { id: 'roupa', nome: 'Roupa comum', icone: '👕', preco: 0, defesa: 0, vida: 0, cor: 0x3b82f6 },
     { id: 'couro', nome: 'Armadura de couro', icone: '🦺', preco: 70, defesa: 0.10, vida: 15, cor: 0x8a5a2b },
     { id: 'malha', nome: 'Cota de malha', icone: '⛓️', preco: 350, defesa: 0.20, vida: 40, cor: 0xb8c0c8, metal: true },
+    { id: 'osso', nome: 'Armadura de osso', icone: '🦴', preco: 700, defesa: 0.25, vida: 70, cor: 0xe7e5e4 },
     { id: 'ferro', nome: 'Armadura de ferro', icone: '🛡️', preco: 1200, defesa: 0.30, vida: 110, cor: 0x7b8794, metal: true },
+    { id: 'escamas', nome: 'Armadura de escamas', icone: '🐊', preco: 2500, defesa: 0.35, vida: 190, cor: 0x15803d, metal: true },
     { id: 'ouro', nome: 'Armadura de ouro', icone: '👑', preco: 4300, defesa: 0.40, vida: 280, cor: 0xeab308, metal: true },
+    { id: 'gelo', nome: 'Armadura de gelo', icone: '🧊', preco: 8500, defesa: 0.45, vida: 450, cor: 0xbae6fd },
     { id: 'cristal', nome: 'Armadura de cristal', icone: '💎', preco: 14000, defesa: 0.50, vida: 650, cor: 0x5ee0f0 },
-    { id: 'dragao', nome: 'Armadura de dragão', icone: '🐉', preco: 42000, defesa: 0.60, vida: 1400, cor: 0xc0262d }
+    { id: 'dragao', nome: 'Armadura de dragão', icone: '🐉', preco: 42000, defesa: 0.60, vida: 1400, cor: 0xc0262d },
+    { id: 'estelar', nome: 'Armadura estelar', icone: '🌌', preco: 90000, defesa: 0.68, vida: 2600, cor: 0x7c3aed, metal: true }
   ];
   // vel em metros por segundo, r = tamanho
   var TIPOS = [
@@ -63,11 +75,32 @@
   // Defesas: você compra e coloca no campo. Muros seguram os monstros que andam; torres atiram sozinhas.
   var DEFESAS = [
     { id: 'muro-madeira', nome: 'Muro de madeira', icone: '🪵', preco: 25, tipo: 'muro', vida: 60, cor: 0x9c6b3c },
+    { id: 'espinhos', nome: 'Espinhos', icone: '🌵', preco: 60, tipo: 'armadilha', vida: 120, dano: 8, cor: 0x8a5a33 },
     { id: 'muro-pedra', nome: 'Muro de pedra', icone: '🧱', preco: 150, tipo: 'muro', vida: 260, cor: 0x9ca3af },
     { id: 'torre-flechas', nome: 'Torre de flechas', icone: '🗼', preco: 120, tipo: 'torre', vida: 80, dano: 6, espera: 0.8, alcance: 14, cor: 0xa1662f, tiro: 0xfff1c1 },
     { id: 'torre-gelo', nome: 'Torre de gelo', icone: '🧊', preco: 400, tipo: 'torre', vida: 100, dano: 9, espera: 1.0, alcance: 14, gelo: true, cor: 0x7dd3fc, tiro: 0x3aa0ff },
-    { id: 'canhao', nome: 'Canhão', icone: '💣', preco: 900, tipo: 'torre', vida: 160, dano: 40, espera: 1.6, alcance: 17, area: 2.2, cor: 0x374151, tiro: 0x222222 }
+    { id: 'muro-ferro', nome: 'Muro de ferro', icone: '🔩', preco: 600, tipo: 'muro', vida: 600, cor: 0x6b7280 },
+    { id: 'canhao', nome: 'Canhão', icone: '💣', preco: 900, tipo: 'torre', vida: 160, dano: 40, espera: 1.6, alcance: 17, area: 2.2, cor: 0x374151, tiro: 0x222222 },
+    { id: 'torre-fogo', nome: 'Torre de fogo', icone: '🔥', preco: 1800, tipo: 'torre', vida: 180, dano: 70, espera: 0.9, alcance: 15, fogo: true, cor: 0x57534e, tiro: 0xff7a1a },
+    { id: 'torre-raio', nome: 'Torre de raio', icone: '⚡', preco: 4500, tipo: 'torre', vida: 220, dano: 60, espera: 1.2, alcance: 16, raio: true, cor: 0x9ca3af, tiro: 0xfde047 }
   ];
+  // Pets: bichinhos que andam com você (um de cada vez) e dão uma ajuda. Os monstros não atacam os pets.
+  var PETS = [
+    { id: 'gatinho', nome: 'Gatinho', icone: '🐱', preco: 150, forma: 'lobo', cor: 0xf59e0b, r: 0.3, vel: 6.5, olhos: 'amarelo', vida: 1, dano: 0, espera: 1, alcance: 1, bonus: 'moedas', desc: 'Você ganha 15% mais moedas' },
+    { id: 'coelho', nome: 'Coelho', icone: '🐰', preco: 300, forma: 'lobo', cor: 0xf5f5f4, r: 0.28, vel: 6.5, orelhasLongas: true, raboCurto: true, vida: 1, dano: 0, espera: 1, alcance: 1, bonus: 'cura', desc: 'Sua vida volta aos poucos, mesmo apanhando' },
+    { id: 'coruja', nome: 'Coruja', icone: '🦉', preco: 600, forma: 'morcego', altVoo: 1.0, cor: 0x8b5a2b, r: 0.3, vel: 6.5, olhos: 'amarelo', vida: 1, dano: 0, espera: 1, alcance: 1, bonus: 'xp', desc: 'Você ganha 20% mais experiência' },
+    { id: 'cachorro', nome: 'Cachorro', icone: '🐶', preco: 1200, forma: 'lobo', cor: 0xa16207, r: 0.38, vel: 7, orelhasRedondas: true, vida: 1, dano: 12, espera: 0.8, alcance: 1.2, bonus: 'ataque', desc: 'Morde os monstros perto de você' },
+    { id: 'fenix', nome: 'Fênix', icone: '🦅', preco: 8000, forma: 'dragao', altVoo: 1.2, cor: 0xf97316, brilho: 0x7c2d12, r: 0.45, vel: 7, olhos: 'amarelo', vida: 1, dano: 40, espera: 1.1, alcance: 9, distancia: true, tiro: 0xff8a1e, bonus: 'cura', desc: 'Cospe fogo nos monstros e cura você aos poucos' }
+  ];
+  // Poções: a de vida cura; as outras dão um poder por 30 segundos
+  var POCOES = [
+    { id: 'vida', nome: 'Poção de vida', icone: '🧪', tecla: 'E', desc: 'Recupera boa parte da vida', fator: 0.4 },
+    { id: 'vida-grande', nome: 'Poção grande de vida', icone: '🍶', tecla: 'Q', desc: 'Enche a vida toda', fator: 0.8 },
+    { id: 'forca', nome: 'Poção de força', icone: '💪', tecla: 'R', desc: 'Seus golpes dão 60% mais dano por 30 segundos', fator: 0.5 },
+    { id: 'rapidez', nome: 'Poção de rapidez', icone: '💨', tecla: 'F', desc: 'Você anda 50% mais rápido por 30 segundos', fator: 0.4 },
+    { id: 'escudo', nome: 'Poção de escudo', icone: '🛡️', tecla: 'G', desc: 'Segura 35% a mais do dano por 30 segundos', fator: 0.5 }
+  ];
+  var DURACAO_POCAO = 30;
   // Ajudantes: monstros amigos que seguem você e atacam os monstros
   var AJUDANTES = [
     { id: 'geleca-amiga', nome: 'Geleca amiga', icone: '💧', preco: 100, vida: 60, dano: 4, espera: 0.9, vel: 3.5, alcance: 1.3, forma: 'geleca', cor: 0x38bdf8, r: 0.5 },
@@ -89,7 +122,7 @@
 
   // ---------- Progresso salvo (só neste aparelho; nada de dado pessoal) ----------
   var CHAVE = 'cacador-monstros-v1';
-  function novoSave() { return { moedas: 0, nivel: 1, xp: 0, armas: ['graveto'], armaduras: ['roupa'], arma: 'graveto', armadura: 'roupa', pocoes: 1, som: true, defesas: {}, ajudantes: [] }; }
+  function novoSave() { return { moedas: 0, nivel: 1, xp: 0, armas: ['graveto'], armaduras: ['roupa'], arma: 'graveto', armadura: 'roupa', pocoes: 1, som: true, defesas: {}, ajudantes: [], pocoesX: {}, pets: [], pet: null }; }
   var save = novoSave();
   try { var lido = JSON.parse(localStorage.getItem(CHAVE) || 'null'); if (lido && lido.nivel) save = Object.assign(novoSave(), lido); } catch (e) { /* sem salvar */ }
   function guardar() { if (FOTOS) return; try { localStorage.setItem(CHAVE, JSON.stringify(save)); } catch (e) { /* sem salvar */ } }
@@ -97,7 +130,13 @@
   function arma() { return acha(ARMAS, save.arma); }
   function armadura() { return acha(ARMADURAS, save.armadura); }
   function vidaMax() { return vidaBase(save.nivel) + armadura().vida; }
-  function danoArma() { return arma().dano * (1 + 0.04 * (save.nivel - 1)); }
+  function danoArma() { return arma().dano * (1 + 0.04 * (save.nivel - 1)) * (efeito('forca') ? 1.6 : 1); }
+  function efeito(nome) { return jog && jog.efeitos && jog.efeitos[nome] > 0; }
+  function defesaAtual() { return Math.min(0.85, armadura().defesa + (efeito('escudo') ? 0.35 : 0)); }
+  function petAtual() { return save.pet ? acha(PETS, save.pet) : null; }
+  function temBonus(b) { var p = petAtual(); return !!p && p.bonus === b; }
+  function qtdPocao(id) { return id === 'vida' ? save.pocoes : (save.pocoesX[id] || 0); }
+  function mudarPocao(id, d) { if (id === 'vida') save.pocoes += d; else save.pocoesX[id] = (save.pocoesX[id] || 0) + d; }
 
   // ---------- Som (só depois de um toque) ----------
   var audio = null;
@@ -750,7 +789,7 @@
       peca(G.esfera, M.brilho, r * 0.22, r * 0.1, r * 0.14, -r * 0.35, r * 1.2, r * 0.45, g);
       olhos(g, r * 0.9, r * 0.82, r); alt = r * 1.5;
     } else if (tipo.forma === 'morcego' || tipo.forma === 'dragao') {
-      var voo = new T.Group(); voo.position.y = tipo.forma === 'dragao' ? 2.1 : 1.6; voo.name = 'voo'; g.add(voo); p.voo = voo; p.vooY = voo.position.y;
+      var voo = new T.Group(); voo.position.y = tipo.altVoo || (tipo.forma === 'dragao' ? 2.1 : 1.6); voo.name = 'voo'; g.add(voo); p.voo = voo; p.vooY = voo.position.y;
       var tamAsa = tipo.forma === 'dragao' ? 2.1 : 1.7;
       if (tipo.forma === 'dragao') {
         capsula(voo, mat, r * 0.42, r * 1.6, 0, 0, 0).rotation.x = Math.PI / 2;
@@ -926,7 +965,8 @@
       if (tipo.dentes) { var disco = peca(G.cilindro, M.rosa, r * 0.17, r * 0.06, r * 0.14, 0, r * 1.55, ponta + r * 0.16, g); disco.rotation.x = Math.PI / 2; }
       else peca(G.esfera, M.preto, r * 0.075, r * 0.06, r * 0.06, 0, r * 1.6, ponta + r * 0.14, g);
       [-1, 1].forEach(function (l) {
-        if (tipo.orelhasRedondas) peca(G.esfera, mat, r * 0.17 * go, r * 0.17 * go, r * 0.07, l * r * 0.27 * go, r * 2.02, r * 1.0, g);
+        if (tipo.orelhasLongas) { var ol = capsula(g, mat, r * 0.09, r * 0.75, l * r * 0.17, r * 2.3, r * 0.95); ol.rotation.z = -l * 0.15; ol.rotation.x = -0.25; }
+        else if (tipo.orelhasRedondas) peca(G.esfera, mat, r * 0.17 * go, r * 0.17 * go, r * 0.07, l * r * 0.27 * go, r * 2.02, r * 1.0, g);
         else { var orl = peca(G.cone, mat, r * 0.14, r * 0.36, r * 0.1, l * r * 0.22, r * 2.08, r * 1.02, g); orl.rotation.z = -l * 0.25; }
         if (tipo.dentes) peca(G.cone, M.osso, r * 0.07, r * 0.35, r * 0.07, l * r * 0.2, r * 1.5, r * 1.85, g).rotation.x = Math.PI / 2.4;
       });
@@ -1146,8 +1186,9 @@
       peca(G.esfera, enfeite, 0.032, 0.032, 0.032, 0, -0.1, 0, g);
       peca(geoCil10, enfeite, 0.02, 0.18, 0.024, 0, 0.1, 0, g).rotation.z = Math.PI / 2; // guarda
       peca(G.esfera, enfeite, 0.026, 0.026, 0.026, -0.095, 0.1, 0, g); peca(G.esfera, enfeite, 0.026, 0.026, 0.026, 0.095, 0.1, 0, g);
-      peca(geoLamina, lamina, 1, 1, 1, 0, 0.115, 0, g);
-      if (!madeira && !a.brilha) peca(G.caixa, M.ferroEscuro, 0.008, 0.36, 0.013, 0, 0.33, 0, g); // sulco no meio da lâmina
+      var cl = a.curta ? 0.55 : 1; // a adaga tem a lâmina curta
+      peca(geoLamina, lamina, 1, cl, 1, 0, 0.115, 0, g);
+      if (!madeira && !a.brilha) peca(G.caixa, M.ferroEscuro, 0.008, 0.36 * cl, 0.013, 0, 0.115 + 0.215 * cl, 0, g); // sulco no meio da lâmina
       if (a.brilha) armaBrilha = { sprite: brilhoSprite(a.cor, 0.16, 0.7, 0, 0.4, g), mat: lamina };
       if (a.distancia) { estilo = 'tiro'; rot = [-1.05, 0, 0.12]; }
     } else if (a.modelo === 'machado') {
@@ -1155,12 +1196,14 @@
       var forma = new T.Shape(); forma.moveTo(0, -0.05); forma.lineTo(0.07, -0.088); forma.quadraticCurveTo(0.21, 0, 0.07, 0.088); forma.lineTo(0, 0.05); forma.lineTo(0, -0.05);
       var geoMach = new T.ExtrudeGeometry(forma, { depth: 0.02, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 1 }); geoMach.translate(0, 0, -0.01);
       var cab = new T.Mesh(geoMach, M.ferro); cab.position.set(-0.012, 0.47, 0); cab.rotation.y = Math.PI; g.add(cab); // o fio fica para o lado do golpe
+      if (a.duplo) { var cab2 = new T.Mesh(geoMach, M.ferro); cab2.position.set(0.012, 0.47, 0); g.add(cab2); } // machado duplo: lâmina dos dois lados
       peca(G.caixa, M.ferroEscuro, 0.055, 0.11, 0.042, 0, 0.47, 0, g);
     } else if (a.modelo === 'arco') {
       estilo = 'arco'; rot = [0.04, 0, 0.12];
       var R = 0.32, ini = Math.PI * 0.56, comp = Math.PI * 0.88, xs = R * Math.cos(ini), hs = R * Math.sin(ini);
       var arcoG = new T.Group(); arcoG.rotation.y = -Math.PI / 2; arcoG.position.z = R; g.add(arcoG); // a curva fica para a frente, a corda do seu lado e o cabo na mão
-      var corpo = new T.Mesh(new T.TorusGeometry(R, 0.014, 6, 30, comp), M.madeiraClara); corpo.rotation.z = ini; arcoG.add(corpo);
+      var corpo = new T.Mesh(new T.TorusGeometry(R, 0.014, 6, 30, comp), a.fogo ? brilhante(a.cor, 1.3) : M.madeiraClara); corpo.rotation.z = ini; arcoG.add(corpo);
+      if (a.fogo) armaBrilha = { sprite: brilhoSprite(a.cor, 0.5, 0.18, -R, 0, arcoG), mat: corpo.material };
       peca(G.cilindro, toon(0xf5f0e0), 0.0025, hs * 2, 0.0025, xs, 0, 0, arcoG);
       peca(G.cilindro, M.couro, 0.02, 0.09, 0.02, -R, 0, 0, arcoG);
       flechaNoArco = new T.Group(); flechaNoArco.position.y = 0.035; arcoG.add(flechaNoArco);
@@ -1173,7 +1216,11 @@
       estilo = 'estocada'; rot = [-1.02, 0, 0.18];
       peca(G.cilindro, M.madeiraClara, 0.026, 1.0, 0.026, 0, 0.22, 0, g); caboEnrolado(g, -0.08, 0.08, 0.028);
       peca(G.cilindro, M.ouro, 0.03, 0.05, 0.03, 0, 0.72, 0, g);
-      peca(geoPontaLanca, M.ferro, 1, 1, 1, 0, 0.74, 0, g);
+      if (a.tridente) { // três pontas
+        var ferroT = metal(a.cor, 0.25);
+        peca(G.caixa, ferroT, 0.15, 0.025, 0.025, 0, 0.77, 0, g);
+        [-0.065, 0, 0.065].forEach(function (x) { peca(G.cilindro, ferroT, 0.01, 0.12, 0.01, x, 0.83, 0, g); peca(G4, ferroT, 0.02, 0.09, 0.008, x, 0.93, 0, g); });
+      } else peca(geoPontaLanca, M.ferro, 1, 1, 1, 0, 0.74, 0, g);
     } else if (a.modelo === 'varinha') {
       estilo = 'tiro'; rot = [-1.0, 0, 0.12];
       peca(new T.CylinderGeometry(0.8, 1, 1, 10), M.madeira, 0.015, 0.42, 0.015, 0, 0.12, 0, g); caboEnrolado(g, -0.06, 0.05, 0.017);
@@ -1181,6 +1228,22 @@
       var cristal = brilhante(a.cor, 1.6);
       peca(G.octa, cristal, 0.04, 0.075, 0.04, 0, 0.4, 0, g);
       armaBrilha = { sprite: brilhoSprite(a.cor, 0.28, 0.28, 0, 0.4, g), mat: cristal };
+    } else if (a.modelo === 'besta') { // besta: coronha para a frente, arco atravessado e o virote no meio
+      estilo = 'tiro'; rot = [-1.0, 0, 0.12];
+      peca(geoBloco, M.madeira, 0.045, 0.5, 0.05, 0, 0.17, 0, g);
+      var arcoB = new T.Mesh(new T.TorusGeometry(0.2, 0.013, 6, 18, Math.PI * 0.8), M.madeiraClara); arcoB.rotation.z = Math.PI * 0.1; arcoB.position.y = 0.21; g.add(arcoB);
+      peca(G.cilindro, toon(0xf5f0e0), 0.003, 0.38, 0.003, 0, 0.27, 0, g).rotation.z = Math.PI / 2;
+      peca(G.cilindro, M.madeiraClara, 0.008, 0.34, 0.008, 0, 0.3, 0.03, g);
+      peca(G4, M.ferro, 0.018, 0.06, 0.007, 0, 0.5, 0.03, g);
+      peca(G.caixa, M.ferroEscuro, 0.02, 0.05, 0.03, 0, 0.0, -0.035, g); // gatilho
+    } else if (a.modelo === 'foice') { // foice: cabo comprido e lâmina curva para o lado do golpe
+      peca(G.cilindro, M.madeira, 0.022, 0.9, 0.022, 0, 0.3, 0, g); caboEnrolado(g, -0.1, 0.05, 0.025);
+      var fs = new T.Shape(); fs.moveTo(0, 0.03); fs.quadraticCurveTo(0.24, 0.1, 0.4, -0.12); fs.quadraticCurveTo(0.22, -0.02, 0, -0.03); fs.lineTo(0, 0.03);
+      var geoFoice = new T.ExtrudeGeometry(fs, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.006, bevelSegments: 1 }); geoFoice.translate(0, 0, -0.004);
+      var laminaF = brilhante(a.cor, 0.9);
+      var fo = new T.Mesh(geoFoice, laminaF); fo.position.set(0, 0.74, 0); fo.rotation.y = Math.PI; g.add(fo);
+      peca(G.caixa, M.ferroEscuro, 0.05, 0.07, 0.04, 0, 0.74, 0, g);
+      armaBrilha = { sprite: brilhoSprite(a.cor, 0.45, 0.22, -0.2, 0.7, g), mat: laminaF };
     } else if (a.modelo === 'martelo') {
       peca(G.cilindro, M.madeira, 0.026, 0.62, 0.026, 0, 0.19, 0, g); caboEnrolado(g, -0.1, 0.06, 0.03);
       var cabeca = a.brilha ? texturizar(metal(a.cor, 0.3, 0x4a3000), 'metal', 1, 1, 0.25) : M.ferro;
@@ -1246,7 +1309,7 @@
     });
   }
 
-  function novoJogador() { jog = { x: 0, z: 0, yaw: 0, pitch: 0, vida: vidaMax(), espera: 0, golpe: 0, semDano: 0, passo: 0, andando: false }; }
+  function novoJogador() { jog = { x: 0, z: 0, yaw: 0, pitch: 0, vida: vidaMax(), espera: 0, golpe: 0, semDano: 0, passo: 0, andando: false, efeitos: {} }; }
   function tirarMonstro(m) { scene.remove(m.modelo.grupo); m.modelo.mat.dispose(); }
   function limparCampo() {
     monstros.forEach(tirarMonstro);
@@ -1364,6 +1427,34 @@
       cabeca = new T.Group(); cabeca.position.y = 2.15; g.add(cabeca);
       var cristal = brilhante(0x7dd3fc, 1.4); peca(G.octa, cristal, 0.26, 0.42, 0.26, 0, 0, 0, cabeca);
       var bs = new T.Sprite(new T.SpriteMaterial({ map: texPonto, color: 0x38a8ff, depthWrite: false, transparent: true, opacity: 0.55, toneMapped: false })); bs.scale.set(1.2, 1.2, 1); cabeca.add(bs);
+    } else if (def.id === 'espinhos') { // tábua no chão com espinhos de ferro
+      mat = texturizar(realceCenario(facetado(0x8a5a33)), 'madeira', 2, 2, 0.7);
+      peca(geoBloco, mat, 1.7, 0.1, 1.7, 0, 0.05, 0, g);
+      var esp = []; for (var ex = 0; ex < 5; ex++) for (var ez = 0; ez < 5; ez++) esp.push([-0.64 + ex * 0.32, 0.26, -0.64 + ez * 0.32, 0.07, 0.34, 0.07, ex + ez, 0, 0.85 + ((ex * 3 + ez) % 3) * 0.08]);
+      blocos(new T.ConeGeometry(1, 1, 6), M.ferro, esp);
+    } else if (def.id === 'muro-ferro') { // chapas de ferro com rebites e pontas em cima
+      mat = texturizar(new T.MeshStandardMaterial({ color: 0x8b95a3, metalness: 0.8, roughness: 0.45, envMap: envMapa, envMapIntensity: 0.9 }), 'metal', 2, 1, 0.3);
+      blocos(geoBloco, mat, [[-1.0, 0.85, 0, 0.98, 1.7, 0.36], [0, 0.85, 0, 0.98, 1.7, 0.36], [1.0, 0.85, 0, 0.98, 1.7, 0.36]]);
+      var reb = []; [-1, 0, 1].forEach(function (c) { [0.25, 0.85, 1.45].forEach(function (y) { [-0.35, 0.35].forEach(function (x) { reb.push([c + x, y, 0.2, 0.045, 0.045, 0.045]); reb.push([c + x, y, -0.2, 0.045, 0.045, 0.045]); }); }); });
+      blocos(G.esfera, M.ferroEscuro, reb);
+      var pt2 = []; for (var px = 0; px < 9; px++) pt2.push([-1.35 + px * 0.34, 1.83, 0, 0.07, 0.26, 0.07]);
+      blocos(new T.ConeGeometry(1, 1, 6), M.ferroEscuro, pt2);
+    } else if (def.id === 'torre-fogo') { // torre de pedra escura com um braseiro aceso em cima
+      mat = texturizar(realceCenario(facetado(0x78716c)), 'pedra', 1, 1, 0.9); alturaTiro = 2.1;
+      peca(new T.CylinderGeometry(0.45, 0.6, 1, 8), mat, 1, 1.6, 1, 0, 0.8, 0, g);
+      peca(new T.CylinderGeometry(0.62, 0.45, 1, 8), M.ferroEscuro, 1, 0.3, 1, 0, 1.75, 0, g);
+      cabeca = new T.Group(); cabeca.position.y = 1.95; g.add(cabeca);
+      var chama = brilhante(0xff7a1a, 1.8); var ch = peca(G.cone, chama, 0.32, 0.6, 0.32, 0, 0.2, 0, cabeca); ch.userData.solto = true;
+      peca(G.cone, brilhante(0xfde047, 2), 0.16, 0.35, 0.16, 0, 0.12, 0, cabeca).userData.solto = true;
+      var bf = new T.Sprite(new T.SpriteMaterial({ map: texPonto, color: 0xff8a1e, depthWrite: false, transparent: true, opacity: 0.6, toneMapped: false })); bf.scale.set(1.3, 1.3, 1); bf.position.y = 0.2; cabeca.add(bf);
+    } else if (def.id === 'torre-raio') { // poste de metal com anéis de cobre e uma bola de raio
+      mat = texturizar(new T.MeshStandardMaterial({ color: 0x9ca3af, metalness: 0.8, roughness: 0.4, envMap: envMapa }), 'metal', 1, 2, 0.3); alturaTiro = 2.5;
+      peca(new T.CylinderGeometry(0.4, 0.55, 1, 8), texturizar(realceCenario(facetado(0x6b7280)), 'pedra', 1, 1, 0.9), 1, 0.5, 1, 0, 0.25, 0, g);
+      peca(G.cilindro, mat, 0.1, 1.9, 0.1, 0, 1.4, 0, g);
+      var cobre = metal(0xd97706, 0.3); [0.9, 1.25, 1.6, 1.95].forEach(function (y, i) { peca(new T.TorusGeometry(1, 0.25, 6, 18), cobre, 0.26 - i * 0.03, 0.26 - i * 0.03, 0.26 - i * 0.03, 0, y, 0, g).rotation.x = Math.PI / 2; });
+      cabeca = new T.Group(); cabeca.position.y = 2.5; g.add(cabeca);
+      peca(G.esfera, brilhante(0xfde047, 2), 0.2, 0.2, 0.2, 0, 0, 0, cabeca);
+      var br = new T.Sprite(new T.SpriteMaterial({ map: texPonto, color: 0xfde047, depthWrite: false, transparent: true, opacity: 0.6, toneMapped: false })); br.scale.set(1.1, 1.1, 1); cabeca.add(br);
     } else { // canhão
       mat = texturizar(realceCenario(facetado(0x9a6a3e)), 'madeira', 2, 1, 0.7); alturaTiro = 1.05;
       peca(geoBloco, mat, 0.8, 0.35, 1.0, 0, 0.5, 0, g);
@@ -1406,6 +1497,7 @@
     var tocou = null;
     for (var i = 0; i < defesas.length; i++) {
       var d = defesas[i], dx = o.x - d.x, dz = o.z - d.z;
+      if (d.def.tipo === 'armadilha') continue;
       if (d.def.tipo === 'muro') {
         var c = Math.cos(d.ang), s = Math.sin(d.ang);
         var lx = dx * c - dz * s, lz = dx * s + dz * c;
@@ -1453,6 +1545,9 @@
   }
   function sincronizarAjudantes() {
     if (!jog) return;
+    // o pet que vai junto (troca quando você escolhe outro na loja)
+    amigos = amigos.filter(function (a) { if (a.pet && a.def.id !== save.pet) { scene.remove(a.modelo.grupo); a.modelo.mat.dispose(); return false; } return true; });
+    if (save.pet && !amigos.some(function (a) { return a.pet; })) { var np = criarAjudante(acha(PETS, save.pet), amigos.length); np.pet = true; amigos.push(np); }
     save.ajudantes.forEach(function (id) {
       if (amigos.some(function (a) { return a.def.id === id; })) return;
       amigos.push(criarAjudante(acha(AJUDANTES, id), amigos.length));
@@ -1471,7 +1566,7 @@
     var i = monstros.indexOf(m); if (i < 0) return;
     monstros.splice(i, 1); tirarMonstro(m);
     var ganho = moedasMonstro(m.n) * (m.dourado ? 5 : 1) * (m.chefe ? 5 : 1);
-    ganho = Math.max(1, Math.round(ganho * (0.85 + Math.random() * 0.3)));
+    ganho = Math.max(1, Math.round(ganho * (0.85 + Math.random() * 0.3) * (temBonus('moedas') ? 1.15 : 1)));
     save.moedas += ganho;
     texto(m.x, m.modelo.alt * 0.6, m.z, '+' + curto(ganho), '#ffd23f', m.dourado || m.chefe ? 32 : 24);
     estourar(m.x, m.modelo.alt * 0.5, m.z, m.dourado ? 0xffd23f : m.tipo.cor, m.chefe ? 30 : 12);
@@ -1483,7 +1578,7 @@
     guardar(); atualizarHud();
   }
   // A barra de experiência enche até o fim; aí vem o chefão. Só passa de nível quando o chefão é derrotado.
-  function ganharXp(q) { save.xp = Math.min(xpParaSubir(save.nivel), save.xp + q); }
+  function ganharXp(q) { save.xp = Math.min(xpParaSubir(save.nivel), save.xp + q * (temBonus('xp') ? 1.2 : 1)); }
   function chefeNoCampo() { for (var i = 0; i < monstros.length; i++) if (monstros[i].chefe) return monstros[i]; return null; }
   function chamarChefe() {
     criarMonstro(true);
@@ -1535,12 +1630,42 @@
   }
   function reviver() { somLigar(); tirarVitrine(); novoJogador(); limparCampo(); montarArmaNaMao(); for (var i = 0; i < monstrosNoComeco(); i++) criarMonstro(); sincronizarAjudantes(); entrar(); }
 
-  function tomarPocao() {
-    if (estado !== 'jogando' || save.pocoes <= 0) return;
-    if (jog.vida >= vidaMax()) { avisar('Sua vida já está cheia'); return; }
-    save.pocoes--; jog.vida = Math.min(vidaMax(), jog.vida + vidaMax() * 0.6);
-    avisar('+ vida!'); bip(660, 0.2, 'sine', 0.08);
-    guardar(); atualizarHud();
+  function tomarPocao(id) {
+    id = id || 'vida';
+    if (estado !== 'jogando') return;
+    if (qtdPocao(id) <= 0) { avisar('Você não tem ' + acha(POCOES, id).nome.toLowerCase() + '. Compre na loja.'); return; }
+    if (id === 'vida' || id === 'vida-grande') {
+      if (jog.vida >= vidaMax()) { avisar('Sua vida já está cheia'); return; }
+      jog.vida = Math.min(vidaMax(), jog.vida + vidaMax() * (id === 'vida' ? 0.6 : 1));
+      avisar('+ vida!'); brilhoSubindo(jog.x, 0.1, jog.z, 0xff6b6b, 24, 1.2);
+    } else {
+      jog.efeitos[id] = DURACAO_POCAO;
+      avisar(acha(POCOES, id).nome + ': 30 segundos!');
+      brilhoSubindo(jog.x, 0.1, jog.z, id === 'forca' ? 0xff8a1e : (id === 'rapidez' ? 0x7dd3fc : 0xfde047), 30, 1.3);
+    }
+    mudarPocao(id, -1); bip(660, 0.2, 'sine', 0.08);
+    $('menu-pocoes').hidden = true;
+    guardar(); atualizarHud(); mostrarEfeitos();
+  }
+  var efeitoHud = 0;
+  function mostrarEfeitos() {
+    var el = $('efeitos'); if (!el || !jog) return;
+    var txt = [];
+    POCOES.forEach(function (pc) { var t = jog.efeitos[pc.id]; if (t > 0) txt.push(pc.icone + ' ' + Math.ceil(t)); });
+    el.textContent = txt.join('   '); el.hidden = !txt.length;
+  }
+  function montarMenuPocoes() {
+    var menu = $('menu-pocoes'); menu.textContent = '';
+    POCOES.forEach(function (pc) {
+      var b = document.createElement('button'); b.type = 'button'; b.setAttribute('data-pocao', pc.id);
+      b.setAttribute('aria-label', pc.nome);
+      b.innerHTML = '<span class="ic"></span><span class="qt"></span>' + (toqueAparelho ? '' : '<span class="tecla"></span>');
+      b.querySelector('.ic').textContent = pc.icone; b.querySelector('.qt').textContent = qtdPocao(pc.id);
+      if (!toqueAparelho) b.querySelector('.tecla').textContent = pc.tecla;
+      b.disabled = qtdPocao(pc.id) <= 0;
+      b.addEventListener('click', function () { tomarPocao(pc.id); });
+      menu.appendChild(b);
+    });
   }
 
   // ---------- Atacar ----------
@@ -1563,8 +1688,9 @@
       if (alvo) dir = new T.Vector3(alvo.x, alvo.modelo.alt * 0.55, alvo.z).sub(origem).normalize();
       else dir = frente.clone();
       if (a.modelo === 'arco') { origem.x -= Math.cos(jog.yaw) * 0.2; origem.z += Math.sin(jog.yaw) * 0.2; origem.y -= 0.03; } // a flecha sai do arco, à esquerda
-      disparar(a.modelo === 'arco' ? 'flecha' : 'magia', a.tiro, origem, dir, 32, danoArma(), a.gelo, 0);
-      if (a.modelo !== 'arco') faiscas(origem.x, origem.y, origem.z, a.tiro, 6, 1.5);
+      var flecha = (a.modelo === 'arco' && !a.fogo) || a.modelo === 'besta';
+      disparar(flecha ? 'flecha' : 'magia', a.tiro, origem, dir, 32, danoArma(), a.gelo, 0);
+      if (!flecha) faiscas(origem.x, origem.y, origem.z, a.tiro, 6, 1.5);
       bip(a.gelo ? 1000 : 700, 0.07, 'triangle', 0.04);
     } else jog.acertoPendente = true; // o golpe acerta quando a arma desce (veja animarArma)
   }
@@ -1600,6 +1726,15 @@
     tiros.push({ mesh: g, vel: dir.clone().multiplyScalar(vel), vida: 1.3, dano: dano, gelo: !!gelo, area: area || 0, tipo: tipo, cor: cor });
   }
 
+  // ---------- Raios (torre de raio) ----------
+  var raios = [], matRaio = new T.LineBasicMaterial({ color: 0xfff59d, transparent: true, toneMapped: false });
+  function raio(a, b) {
+    var pts = [], n = 7;
+    for (var i = 0; i <= n; i++) { var t = i / n, k = i === 0 || i === n ? 0 : 0.35; pts.push(new T.Vector3(a.x + (b.x - a.x) * t + (Math.random() - 0.5) * k, a.y + (b.y - a.y) * t + (Math.random() - 0.5) * k, a.z + (b.z - a.z) * t + (Math.random() - 0.5) * k)); }
+    var l = new T.Line(new T.BufferGeometry().setFromPoints(pts), matRaio); l.frustumCulled = false; scene.add(l); raios.push({ l: l, t: 0.14 });
+  }
+  function atualizarRaios(dt) { for (var i = raios.length - 1; i >= 0; i--) { raios[i].t -= dt; if (raios[i].t <= 0) { scene.remove(raios[i].l); raios[i].l.geometry.dispose(); raios.splice(i, 1); } } }
+
   // ---------- Cada quadro ----------
   function quadro(t) {
     requestAnimationFrame(quadro);
@@ -1619,7 +1754,7 @@
       vitrine.forEach(function (v) { v.modelo.grupo.rotation.y = Math.atan2(camera.position.x - v.x, camera.position.z - v.z); animarMonstro(v, relogio, dt); });
     }
     if (estado !== 'pausa' && estado !== 'loja' && estado !== 'morto') {
-      fxBrilho.atualizar(dt); fxFumaca.atualizar(dt); atualizarMoedas(dt);
+      fxBrilho.atualizar(dt); fxFumaca.atualizar(dt); atualizarMoedas(dt); atualizarRaios(dt);
       grupoNuvens.rotation.y += dt * 0.004; tempoU.value = relogio;
     }
   }
@@ -1689,7 +1824,7 @@
       if (d > 8) { var f = Math.min(1, d / 60); st = dx / d * f; fw = -dy / d * f; }
     }
     var ml = Math.hypot(fw, st); if (ml > 1) { fw /= ml; st /= ml; }
-    var vel = 5, sy = Math.sin(jog.yaw), cy = Math.cos(jog.yaw);
+    var vel = efeito('rapidez') ? 7.5 : 5, sy = Math.sin(jog.yaw), cy = Math.cos(jog.yaw);
     jog.x += (-sy * fw + cy * st) * vel * dt;
     jog.z += (-cy * fw - sy * st) * vel * dt;
     soltarDeObstaculos(jog, 0.4);
@@ -1699,6 +1834,10 @@
     // Recupera vida devagar quando fica um tempo sem levar golpe
     jog.semDano += dt;
     if (jog.semDano > 4) jog.vida = Math.min(vidaMax(), jog.vida + vidaMax() * 0.03 * dt);
+    if (temBonus('cura')) jog.vida = Math.min(vidaMax(), jog.vida + vidaMax() * 0.012 * dt); // o pet cura aos poucos
+    var mudouEfeito = false;
+    for (var ef in jog.efeitos) if (jog.efeitos[ef] > 0) { jog.efeitos[ef] -= dt; if (jog.efeitos[ef] <= 0) { jog.efeitos[ef] = 0; mudouEfeito = true; } }
+    efeitoHud -= dt; if (efeitoHud <= 0 || mudouEfeito) { efeitoHud = 0.5; mostrarEfeitos(); }
     if (vermelho > 0) { vermelho = Math.max(0, vermelho - dt * 2.5); $('dano').style.opacity = vermelho; }
 
     // Câmera
@@ -1757,6 +1896,13 @@
     defesas.forEach(function (d) {
       if (d.bate > 0) { d.bate -= dt; d.modelo.mat.emissive.setHex(0x661111); } else d.modelo.mat.emissive.setHex(0x000000);
       if (d.def.id === 'torre-gelo') d.modelo.cabeca.position.y = 2.15 + Math.sin(relogio * 2 + d.x) * 0.08; // o cristal flutua
+      if (d.def.id === 'torre-fogo') { d.modelo.cabeca.scale.set(1, 1 + Math.sin(relogio * 13 + d.x) * 0.12, 1); if (Math.random() < dt * 10) { corTmp.setHex(0xff8a1e); fxBrilho.emitir(d.x + (Math.random() - 0.5) * 0.3, 2.3, d.z + (Math.random() - 0.5) * 0.3, 0, 1.2, 0, 0.5, 0.12, 0.02, corTmp, 1, -1); } }
+      if (d.def.id === 'torre-raio') d.modelo.cabeca.position.y = 2.5 + Math.sin(relogio * 3 + d.x) * 0.05;
+      if (d.def.tipo === 'armadilha') { // espinhos: machucam quem pisa (os que voam passam por cima)
+        d.espera -= dt; if (d.espera > 0) return; d.espera = 0.5;
+        monstros.slice().forEach(function (m) { var fm = m.tipo.forma; if (fm === 'morcego' || fm === 'dragao' || fm === 'fantasma' || m.nasce < 1) return; if (Math.abs(m.x - d.x) < 0.9 + m.r * 0.5 && Math.abs(m.z - d.z) < 0.9 + m.r * 0.5) { ferir(m, d.dano * 0.5, false, null); m.lento = Math.max(m.lento, 0.6); } });
+        return;
+      }
       if (d.def.tipo !== 'torre') return;
       d.espera -= dt;
       var alvo = null, bd = d.def.alcance;
@@ -1766,8 +1912,15 @@
       if (d.espera > 0) return;
       d.espera = d.def.espera;
       var origem = new T.Vector3(d.x, d.modelo.alturaTiro, d.z);
+      if (d.def.raio) { // raio: acerta na hora até 3 monstros perto
+        var perto = monstros.filter(function (m) { return m.nasce >= 1 && Math.hypot(m.x - d.x, m.z - d.z) < d.def.alcance; }).sort(function (p1, p2) { return Math.hypot(p1.x - d.x, p1.z - d.z) - Math.hypot(p2.x - d.x, p2.z - d.z); }).slice(0, 3);
+        var de = origem.clone();
+        perto.forEach(function (m) { var ate = new T.Vector3(m.x, m.modelo.alt * 0.55, m.z); raio(de, ate); faiscas(ate.x, ate.y, ate.z, 0xfde047, 10, 3); ferir(m, d.dano, false, null); de = ate; });
+        bip(1400, 0.08, 'sawtooth', 0.04);
+        return;
+      }
       var dir = new T.Vector3(alvo.x, alvo.modelo.alt * 0.55, alvo.z).sub(origem).normalize();
-      disparar(d.def.area ? 'bala' : (d.def.gelo ? 'magia' : 'flecha'), d.def.tiro, origem, dir, 26, d.dano, d.def.gelo, d.def.area);
+      disparar(d.def.area ? 'bala' : (d.def.gelo || d.def.fogo ? 'magia' : 'flecha'), d.def.tiro, origem, dir, 26, d.dano, d.def.gelo, d.def.area);
       if (d.def.area) { fumaca(origem.x + dir.x * 0.9, origem.y, origem.z + dir.z * 0.9, 0xd8d8d8, 6, 0.8, 0.4); faiscas(origem.x + dir.x * 0.9, origem.y, origem.z + dir.z * 0.9, 0xffb347, 8, 2); }
     });
 
@@ -1780,7 +1933,7 @@
       }
       if (a.parado) { a.velAtual = a.desfile ? a.def.vel * 0.6 : 0; a.modelo.grupo.position.set(a.x, 0, a.z); animarMonstro(a, relogio, dt); return; }
       var alvo = null, bd = 1e9;
-      monstros.forEach(function (m) {
+      if (a.def.dano > 0) monstros.forEach(function (m) {
         if (m.nasce < 1 || Math.hypot(m.x - jog.x, m.z - jog.z) > 15) return;
         var dd = Math.hypot(m.x - a.x, m.z - a.z); if (dd < bd) { bd = dd; alvo = m; }
       });
@@ -1824,7 +1977,7 @@
       var distJog = Math.hypot(jog.x - mo.x, jog.z - mo.z) || 1;
       var alvoM = null, alvoX = jog.x, alvoZ = jog.z, dist = distJog, alcanceAlvo = mo.r + 1.0;
       for (var a2 = 0; a2 < amigos.length; a2++) {
-        var am = amigos[a2]; if (am.morto) continue;
+        var am = amigos[a2]; if (am.morto || am.pet) continue;
         var da = Math.hypot(am.x - mo.x, am.z - mo.z);
         if (da < dist) { dist = da; alvoM = am; alvoX = am.x; alvoZ = am.z; alcanceAlvo = mo.r + am.r + 0.6; }
       }
@@ -1851,7 +2004,7 @@
           mo.espera = 1.2; mo.ataque = 0.25;
           if (alvoM) ferirAmigo(alvoM, mo.dano);
           else {
-            var dano = mo.dano * (1 - armadura().defesa);
+            var dano = mo.dano * (1 - defesaAtual());
             jog.vida -= dano; jog.semDano = 0; vermelho = Math.min(0.9, vermelho + 0.55); $('dano').style.opacity = vermelho; tremor = Math.min(0.12, tremor + 0.05);
             bip(140, 0.1, 'sawtooth', 0.05);
             if (jog.vida <= 0) { jog.vida = 0; atualizarHud(); morrer(); return; }
@@ -1916,7 +2069,7 @@
         h2.fillStyle = '#7dffa0'; h2.fillText(rotulo, pt.x, pt.y - 3);
       }
     }
-    amigos.forEach(function (a) { if (!a.morto) barra(a.x, a.modelo.alt + 0.35, a.z, a.vida / a.max, '#22c55e', '♥'); });
+    amigos.forEach(function (a) { if (!a.morto && !a.pet) barra(a.x, a.modelo.alt + 0.35, a.z, a.vida / a.max, '#22c55e', '♥'); });
     defesas.forEach(function (d) { if (d.vida < d.max) barra(d.x, 2.2, d.z, d.vida / d.max, '#38bdf8', ''); });
     // números que sobem
     textos.forEach(function (t) {
@@ -1987,14 +2140,15 @@
     $('nivel-texto').textContent = 'Nível ' + save.nivel + (save.xp >= xpParaSubir(save.nivel) ? ' · derrote o chefão!' : '');
     $('moedas-texto').textContent = curto(save.moedas);
     $('loja-moedas').textContent = curto(save.moedas);
-    $('pocoes-texto').textContent = save.pocoes;
+    $('pocoes-texto').textContent = POCOES.reduce(function (t, pc) { return t + qtdPocao(pc.id); }, 0);
+    if (!$('menu-pocoes').hidden) montarMenuPocoes();
     $('btn-som').textContent = 'Som: ' + (save.som ? 'ligado' : 'desligado');
     $('btn-graficos').textContent = 'Gráficos: ' + ({ alto: 'alto', medio: 'médio', baixo: 'baixo' })[save.graficos];
   }
 
   // ---------- Loja ----------
   var abaLoja = 'armas', vindoDe = 'jogando';
-  function precoPocao() { return Math.max(20, Math.round(vidaMax() * 0.4)); }
+  function precoPocao(id) { return Math.max(20, Math.round(vidaMax() * acha(POCOES, id || 'vida').fator)); }
   function abrirLoja() {
     if (estado !== 'jogando' && estado !== 'morto') return;
     vindoDe = estado; estado = 'loja'; atacando = false; destravar(); mostrar('tela-loja'); montarLoja();
@@ -2007,24 +2161,41 @@
   }
   function trocarAba(qual) {
     abaLoja = qual;
-    ['armas', 'armaduras', 'defesas', 'ajudantes', 'pocoes'].forEach(function (a) { $('aba-' + a).classList.toggle('ativa', a === qual); });
+    ['armas', 'armaduras', 'defesas', 'ajudantes', 'pets', 'pocoes'].forEach(function (a) { $('aba-' + a).classList.toggle('ativa', a === qual); });
     montarLoja();
   }
   function montarLoja() {
     var lista = $('loja-lista'); lista.textContent = '';
     atualizarHud();
     if (abaLoja === 'pocoes') {
-      lista.appendChild(itemHtml('🧪', 'Poção de vida', 'Recupera boa parte da vida. Você tem ' + save.pocoes + '.', 'Comprar ' + curto(precoPocao()), 'pocao', true, save.moedas >= precoPocao(), false));
+      var dicaP = document.createElement('p'); dicaP.className = 'loja-dica';
+      dicaP.textContent = 'Para tomar, toque no botão 🧪 lá em cima' + (toqueAparelho ? '.' : ' ou use a tecla de cada poção.');
+      lista.appendChild(dicaP);
+      POCOES.forEach(function (pc) {
+        lista.appendChild(itemHtml(pc.icone, pc.nome + (toqueAparelho ? '' : ' (' + pc.tecla + ')'), pc.desc + '. Você tem ' + qtdPocao(pc.id) + '.', 'Comprar ' + curto(precoPocao(pc.id)), 'pocao-' + pc.id, true, save.moedas >= precoPocao(pc.id), false));
+      });
+      return;
+    }
+    if (abaLoja === 'pets') {
+      var dicaPet = document.createElement('p'); dicaPet.className = 'loja-dica';
+      dicaPet.textContent = 'Pets andam com você e ajudam. Dá para ter vários, mas só um vai junto de cada vez. Os monstros não atacam os pets.';
+      lista.appendChild(dicaPet);
+      PETS.forEach(function (pt) {
+        var tem = save.pets.indexOf(pt.id) >= 0, junto = save.pet === pt.id;
+        lista.appendChild(itemHtml(pt.icone, pt.nome, pt.desc, junto ? 'Com você' : (tem ? 'Levar' : curto(pt.preco) + ' moedas'), 'pet-' + pt.id, !tem, !junto && (tem || save.moedas >= pt.preco), junto));
+      });
       return;
     }
     if (abaLoja === 'defesas') {
       var dicaD = document.createElement('p'); dicaD.className = 'loja-dica';
-      dicaD.textContent = 'Compre e depois coloque no campo pelos botões do lado direito da tela' + (toqueAparelho ? '.' : ' (ou teclas 1 a 5).') + ' Os monstros que voam passam por cima dos muros. Se você for derrotado, as defesas do campo somem.';
+      dicaD.textContent = 'Compre e depois coloque no campo pelos botões do lado direito da tela' + (toqueAparelho ? '.' : ' (ou teclas 1 a 9).') + ' Os monstros que voam passam por cima dos muros e dos espinhos. Se você for derrotado, as defesas do campo somem.';
       lista.appendChild(dicaD);
       DEFESAS.forEach(function (d) {
         var tem = save.defesas[d.id] || 0, desc;
         if (d.tipo === 'muro') desc = 'Segura os monstros que andam · vida ' + d.vida;
-        else desc = 'Atira sozinha · dano ' + d.dano + (d.gelo ? ' · deixa lento' : '') + (d.area ? ' · explode e acerta vários' : '');
+        else if (d.tipo === 'armadilha') desc = 'Machuca e atrasa quem pisa · dano ' + d.dano + ' por segundo';
+        else if (d.raio) desc = 'Solta um raio que acerta até 3 monstros · dano ' + d.dano;
+        else desc = 'Atira sozinha · dano ' + d.dano + (d.gelo ? ' · deixa lento' : '') + (d.fogo ? ' · bolas de fogo' : '') + (d.area ? ' · explode e acerta vários' : '');
         desc += ' · você tem ' + tem;
         lista.appendChild(itemHtml(d.icone, d.nome, desc, curto(d.preco) + ' moedas', 'defesa-' + d.id, true, save.moedas >= d.preco, false));
       });
@@ -2068,9 +2239,18 @@
     return d;
   }
   function usarItem(chave) {
-    if (chave === 'pocao') {
-      if (save.moedas < precoPocao()) return;
-      save.moedas -= precoPocao(); save.pocoes++; bip(660, 0.12, 'triangle', 0.07);
+    if (chave.indexOf('pocao-') === 0) {
+      var idp = chave.slice(6), preco = precoPocao(idp);
+      if (save.moedas < preco) return;
+      save.moedas -= preco; mudarPocao(idp, 1); bip(660, 0.12, 'triangle', 0.07);
+    } else if (chave.indexOf('pet-') === 0) {
+      var pt = acha(PETS, chave.slice(4));
+      if (save.pets.indexOf(pt.id) < 0) {
+        if (save.moedas < pt.preco) return;
+        save.moedas -= pt.preco; save.pets.push(pt.id);
+        bip(880, 0.1, 'triangle', 0.07); setTimeout(function () { bip(1320, 0.18, 'triangle', 0.07); }, 90);
+      }
+      save.pet = pt.id;
     } else if (chave.indexOf('defesa-') === 0) {
       var def = acha(DEFESAS, chave.slice(7));
       if (save.moedas < def.preco) return;
@@ -2102,8 +2282,8 @@
     teclas[e.code] = true;
     if (e.code === 'KeyP') { if (estado === 'jogando') pausar(); else if (estado === 'pausa') continuar(); }
     if (e.code === 'KeyL' && estado === 'jogando') abrirLoja();
-    if (e.code === 'KeyE' || e.code === 'KeyQ') tomarPocao();
-    var num = /^Digit([1-5])$/.exec(e.code);
+    POCOES.forEach(function (pc) { if (e.code === 'Key' + pc.tecla) tomarPocao(pc.id); });
+    var num = /^Digit([1-9])$/.exec(e.code);
     if (num && estado === 'jogando') { var lista = defesasNaMochila(), d = lista[+num[1] - 1]; if (d) colocar(d.id); }
     if (e.code === 'Space') { if (estado === 'jogando') atacando = true; e.preventDefault(); }
     if (e.code.indexOf('Arrow') === 0) e.preventDefault();
@@ -2167,12 +2347,13 @@
   $('btn-loja-morte').onclick = abrirLoja;
   $('btn-loja').onclick = abrirLoja;
   $('btn-fechar-loja').onclick = fecharLoja;
-  $('btn-pocao').onclick = tomarPocao;
+  $('btn-pocao').onclick = function () { var m = $('menu-pocoes'); if (m.hidden) { montarMenuPocoes(); m.hidden = false; } else m.hidden = true; };
   $('aba-armas').onclick = function () { trocarAba('armas'); };
   $('aba-armaduras').onclick = function () { trocarAba('armaduras'); };
   $('aba-pocoes').onclick = function () { trocarAba('pocoes'); };
   $('aba-defesas').onclick = function () { trocarAba('defesas'); };
   $('aba-ajudantes').onclick = function () { trocarAba('ajudantes'); };
+  $('aba-pets').onclick = function () { trocarAba('pets'); };
 
   // monstros parados na tela de início (a câmera gira em volta deles)
   function montarVitrine() {
@@ -2296,6 +2477,29 @@
         camLivre = [0, 2.6, 5.2, 0, 1.0, -3];
       },
       'armas-1': function () { preparar('alto', 9); },
+      'armas-3': function () { preparar('alto', 9); },
+      'armas-4': function () { preparar('alto', 9); },
+      'pets': function () {
+        preparar('alto', 9); semHud();
+        fileira(PETS, function (def, x, z, medir) {
+          if (medir) return Math.max(def.r * 1.6, 0.7);
+          var a = criarAjudante(def, amigos.length); a.pet = true; a.x = x; a.z = z; a.parado = true; amigos.push(a);
+          a.modelo.grupo.position.set(x, 0, z); a.modelo.grupo.rotation.y = 0.5; rotulos.push([x, -0.1, z + 0.75, def.nome]);
+          return Math.max(def.r * 1.6, 0.7);
+        });
+        camLivre = [0, 1.5, 3.0, 0, 0.6, -2.5];
+      },
+      'defesas-2': function () {
+        preparar('alto', 9); semHud();
+        ['espinhos', 'muro-ferro', 'torre-fogo', 'torre-raio'].forEach(function (id, i) { var def = acha(DEFESAS, id), x = (i - 1.5) * 3.4, d = novaDefesa(def, x, -3, def.tipo === 'muro' ? 0.25 : 0); rotulos.push([x, -0.1, -1.4, def.nome]); });
+        camLivre = [0, 2.6, 4.6, 0, 1.0, -3];
+      },
+      'torres-2': function () {
+        preparar('alto', 9); semHud(); semSpawn = true;
+        novaDefesa(acha(DEFESAS, 'torre-fogo'), -2.5, -2, 0); novaDefesa(acha(DEFESAS, 'torre-raio'), 2.5, -2, 0); novaDefesa(acha(DEFESAS, 'espinhos'), 0, -5.5, 0);
+        ['Lobo', 'Javali', 'Zumbi', 'Rato gigante'].forEach(function (n, i) { var m = ja(novoMonstro(tipoPorNome(n), -3 + i * 2, -9 - (i % 2) * 1.5, 9, false, false)); m.vida = m.max = 1e9; });
+        jog.x = 0; jog.z = 4; camLivre = [4.4, 3.4, 3.2, -0.3, 1.0, -6.5];
+      },
       'armas-2': function () { preparar('alto', 9); },
       'golpe': function () { preparar('alto', 9); parado('Lobo', 0.15, -2.2); },
       'ceu': function () { // olhando para o lado do sol
