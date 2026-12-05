@@ -26,6 +26,7 @@
   </header>
   <div id="menu-pocoes" class="menu-pocoes" hidden></div>
   <div id="efeitos" class="efeitos" hidden></div>
+  <div id="arena-hud" class="arena-hud" hidden><div id="arena-sala"></div><div id="arena-placar"></div></div>
   <button id="btn-atacar" type="button" hidden aria-label="Atacar">⚔️</button>
   <div id="construir" class="construir" hidden></div>
 
@@ -35,7 +36,21 @@
       Quanto maior o seu nível, mais monstros aparecem, e mais fortes eles ficam!</p>
     <p class="dica" id="dica-controles"></p>
     <button id="btn-jogar" class="grande" type="button">Jogar</button>
+    <button id="btn-arena" type="button" hidden>⚔️ Arena online</button>
     <button id="btn-recomecar" type="button" hidden>Começar do zero</button>
+  </section>
+
+  <section id="tela-arena" class="tela" hidden>
+    <h2>Arena online</h2>
+    <p>Lute contra outros caçadores, cada um contra todos, com as armas e armaduras que você já tem. Não tem chat: só aparece o apelido da conta.</p>
+    <p id="arena-conta" class="dica"></p>
+    <button id="btn-arena-criar" class="grande" type="button">Criar sala</button>
+    <div class="arena-entrar">
+      <input id="arena-codigo" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CÓDIGO" aria-label="Código da sala">
+      <button id="btn-arena-entrar" type="button">Entrar</button>
+    </div>
+    <p id="arena-aviso" class="dica"></p>
+    <button id="btn-arena-voltar" type="button">Voltar</button>
   </section>
 
   <section id="tela-pausa" class="tela" hidden>

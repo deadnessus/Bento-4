@@ -75,3 +75,11 @@ h2 { margin: 0; }
 .efeitos[hidden] { display: none; }
 /* muitas defesas: duas colunas */
 .construir { flex-wrap: wrap-reverse; max-height: calc(100vh - 260px); width: auto; align-content: flex-end; }
+
+/* arena online */
+.arena-entrar { display: flex; gap: 8px; }
+#arena-codigo { width: 150px; font: inherit; font-size: 22px; font-weight: 800; letter-spacing: 6px; text-align: center; text-transform: uppercase; padding: 8px; border-radius: 12px; border: 3px solid #6c62b8; background: #1c1838; color: #fff; user-select: text; -webkit-user-select: text; }
+.arena-hud { position: absolute; z-index: 2; left: 50%; transform: translateX(-50%); top: calc(max(8px, env(safe-area-inset-top)) + 62px); background: rgba(0,0,0,.55); padding: 6px 12px; border-radius: 12px; font-size: 14px; font-weight: 700; pointer-events: none; text-align: center; min-width: 160px; }
+.arena-hud[hidden] { display: none; }
+#arena-sala { color: #ffd23f; font-weight: 800; margin-bottom: 2px; }
+#arena-placar .eu { color: #7dffa0; }

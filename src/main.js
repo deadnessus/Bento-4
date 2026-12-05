@@ -129,7 +129,7 @@
   function acha(lista, id) { for (var i = 0; i < lista.length; i++) if (lista[i].id === id) return lista[i]; return lista[0]; }
   function arma() { return acha(ARMAS, save.arma); }
   function armadura() { return acha(ARMADURAS, save.armadura); }
-  function vidaMax() { return vidaBase(save.nivel) + armadura().vida; }
+  function vidaMax() { return arena ? vidaArena() : vidaBase(save.nivel) + armadura().vida; }
   function danoArma() { return arma().dano * (1 + 0.04 * (save.nivel - 1)) * (efeito('forca') ? 1.6 : 1); }
   function efeito(nome) { return jog && jog.efeitos && jog.efeitos[nome] > 0; }
   function defesaAtual() { return Math.min(0.85, armadura().defesa + (efeito('escudo') ? 0.35 : 0)); }
@@ -1285,11 +1285,12 @@
   addEventListener('resize', ajustar);
 
   function mostrar(qual) {
-    ['tela-inicio', 'tela-pausa', 'tela-morte', 'tela-loja', 'tela-confirmar'].forEach(function (t) { $(t).hidden = t !== qual; });
+    ['tela-inicio', 'tela-pausa', 'tela-morte', 'tela-loja', 'tela-confirmar', 'tela-arena'].forEach(function (t) { $(t).hidden = t !== qual; });
     var emJogo = !qual;
     $('hud').hidden = !(emJogo || qual === 'tela-pausa' || qual === 'tela-morte');
     $('btn-atacar').hidden = !emJogo;
-    montarBarraConstruir(emJogo);
+    montarBarraConstruir(emJogo && !arena);
+    $('btn-loja').hidden = !!arena; // na arena não tem loja (use o que já comprou)
   }
 
   // ---------- Barra para colocar defesas ----------
@@ -1544,7 +1545,7 @@
     return { x: jog.x - sy * frente + cy * lado, z: jog.z - cy * frente - sy * lado };
   }
   function sincronizarAjudantes() {
-    if (!jog) return;
+    if (!jog || arena) return;
     // o pet que vai junto (troca quando você escolhe outro na loja)
     amigos = amigos.filter(function (a) { if (a.pet && a.def.id !== save.pet) { scene.remove(a.modelo.grupo); a.modelo.mat.dispose(); return false; } return true; });
     if (save.pet && !amigos.some(function (a) { return a.pet; })) { var np = criarAjudante(acha(PETS, save.pet), amigos.length); np.pet = true; amigos.push(np); }
@@ -1668,6 +1669,169 @@
     });
   }
 
+
+  // ---------- Arena online (cada um contra todos) ----------
+  // Só funciona no site (queres.games), com a conta do site: o nome que aparece é o apelido da conta.
+  // Sem chat: o jogo só manda números (onde você está, sua vida, sua arma, e "acertei fulano").
+  var ONLINE = (function () {
+    var m = /[?&]online=([^&]+)/.exec(location.search);
+    if (m) return decodeURIComponent(m[1]);
+    if (/^https?:$/.test(location.protocol)) return location.origin.replace(/^http/, 'ws') + '/online/cacador-de-monstros';
+    return null;
+  })();
+  var arena = null;
+  function idxArma() { return Math.max(0, ARMAS.indexOf(arma())); }
+  function idxArmadura() { return Math.max(0, ARMADURAS.indexOf(armadura())); }
+  function vidaArena() { return 300 + idxArmadura() * 25; }
+  function danoArena() { return Math.min(60, Math.round((8 + 2.4 * idxArma()) * (efeito('forca') ? 1.4 : 1))); }
+  function defesaArena() { return Math.min(0.5, idxArmadura() * 0.03 + (efeito('escudo') ? 0.2 : 0)); }
+  // a conta do site (só no queres.games): o arquivo /conta.js é do site, igual em todos os jogos
+  if (/^https?:$/.test(location.protocol) && !window.QGConta && !FOTOS) {
+    var sc = document.createElement('script'); sc.src = '/conta.js?v=2'; sc.onload = verArena; sc.onerror = function () { /* fora do site: sem arena */ }; document.head.appendChild(sc);
+  }
+  function verArena() { // mostra o botão da arena só se a conta e o servidor estiverem funcionando
+    if (!ONLINE || !window.QGConta) return;
+    fetch(ONLINE.replace(/^ws/, 'http') + '/saude', { credentials: 'include' }).then(function (r) { return r.json(); })
+      .then(function (j) { if (j && j.ok && j.banco) $('btn-arena').hidden = false; }).catch(function () { /* sem servidor */ });
+  }
+  async function abrirArena() {
+    somLigar();
+    var eu = null; try { eu = await QGConta.me(); } catch (e) { eu = null; }
+    if (!eu) { avisar('A arena não está funcionando agora. Tente mais tarde.'); return; }
+    if (!eu.logado) { var r = await QGConta.entrar(); if (!r) return; eu = await QGConta.me(); if (!eu || !eu.logado) return; }
+    $('arena-conta').textContent = 'Você vai aparecer como: ' + eu.apelido;
+    $('arena-aviso').textContent = ''; $('arena-codigo').value = '';
+    estado = 'arena-menu'; mostrar('tela-arena');
+  }
+  function limparCodigo(v) { return String(v || '').toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g, '').slice(0, 4); }
+  async function entrarArena(modo) {
+    var aviso = $('arena-aviso'), codigo = limparCodigo($('arena-codigo').value);
+    if (modo === 'criar') {
+      aviso.textContent = 'Criando a sala...';
+      try {
+        var r = await fetch(ONLINE.replace(/^ws/, 'http') + '/nova', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: '{}' });
+        var j = await r.json(); if (!j.codigo) { aviso.textContent = r.status === 401 ? 'Entre na sua conta primeiro.' : 'Não deu para criar a sala.'; return; }
+        codigo = j.codigo;
+      } catch (e) { aviso.textContent = 'Sem conexão com a arena.'; return; }
+    } else if (codigo.length !== 4) { aviso.textContent = 'O código tem 4 letras ou números.'; return; }
+    aviso.textContent = 'Conectando...';
+    var ws; try { ws = new WebSocket(ONLINE + '/sala/' + codigo + '?modo=' + modo); } catch (e) { aviso.textContent = 'Sem conexão com a arena.'; return; }
+    var a = { ws: ws, id: 0, codigo: codigo, outros: {}, placar: [], ultimoGolpe: 0, envio: 0, morto: 0, aberta: false };
+    ws.onopen = function () { ws.send(JSON.stringify({ t: 'join' })); };
+    ws.onmessage = function (ev) { var m; try { m = JSON.parse(ev.data); } catch (e) { return; } mensagemArena(a, m); };
+    ws.onclose = function () { if (arena === a) sairArena('A conexão com a arena caiu.'); else if (!a.aberta && aviso.textContent === 'Conectando...') aviso.textContent = 'Não deu para entrar nessa sala.'; };
+  }
+  function mensagemArena(a, m) {
+    if (m.t === 'error') { $('arena-aviso').textContent = String(m.msg || 'Não deu para entrar.'); return; }
+    if (m.t === 'welcome') { a.aberta = true; a.id = m.id; (m.players || []).forEach(function (pl) { novoOutro(a, pl.id, pl.name); }); comecarArena(a); return; }
+    if (arena !== a) return;
+    if (m.t === 'join') { novoOutro(a, m.id, m.name); avisar(m.name + ' entrou na arena!'); }
+    else if (m.t === 'leave') { var o = a.outros[m.id]; if (o) { avisar(o.nome + ' saiu da arena'); tirarOutro(o); delete a.outros[m.id]; } mostrarPlacar(); }
+    else if (m.t === 'p') atualizarOutro(a, m.id, m.d);
+    else if (m.t === 'h') levarGolpe(a, m.de, m.d[0]);
+    else if (m.t === 'placar') {
+      a.placar = m.d || [];
+      if (m.ult && m.ult[0] === a.id && m.ult[1] !== a.id) { var v = a.outros[m.ult[1]]; avisar('Você derrotou ' + (v ? v.nome : 'um caçador') + '!'); bip(880, 0.15, 'triangle', 0.08); }
+      mostrarPlacar();
+    }
+  }
+  // os outros caçadores: um boneco na cor da armadura de cada um
+  function tipoCacador(iArm) { var ar = ARMADURAS[iArm] || ARMADURAS[0]; return { id: 'cacador-' + iArm, nome: 'Caçador', forma: 'humano', cor: ar.cor, r: 0.46, pele: true, vel: 5 }; }
+  function novoOutro(a, id, nome) {
+    if (a.outros[id]) return a.outros[id];
+    var o = { id: id, nome: String(nome || '').slice(0, 40), x: 0, z: 0, yaw: 0, alvo: null, vida: 1, max: 1, iArma: 0, iArm: -1, golpe: 0, morto: false, modelo: null, fase: Math.random() * 6, ataque: 0, velAtual: 0 };
+    a.outros[id] = o; return o;
+  }
+  function tirarOutro(o) { if (o.modelo) { scene.remove(o.modelo.grupo); o.modelo.mat.dispose(); o.modelo = null; } }
+  function atualizarOutro(a, id, d) {
+    var o = a.outros[id] || novoOutro(a, id, '');
+    var iArm = Math.max(0, Math.min(ARMADURAS.length - 1, d[7] | 0));
+    if (o.iArm !== iArm) { tirarOutro(o); o.iArm = iArm; o.tipo = tipoCacador(iArm); o.modelo = fazerMonstro(o.tipo, false, false); o.r = o.modelo.r; sombraDoModelo(o.modelo); scene.add(o.modelo.grupo); }
+    if (!o.alvo) { o.x = d[0]; o.z = d[1]; o.yaw = d[2]; }
+    o.alvo = { x: d[0], z: d[1], yaw: d[2] };
+    o.vida = d[4]; o.max = Math.max(1, d[5]); o.iArma = d[6] | 0;
+    if (d[8] && !o.golpe) o.ataque = 0.25;
+    o.golpe = d[8] ? 1 : 0; o.morto = !!d[9];
+    o.modelo.grupo.visible = !o.morto;
+  }
+  function comecarArena(a) {
+    arena = a;
+    tirarVitrine(); novoJogador(); limparCampo(); montarArmaNaMao();
+    lugarAleatorio(); jog.vida = vidaMax();
+    estado = 'jogando'; ultimo = 0; teclas = {}; toques = {}; atacando = false;
+    mostrar(null); $('arena-hud').hidden = false; atualizarHud(); mostrarPlacar(); travar();
+    avisar('Arena ' + a.codigo + ': mande o código para os amigos!');
+  }
+  function lugarAleatorio() { for (var t = 0; t < 20; t++) { jog.x = (Math.random() * 2 - 1) * 20; jog.z = (Math.random() * 2 - 1) * 20; soltarDeObstaculos(jog, 0.5); if (Math.hypot(jog.x, jog.z) > 3) break; } jog.yaw = Math.atan2(jog.x, jog.z); }
+  function sairArena(msg) {
+    var a = arena; arena = null;
+    if (a) { for (var id in a.outros) tirarOutro(a.outros[id]); try { a.ws.close(); } catch (e) { /* já fechada */ } }
+    $('arena-hud').hidden = true;
+    limparCampo(); jog = null; irInicio();
+    if (msg) avisar(msg);
+  }
+  function levarGolpe(a, de, dano) {
+    if (a.morto > 0 || !jog) return;
+    var real = Math.max(1, Math.round(dano * (1 - defesaArena())));
+    jog.vida -= real; jog.semDano = 0; a.ultimoGolpe = de;
+    vermelho = Math.min(0.9, vermelho + 0.55); $('dano').style.opacity = vermelho; tremor = Math.min(0.12, tremor + 0.05);
+    bip(140, 0.1, 'sawtooth', 0.05);
+    if (jog.vida <= 0) {
+      jog.vida = 0; a.morto = 3; atacando = false;
+      var quem = a.outros[de];
+      avisar('Você foi derrotado' + (quem ? ' por ' + quem.nome : '') + '! Voltando em 3 segundos...');
+      a.ws.send(JSON.stringify({ t: 'k', d: [de] }));
+      enviarEu(a, true);
+    }
+    atualizarVida();
+  }
+  function golpearOutro(o) {
+    var dano = danoArena();
+    arena.ws.send(JSON.stringify({ t: 'h', d: [o.id, dano] }));
+    faiscas(o.x, 1.2, o.z, 0xfff1b8, 9, 3.5);
+    texto(o.x, 2.3, o.z, String(dano), '#ffffff', 22);
+  }
+  function enviarEu(a, ja) {
+    a.envio -= 0; if (!ja && a.envio > 0) return; a.envio = 0.1;
+    if (a.ws.readyState !== 1) return;
+    a.ws.send(JSON.stringify({ t: 'p', d: [Math.round(jog.x * 100) / 100, Math.round(jog.z * 100) / 100, Math.round(jog.yaw * 100) / 100, Math.round(jog.pitch * 100) / 100,
+      Math.max(0, Math.round(jog.vida)), Math.round(vidaMax()), idxArma(), idxArmadura(), jog.golpe > 0.5 ? 1 : 0, a.morto > 0 ? 1 : 0] }));
+  }
+  // a cada quadro: anda com os outros caçadores (suave) e manda onde você está
+  function passoArena(dt) {
+    var a = arena;
+    for (var id in a.outros) {
+      var o = a.outros[id]; if (!o.modelo || !o.alvo) continue;
+      var k = Math.min(1, dt * 10), px = o.x, pz = o.z;
+      o.x += (o.alvo.x - o.x) * k; o.z += (o.alvo.z - o.z) * k;
+      var dy = Math.atan2(Math.sin(o.alvo.yaw - o.yaw), Math.cos(o.alvo.yaw - o.yaw)); o.yaw += dy * k;
+      o.velAtual = dt > 0 ? Math.min(8, Math.hypot(o.x - px, o.z - pz) / dt) : 0;
+      if (o.ataque > 0) o.ataque -= dt;
+      o.modelo.grupo.position.set(o.x, 0, o.z); o.modelo.grupo.rotation.y = o.yaw + Math.PI;
+      animarMonstro(o, relogio, dt);
+    }
+    a.envio -= dt; enviarEu(a, false);
+    if (a.morto > 0) {
+      a.morto -= dt;
+      if (a.morto <= 0) { a.morto = 0; lugarAleatorio(); jog.vida = vidaMax(); jog.efeitos = {}; avisar('De volta à arena!'); enviarEu(a, true); }
+      return true; // derrotado: fica parado até voltar
+    }
+    return false;
+  }
+  function mostrarPlacar() {
+    if (!arena) return;
+    var el = $('arena-placar'); el.textContent = '';
+    $('arena-sala').textContent = 'Sala ' + arena.codigo;
+    var linhas = arena.placar.slice().sort(function (x, y) { return y[1] - x[1] || x[2] - y[2]; });
+    if (!linhas.some(function (l) { return l[0] === arena.id; })) linhas.push([arena.id, 0, 0]);
+    linhas.forEach(function (l) {
+      var nome = l[0] === arena.id ? 'Você' : (arena.outros[l[0]] ? arena.outros[l[0]].nome : '...');
+      var li = document.createElement('div'); if (l[0] === arena.id) li.className = 'eu';
+      li.textContent = nome + '  ⚔️ ' + l[1] + '  💀 ' + l[2];
+      el.appendChild(li);
+    });
+  }
+
   // ---------- Atacar ----------
   var frente = new T.Vector3();
   function atacar() {
@@ -1689,7 +1853,9 @@
       else dir = frente.clone();
       if (a.modelo === 'arco') { origem.x -= Math.cos(jog.yaw) * 0.2; origem.z += Math.sin(jog.yaw) * 0.2; origem.y -= 0.03; } // a flecha sai do arco, à esquerda
       var flecha = (a.modelo === 'arco' && !a.fogo) || a.modelo === 'besta';
+      if (arena && !alvo) { var melhorO = 0.3; for (var ido in arena.outros) { var oo = arena.outros[ido]; if (oo.morto || !oo.modelo) continue; var dxa = oo.x - jog.x, dza = oo.z - jog.z, dda = Math.hypot(dxa, dza); if (dda > a.alcance) continue; var aa = Math.acos(Math.max(-1, Math.min(1, (dxa * fx + dza * fz) / (dda || 1)))); if (aa < melhorO) { melhorO = aa; dir = new T.Vector3(oo.x, 1.2, oo.z).sub(origem).normalize(); } } } // ajuda a mirar nos outros caçadores
       disparar(flecha ? 'flecha' : 'magia', a.tiro, origem, dir, 32, danoArma(), a.gelo, 0);
+      tiros[tiros.length - 1].meu = true;
       if (!flecha) faiscas(origem.x, origem.y, origem.z, a.tiro, 6, 1.5);
       bip(a.gelo ? 1000 : 700, 0.07, 'triangle', 0.04);
     } else jog.acertoPendente = true; // o golpe acerta quando a arma desce (veja animarArma)
@@ -1703,6 +1869,12 @@
       var ang = Math.acos(Math.max(-1, Math.min(1, (dx * fx + dz * fz) / (d || 1))));
       if (ang < 0.75 || d < m.r + 0.3) { ferir(m, danoArma(), a.gelo, jog); acertou = true; }
     });
+    if (arena) for (var id in arena.outros) {
+      var o = arena.outros[id]; if (o.morto || !o.modelo) continue;
+      var dxo = o.x - jog.x, dzo = o.z - jog.z, dO = Math.hypot(dxo, dzo);
+      if (dO - 0.5 > a.alcance) continue;
+      if (Math.acos(Math.max(-1, Math.min(1, (dxo * fx + dzo * fz) / (dO || 1)))) < 0.75) { golpearOutro(o); acertou = true; }
+    }
     bip(acertou ? 320 : 220, 0.06, 'square', 0.04);
   }
 
@@ -1808,6 +1980,7 @@
 
   function passo(dt) {
     ombro.visible = !camLivre;
+    if (arena && passoArena(dt)) { camera.position.set(jog.x, 0.6, jog.z); camera.rotation.set(-0.2, jog.yaw, 0.35); ombro.visible = false; atualizarVida(); return; } // derrotado na arena
     // Olhar com o teclado (setas)
     if (teclas.ArrowLeft) jog.yaw += 2.2 * dt;
     if (teclas.ArrowRight) jog.yaw -= 2.2 * dt;
@@ -1854,11 +2027,11 @@
     animarArma(dt);
 
     // Barra de experiência cheia: chega o chefão do fim do nível
-    if (!semSpawn && save.xp >= xpParaSubir(save.nivel) && !chefeNoCampo()) { esperaChefe -= dt; if (esperaChefe <= 0) { chamarChefe(); esperaChefe = 3; } }
+    if (!semSpawn && !arena && save.xp >= xpParaSubir(save.nivel) && !chefeNoCampo()) { esperaChefe -= dt; if (esperaChefe <= 0) { chamarChefe(); esperaChefe = 3; } }
 
     // Novos monstros (quanto maior o nível, mais monstros)
     proxMonstro -= dt;
-    if (!semSpawn && proxMonstro <= 0 && monstros.length < maxMonstros()) { criarMonstro(); proxMonstro = Math.max(0.25, 1.2 - save.nivel * 0.04); }
+    if (!semSpawn && !arena && proxMonstro <= 0 && monstros.length < maxMonstros()) { criarMonstro(); proxMonstro = Math.max(0.25, 1.2 - save.nivel * 0.04); }
 
     // Tiros
     for (var k = tiros.length - 1; k >= 0; k--) {
@@ -1868,7 +2041,11 @@
       if (tr.tipo === 'flecha') { corTmp.setHex(0xfff6dd); fxBrilho.emitir(tp.x, tp.y, tp.z, 0, 0, 0, 0.18, 0.09, 0.01, corTmp, 0.55, 0); }
       if (tr.tipo === 'magia') { corTmp.setHex(tr.cor); fxBrilho.emitir(tp.x, tp.y, tp.z, (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.4, 0.3, 0.24, 0.02, corTmp, 0.8, 0); }
       else if (tr.tipo === 'bala' && Math.random() < 0.6) { corTmp.setHex(0x8a8a8a); fxFumaca.emitir(tp.x, tp.y, tp.z, 0, 0.3, 0, 0.45, 0.15, 0.4, corTmp, 0.45, 0); }
-      for (var j = 0; j < monstros.length; j++) {
+      if (arena && tr.meu) for (var ido2 in arena.outros) {
+        var ot = arena.outros[ido2]; if (ot.morto || !ot.modelo) continue;
+        if (Math.hypot(ot.x - tp.x, ot.z - tp.z) < 0.6 && tp.y > 0 && tp.y < 2.2) { golpearOutro(ot); acertou = true; break; }
+      }
+      for (var j = 0; j < monstros.length && !acertou; j++) {
         var mm = monstros[j], cy2 = mm.modelo.alt * 0.55;
         if (Math.hypot(mm.x - tp.x, mm.z - tp.z) < mm.r + 0.35 && Math.abs(tp.y - cy2) < mm.modelo.alt * 0.6 + 0.3) {
           if (tr.area) { // canhão: explode e acerta todos em volta
@@ -2069,6 +2246,7 @@
         h2.fillStyle = '#7dffa0'; h2.fillText(rotulo, pt.x, pt.y - 3);
       }
     }
+    if (arena) for (var ido3 in arena.outros) { var o3 = arena.outros[ido3]; if (!o3.morto && o3.modelo) barra(o3.x, 2.15, o3.z, o3.vida / o3.max, '#ef4444', o3.nome); }
     amigos.forEach(function (a) { if (!a.morto && !a.pet) barra(a.x, a.modelo.alt + 0.35, a.z, a.vida / a.max, '#22c55e', '♥'); });
     defesas.forEach(function (d) { if (d.vida < d.max) barra(d.x, 2.2, d.z, d.vida / d.max, '#38bdf8', ''); });
     // números que sobem
@@ -2100,6 +2278,7 @@
     }
     defesas.forEach(function (d) { ponto(d.x, d.z, '#93c5fd', 2.5, true); });
     amigos.forEach(function (a) { if (!a.morto) ponto(a.x, a.z, '#4ade80', 3.5); });
+    if (arena) for (var ido4 in arena.outros) { var o4 = arena.outros[ido4]; if (!o4.morto && o4.modelo) ponto(o4.x, o4.z, '#fb923c', 4.5); }
     monstros.forEach(function (m) { ponto(m.x, m.z, m.chefe ? '#d946ef' : (m.dourado ? '#ffd23f' : (m.n > save.nivel ? '#f97316' : '#ff4d4d')), m.chefe ? 6 : 3.5); });
     // barra grande do chefão no alto da tela
     var chefe = chefeNoCampo();
@@ -2340,7 +2519,13 @@
   $('btn-confirmar-nao').onclick = irInicio;
   $('btn-pausar').onclick = function () { if (estado === 'jogando') pausar(); };
   $('btn-continuar').onclick = continuar;
-  $('btn-sair').onclick = function () { limparCampo(); jog = null; irInicio(); };
+  $('btn-sair').onclick = function () { if (arena) { sairArena(); return; } limparCampo(); jog = null; irInicio(); };
+  $('btn-arena').onclick = function () { abrirArena(); };
+  $('btn-arena-criar').onclick = function () { entrarArena('criar'); };
+  $('btn-arena-entrar').onclick = function () { entrarArena('entrar'); };
+  $('btn-arena-voltar').onclick = function () { irInicio(); };
+  $('arena-codigo').addEventListener('input', function () { this.value = limparCodigo(this.value); });
+  $('arena-codigo').addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') entrarArena('entrar'); });
   $('btn-som').onclick = function () { save.som = !save.som; guardar(); atualizarHud(); somLigar(); bip(660, 0.1, 'triangle', 0.07); };
   $('btn-graficos').onclick = function () { save.graficos = ({ alto: 'medio', medio: 'baixo', baixo: 'alto' })[save.graficos] || 'medio'; guardar(); aplicarGraficos(); atualizarHud(); };
   $('btn-reviver').onclick = reviver;
@@ -2390,7 +2575,7 @@
     function semHud() { $('hud').hidden = true; $('btn-atacar').hidden = true; $('construir').hidden = true; }
     function parado(nome, x, z, extra) {
       extra = extra || {};
-      var m = novoMonstro(tipoPorNome(nome), x, z, extra.nivel || save.nivel, !!extra.dourado, !!extra.chefe);
+      var m = novoMonstro(extra.tipo || tipoPorNome(nome), x, z, extra.nivel || save.nivel, !!extra.dourado, !!extra.chefe);
       m.parado = true; m.nasce = 1; m.modelo.grupo.scale.setScalar(1); m.vida = m.max = 1e9;
       m.olhar = extra.olhar !== undefined ? extra.olhar : Math.atan2(jog.x - x, jog.z - z);
       return m;
@@ -2479,6 +2664,17 @@
       'armas-1': function () { preparar('alto', 9); },
       'armas-3': function () { preparar('alto', 9); },
       'armas-4': function () { preparar('alto', 9); },
+      'arena': function () { // como os outros caçadores aparecem na arena online, andando, na cor da armadura
+        preparar('alto', 9); semHud();
+        var lista = [0, 2, 5, 7, 10];
+        fileira(lista, function (iArm, x, z, medir) {
+          if (medir) return 0.46;
+          var m = parado(null, x, z, { olhar: Math.PI / 2, tipo: tipoCacador(iArm) }); m.desfile = true; m.velAtual = 5; m.anda = 1;
+          rotulos.push([x, -0.1, z + 0.9, ARMADURAS[iArm].nome]);
+          return 0.46;
+        });
+        camLivre = [0, 1.5, 2.6, 0, 0.9, -2.5];
+      },
       'pets': function () {
         preparar('alto', 9); semHud();
         fileira(PETS, function (def, x, z, medir) {
@@ -2571,7 +2767,7 @@
     ajustar();
   }
 
-  aplicarGraficos(); atualizarHud(); irInicio();
+  aplicarGraficos(); atualizarHud(); irInicio(); verArena();
   if (FOTOS) iniciarFotos();
   requestAnimationFrame(quadro);
 })();
