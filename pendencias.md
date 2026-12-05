@@ -35,6 +35,36 @@ O que já passou pelo revisor 3D está no [`revisoes-3d.md`](revisoes-3d.md).
 - **O que está errado e o que deveria ser:** vista de cima, a cobra faz só uma **ondinha bem leve**, que muda de um quadro para o outro (então o movimento existe), mas o corpo parece quase reto: o corpo sai da linha reta só cerca de 1/20 do comprimento da cobra para cada lado. Deveria: um "S" que dê para ver de longe, com o corpo indo bem para um lado e para o outro.
 - **Onde mexer:** `src/main.js`, `animarMonstro`, parte da `'cobra'`: `sg.position.x = Math.sin(c - i * 0.75) * r * 0.5 * ...`. Algo como `r * 0.9` a `r * 1.0` (o dobro) e uma onda um pouco mais comprida (`i * 0.6`), conferindo na foto `andar-cima` que as bolinhas continuam encostadas umas nas outras.
 
+#### R-016 · Foice sombria: a ponta da lâmina fica em cima da mira
+- **Gravidade:** importante
+- **Desde:** 9755247, 05/12/2026 (armas, pets, defesas e arena novas, rodada 1)
+- **Cena e quadro:** armas-4, quadro 1.
+- **O que está errado e o que deveria ser:** a lâmina roxa da foice é comprida e curva para a esquerda, e a ponta dela termina **bem em cima da mira** (o "+" do meio da tela). Com um monstro no meio da tela, a lâmina tampa parte dele e atrapalha mirar. Deveria: a lâmina inteira um pouco acima ou à direita da mira, sem encostar nela (como as outras armas, que ficam todas do lado direito). Detalhe de gosto: com o brilho, a lâmina ficou **rosa-lilás clara**; para "sombria", um roxo mais escuro combinaria mais.
+- **Onde mexer:** `src/main.js`, `montarArmaNaMao`, parte da `'foice'`: diminuir a lâmina (a forma vai até `0.4` para o lado; algo como `0.3`) ou baixar a lâmina no cabo (`fo.position.set(0, 0.74, 0)` para uns `0.62`, com o cabo mais curto). Para a cor, `brilhante(a.cor, 0.9)` com um brilho menor ou uma cor mais escura. Conferir também na cena `celular` (em pé a arma gira menos).
+
+#### R-017 · Pets: o gatinho parece cachorrinho e a fênix parece dragão
+- **Gravidade:** menor
+- **Desde:** 9755247, 05/12/2026 (armas, pets, defesas e arena novas, rodada 1)
+- **Cena e quadro:** pets.
+- **O que está errado e o que deveria ser:** (1) o **gatinho** é o mesmo corpo do lobo, só que laranja e menor: tem o focinho comprido, orelhas pequenas e nada de bigode; uma criança diria "cachorrinho" ou "raposa". Deveria: focinho curtinho e cara redonda, orelhas em triângulo bem visíveis e, se der, bigodes e o rabo para cima. (2) A **fênix** é o corpo do dragão: focinho de dragão, rabo em **cone liso laranja** (parece uma cenoura) e uma asa em "vela" alta; não lembra um pássaro de fogo. E ela é **bem maior que os outros pets** (maior que o cachorro). Deveria: bico, rabo de penas (algumas penas em leque, com brilho) e um tamanho mais perto dos outros pets. Coelho, coruja e cachorro estão bons; os 5 têm o anel verde e o gatinho e o coelho ficam em pé no chão.
+- **Onde mexer:** `src/main.js`, a lista `PETS` (o gatinho usa `forma: 'lobo'` e a fênix `forma: 'dragao'`, com `r: 0.45`) e `construirMonstro`: dar ao gatinho uma opção como `focinhoCurto` / `orelhasPontudas` (como já existe `orelhasLongas` e `orelhasRedondas` para o coelho e o cachorro) e à fênix um bico e um rabo de penas no lugar do focinho e da cauda de dragão; baixar o `r` da fênix para uns `0.34`.
+
+#### R-018 · Torre de fogo: as bolas de fogo quase não aparecem e a chama parece uma pirâmide
+- **Gravidade:** menor
+- **Desde:** 9755247, 05/12/2026 (armas, pets, defesas e arena novas, rodada 1)
+- **Cena e quadro:** torres-2, quadros 1 a 5; defesas-2.
+- **O que está errado e o que deveria ser:** (1) em nenhum quadro dá para ver uma **bola de fogo laranja** voando: nos quadros 1 e 2 aparecem só uns pontinhos amarelos entre a chama e o lobo (que pisca branco, então foi acertado). Deveria: uma bola laranja bem visível indo da chama até o monstro, como as bolas de gelo da torre de gelo. (2) A **chama** é um cone liso amarelo-alaranjado, que de longe parece uma **pirâmide** ou uma ponta de lápis; ela estica um pouco (tremula), mas continua com cara de pedra amarela. Deveria: uma chama com duas ou três línguas (cones menores tortos, um laranja e um amarelo por dentro) ou o brilho maior em volta. A **torre de raio** está boa: no quadro 3 o raio amarelo em zigue-zague liga três monstros; ele é fino, mas aparece.
+- **Onde mexer:** `src/main.js`: o tiro das torres com `fogo: true` (a cor `tiro: 0xff7a1a` da `'torre-fogo'` em `DEFESAS`), aumentando o tamanho da bola ou pondo um brilho nela; e `fazerDefesa`, parte da `'torre-fogo'` (`var chama = brilhante(0xff7a1a, 1.8); ... G.cone ...`), acrescentando mais uma ou duas línguas de fogo menores.
+- **Na foto:** se a bola for rápida demais para os quadros de 0,12 s, vale ajustar a cena `torres-2` (em `iniciarFotos`) para pegar a bola no meio do caminho.
+
+#### R-019 · Arena: a cota de malha e a armadura de gelo ficam quase da mesma cor
+- **Gravidade:** menor
+- **Desde:** 9755247, 05/12/2026 (armas, pets, defesas e arena novas, rodada 1)
+- **Cena e quadro:** arena, quadros 1 a 5 (2º e 4º bonecos).
+- **O que está errado e o que deveria ser:** o boneco da **cota de malha** fica cinza bem claro, quase branco, e o da **armadura de gelo** fica azul bem clarinho. Na tela pequena do celular os dois parecem iguais, e na arena a cor é o que mostra quem é quem. Deveria: a cota de malha num cinza mais escuro (cor de ferro) ou a de gelo num azul mais forte (ciano). Os outros (azul, verde e roxo) se distinguem bem; todos andam com braço e perna opostos juntos, os olhos ficam para o lado em que andam e as mãos ficam na ponta dos braços.
+- **Mais um parecido:** a **armadura de osso** nova (`0xe7e5e4`, quase branca) não aparece na foto, mas pela cor ficaria igual a essas duas (a cota de malha é `0xb8c0c8` e a de gelo `0xbae6fd`).
+- **Onde mexer:** `src/main.js`, a lista `ARMADURAS` (as cores da cota de malha, da armadura de osso e da armadura de gelo); a mesma cor vale para a manga do braço em primeira pessoa, então a mudança ajuda lá também.
+
 ### Resolvidas
 
 #### R-001 · Arco: a flecha encaixada ficava escondida atrás do braço

@@ -30,7 +30,7 @@
     { id: 'varinha-gelo', nome: 'Varinha de gelo', icone: '❄️', preco: 5500, dano: 115, espera: 0.55, alcance: 24, distancia: true, gelo: true, cor: 0x7dd3fc, modelo: 'varinha', tiro: 0x3aa0ff },
     { id: 'cajado-raio', nome: 'Cajado do raio', icone: '🌩️', preco: 8000, dano: 170, espera: 0.5, alcance: 26, distancia: true, cor: 0xfde047, modelo: 'varinha', tiro: 0xfff176 },
     { id: 'espada-fogo', nome: 'Espada de fogo', icone: '🔥', preco: 12000, dano: 290, espera: 0.5, alcance: 2.4, cor: 0xff7a1a, modelo: 'espada', brilha: true },
-    { id: 'foice-sombria', nome: 'Foice sombria', icone: '🌙', preco: 18000, dano: 420, espera: 0.6, alcance: 2.8, cor: 0xa855f7, modelo: 'foice', brilha: true },
+    { id: 'foice-sombria', nome: 'Foice sombria', icone: '🌙', preco: 18000, dano: 420, espera: 0.6, alcance: 2.8, cor: 0x7e22ce, modelo: 'foice', brilha: true },
     { id: 'martelo-trovao', nome: 'Martelo do trovão', icone: '⚡', preco: 27000, dano: 580, espera: 0.65, alcance: 2.6, cor: 0xfacc15, modelo: 'martelo', brilha: true },
     { id: 'espada-cristal', nome: 'Espada de cristal', icone: '💠', preco: 40000, dano: 800, espera: 0.45, alcance: 2.5, cor: 0x67e8f9, modelo: 'espada', brilha: true },
     { id: 'lamina-estelar', nome: 'Lâmina estelar', icone: '🌟', preco: 65000, dano: 1050, espera: 0.45, alcance: 26, distancia: true, cor: 0xe879f9, modelo: 'espada', brilha: true, tiro: 0xf5d0fe },
@@ -40,12 +40,12 @@
   var ARMADURAS = [
     { id: 'roupa', nome: 'Roupa comum', icone: '👕', preco: 0, defesa: 0, vida: 0, cor: 0x3b82f6 },
     { id: 'couro', nome: 'Armadura de couro', icone: '🦺', preco: 70, defesa: 0.10, vida: 15, cor: 0x8a5a2b },
-    { id: 'malha', nome: 'Cota de malha', icone: '⛓️', preco: 350, defesa: 0.20, vida: 40, cor: 0xb8c0c8, metal: true },
-    { id: 'osso', nome: 'Armadura de osso', icone: '🦴', preco: 700, defesa: 0.25, vida: 70, cor: 0xe7e5e4 },
-    { id: 'ferro', nome: 'Armadura de ferro', icone: '🛡️', preco: 1200, defesa: 0.30, vida: 110, cor: 0x7b8794, metal: true },
+    { id: 'malha', nome: 'Cota de malha', icone: '⛓️', preco: 350, defesa: 0.20, vida: 40, cor: 0x6b7280, metal: true },
+    { id: 'osso', nome: 'Armadura de osso', icone: '🦴', preco: 700, defesa: 0.25, vida: 70, cor: 0xc8a96e },
+    { id: 'ferro', nome: 'Armadura de ferro', icone: '🛡️', preco: 1200, defesa: 0.30, vida: 110, cor: 0x334155, metal: true },
     { id: 'escamas', nome: 'Armadura de escamas', icone: '🐊', preco: 2500, defesa: 0.35, vida: 190, cor: 0x15803d, metal: true },
     { id: 'ouro', nome: 'Armadura de ouro', icone: '👑', preco: 4300, defesa: 0.40, vida: 280, cor: 0xeab308, metal: true },
-    { id: 'gelo', nome: 'Armadura de gelo', icone: '🧊', preco: 8500, defesa: 0.45, vida: 450, cor: 0xbae6fd },
+    { id: 'gelo', nome: 'Armadura de gelo', icone: '🧊', preco: 8500, defesa: 0.45, vida: 450, cor: 0x0ea5e9 },
     { id: 'cristal', nome: 'Armadura de cristal', icone: '💎', preco: 14000, defesa: 0.50, vida: 650, cor: 0x5ee0f0 },
     { id: 'dragao', nome: 'Armadura de dragão', icone: '🐉', preco: 42000, defesa: 0.60, vida: 1400, cor: 0xc0262d },
     { id: 'estelar', nome: 'Armadura estelar', icone: '🌌', preco: 90000, defesa: 0.68, vida: 2600, cor: 0x7c3aed, metal: true }
@@ -86,11 +86,11 @@
   ];
   // Pets: bichinhos que andam com você (um de cada vez) e dão uma ajuda. Os monstros não atacam os pets.
   var PETS = [
-    { id: 'gatinho', nome: 'Gatinho', icone: '🐱', preco: 150, forma: 'lobo', cor: 0xf59e0b, r: 0.3, vel: 6.5, olhos: 'amarelo', vida: 1, dano: 0, espera: 1, alcance: 1, bonus: 'moedas', desc: 'Você ganha 15% mais moedas' },
+    { id: 'gatinho', nome: 'Gatinho', icone: '🐱', preco: 150, forma: 'lobo', focinhoCurto: true, bigodes: true, cor: 0xf59e0b, r: 0.3, vel: 6.5, olhos: 'amarelo', vida: 1, dano: 0, espera: 1, alcance: 1, bonus: 'moedas', desc: 'Você ganha 15% mais moedas' },
     { id: 'coelho', nome: 'Coelho', icone: '🐰', preco: 300, forma: 'lobo', cor: 0xf5f5f4, r: 0.28, vel: 6.5, orelhasLongas: true, raboCurto: true, vida: 1, dano: 0, espera: 1, alcance: 1, bonus: 'cura', desc: 'Sua vida volta aos poucos, mesmo apanhando' },
     { id: 'coruja', nome: 'Coruja', icone: '🦉', preco: 600, forma: 'morcego', altVoo: 1.0, cor: 0x8b5a2b, r: 0.3, vel: 6.5, olhos: 'amarelo', vida: 1, dano: 0, espera: 1, alcance: 1, bonus: 'xp', desc: 'Você ganha 20% mais experiência' },
     { id: 'cachorro', nome: 'Cachorro', icone: '🐶', preco: 1200, forma: 'lobo', cor: 0xa16207, r: 0.38, vel: 7, orelhasRedondas: true, vida: 1, dano: 12, espera: 0.8, alcance: 1.2, bonus: 'ataque', desc: 'Morde os monstros perto de você' },
-    { id: 'fenix', nome: 'Fênix', icone: '🦅', preco: 8000, forma: 'dragao', altVoo: 1.2, cor: 0xf97316, brilho: 0x7c2d12, r: 0.45, vel: 7, olhos: 'amarelo', vida: 1, dano: 40, espera: 1.1, alcance: 9, distancia: true, tiro: 0xff8a1e, bonus: 'cura', desc: 'Cospe fogo nos monstros e cura você aos poucos' }
+    { id: 'fenix', nome: 'Fênix', icone: '🦅', preco: 8000, forma: 'morcego', passaro: true, altVoo: 1.2, cor: 0xf97316, brilho: 0x7c2d12, r: 0.36, vel: 7, olhos: 'amarelo', vida: 1, dano: 40, espera: 1.1, alcance: 9, distancia: true, tiro: 0xff8a1e, bonus: 'cura', desc: 'Cospe fogo nos monstros e cura você aos poucos' }
   ];
   // Poções: a de vida cura; as outras dão um poder por 30 segundos
   var POCOES = [
@@ -807,6 +807,11 @@
         peca(G.esfera, mat, r, r * 0.95, r * 0.9, 0, 0, 0, voo);
         [-1, 1].forEach(function (l) { var or = peca(G.cone, mat, r * 0.24, r * 0.55, r * 0.14, l * r * 0.48, r * 0.92, 0, voo); or.rotation.z = -l * 0.2; peca(G.cone, M.rosa, r * 0.12, r * 0.34, r * 0.06, l * r * 0.48, r * 0.88, r * 0.06, voo).rotation.z = -l * 0.2; });
         olhos(voo, r * 0.18, r * 0.8, r, olhoBrilho);
+        if (tipo.passaro) { // fênix: bico, crista e rabo de penas
+          var bico = peca(G.cone, M.amarelo, r * 0.16, r * 0.4, r * 0.16, 0, -r * 0.05, r * 1.05, voo); bico.rotation.x = Math.PI / 2;
+          [-0.5, 0, 0.5].forEach(function (a3) { var pena = peca(G4, matEsc, r * 0.22, r * 1.2, r * 0.05, Math.sin(a3) * r * 0.5, -r * 0.1, -r * 1.3, voo); pena.rotation.set(-Math.PI / 2 + 0.25, 0, a3); });
+          [-0.3, 0, 0.3].forEach(function (a4) { peca(G4, M.amarelo, r * 0.08, r * 0.45, r * 0.03, a4 * r, r * 1.05, -r * 0.1, voo).rotation.z = a4; });
+        }
         if (tipo.presas) [-1, 1].forEach(function (l) { peca(G.cone, M.branco, r * 0.09, r * 0.3, r * 0.09, l * r * 0.22, -r * 0.4, r * 0.8, voo).rotation.x = Math.PI; });
         [-1, 1].forEach(function (l) { peca(G.esfera, matEsc, r * 0.12, r * 0.1, r * 0.16, l * r * 0.3, -r * 0.92, 0, voo); }); // pezinhos
       }
@@ -960,10 +965,11 @@
       peca(G.esfera, mat, r * 0.5 * go, r * 0.5 * go, r * 0.48 * go, 0, r * 1.28, r * 0.5, g); // peito
       membro(g, mat, 0, r * 1.36, r * 0.62, 0, r * 1.62, r * 0.98, r * 0.24 * go); // pescoço
       peca(G.esfera, mat, r * 0.4 * go, r * 0.37 * go, r * 0.44 * go, 0, r * 1.7, r * 1.08, g);
-      var ponta = r * (tipo.raboCurto ? 1.54 : 1.66);
+      var ponta = r * (tipo.focinhoCurto ? 1.42 : (tipo.raboCurto ? 1.54 : 1.66));
       membro(g, tipo.dentes ? matEsc : mat, 0, r * 1.6, r * 1.3, 0, r * 1.55, ponta, r * (tipo.dentes ? 0.21 : 0.16)); // focinho
       if (tipo.dentes) { var disco = peca(G.cilindro, M.rosa, r * 0.17, r * 0.06, r * 0.14, 0, r * 1.55, ponta + r * 0.16, g); disco.rotation.x = Math.PI / 2; }
-      else peca(G.esfera, M.preto, r * 0.075, r * 0.06, r * 0.06, 0, r * 1.6, ponta + r * 0.14, g);
+      else peca(tipo.focinhoCurto ? G.cone : G.esfera, tipo.focinhoCurto ? M.rosa : M.preto, r * 0.075, r * 0.06, r * 0.06, 0, r * 1.6, ponta + r * 0.14, g);
+      if (tipo.bigodes) [-1, 1].forEach(function (l) { [0.03, -0.03].forEach(function (dy) { var bg = peca(G.caixa, M.branco, r * 0.45, r * 0.012, r * 0.012, l * r * 0.3, r * 1.55 + dy * r, ponta + r * 0.04, g); bg.rotation.z = l * dy * 4; }); });
       [-1, 1].forEach(function (l) {
         if (tipo.orelhasLongas) { var ol = capsula(g, mat, r * 0.09, r * 0.75, l * r * 0.17, r * 2.3, r * 0.95); ol.rotation.z = -l * 0.15; ol.rotation.x = -0.25; }
         else if (tipo.orelhasRedondas) peca(G.esfera, mat, r * 0.17 * go, r * 0.17 * go, r * 0.07, l * r * 0.27 * go, r * 2.02, r * 1.0, g);
@@ -1240,10 +1246,10 @@
       peca(G.cilindro, M.madeira, 0.022, 0.9, 0.022, 0, 0.3, 0, g); caboEnrolado(g, -0.1, 0.05, 0.025);
       var fs = new T.Shape(); fs.moveTo(0, 0.03); fs.quadraticCurveTo(0.24, 0.1, 0.4, -0.12); fs.quadraticCurveTo(0.22, -0.02, 0, -0.03); fs.lineTo(0, 0.03);
       var geoFoice = new T.ExtrudeGeometry(fs, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.006, bevelSegments: 1 }); geoFoice.translate(0, 0, -0.004);
-      var laminaF = brilhante(a.cor, 0.9);
-      var fo = new T.Mesh(geoFoice, laminaF); fo.position.set(0, 0.74, 0); fo.rotation.y = Math.PI; g.add(fo);
-      peca(G.caixa, M.ferroEscuro, 0.05, 0.07, 0.04, 0, 0.74, 0, g);
-      armaBrilha = { sprite: brilhoSprite(a.cor, 0.45, 0.22, -0.2, 0.7, g), mat: laminaF };
+      var laminaF = brilhante(a.cor, 0.6);
+      var fo = new T.Mesh(geoFoice, laminaF); fo.position.set(0, 0.62, 0); fo.scale.setScalar(0.72); fo.rotation.y = Math.PI; g.add(fo);
+      peca(G.caixa, M.ferroEscuro, 0.05, 0.07, 0.04, 0, 0.62, 0, g);
+      armaBrilha = { sprite: brilhoSprite(a.cor, 0.32, 0.16, -0.14, 0.6, g), mat: laminaF };
     } else if (a.modelo === 'martelo') {
       peca(G.cilindro, M.madeira, 0.026, 0.62, 0.026, 0, 0.19, 0, g); caboEnrolado(g, -0.1, 0.06, 0.03);
       var cabeca = a.brilha ? texturizar(metal(a.cor, 0.3, 0x4a3000), 'metal', 1, 1, 0.25) : M.ferro;
@@ -1445,7 +1451,7 @@
       peca(new T.CylinderGeometry(0.45, 0.6, 1, 8), mat, 1, 1.6, 1, 0, 0.8, 0, g);
       peca(new T.CylinderGeometry(0.62, 0.45, 1, 8), M.ferroEscuro, 1, 0.3, 1, 0, 1.75, 0, g);
       cabeca = new T.Group(); cabeca.position.y = 1.95; g.add(cabeca);
-      var chama = brilhante(0xff7a1a, 1.8); var ch = peca(G.cone, chama, 0.32, 0.6, 0.32, 0, 0.2, 0, cabeca); ch.userData.solto = true;
+      var chama = brilhante(0xff7a1a, 1.8); [[0, 0.28, 0.65, 0], [-0.14, 0.2, 0.45, 0.35], [0.14, 0.2, 0.5, -0.35]].forEach(function (lg) { var ch = peca(G.cone, chama, lg[1], lg[2], lg[1], lg[0], lg[2] * 0.4, 0, cabeca); ch.rotation.z = lg[3]; ch.userData.solto = true; }); // três línguas de fogo
       peca(G.cone, brilhante(0xfde047, 2), 0.16, 0.35, 0.16, 0, 0.12, 0, cabeca).userData.solto = true;
       var bf = new T.Sprite(new T.SpriteMaterial({ map: texPonto, color: 0xff8a1e, depthWrite: false, transparent: true, opacity: 0.6, toneMapped: false })); bf.scale.set(1.3, 1.3, 1); bf.position.y = 0.2; cabeca.add(bf);
     } else if (def.id === 'torre-raio') { // poste de metal com anéis de cobre e uma bola de raio
@@ -1888,14 +1894,14 @@
     var g = new T.Group();
     if (tipo === 'flecha') { g.add(new T.Mesh(geoHaste, M.madeiraClara)); g.add(new T.Mesh(geoPontaF, M.ferro)); var p1 = new T.Mesh(geoPena, matPena); g.add(p1); var p2 = p1.clone(); p2.rotation.z = Math.PI / 2; g.add(p2); }
     else if (tipo === 'bala') peca(G.esfera, M.ferroEscuro, 0.17, 0.17, 0.17, 0, 0, 0, g);
-    else { if (!matNucleo[cor]) matNucleo[cor] = new T.MeshBasicMaterial({ color: cor, toneMapped: false }); peca(G.esfera, matNucleo[cor], 0.07, 0.07, 0.07, 0, 0, 0, g); var s = new T.Sprite(spriteMat(cor)); s.scale.set(0.75, 0.75, 1); g.add(s); }
+    else { var gr = tipo === 'fogo' ? 2 : 1; if (!matNucleo[cor]) matNucleo[cor] = new T.MeshBasicMaterial({ color: cor, toneMapped: false }); peca(G.esfera, matNucleo[cor], 0.07 * gr, 0.07 * gr, 0.07 * gr, 0, 0, 0, g); var s = new T.Sprite(spriteMat(cor)); s.scale.set(0.75 * gr, 0.75 * gr, 1); g.add(s); }
     return g;
   }
   function disparar(tipo, cor, origem, dir, vel, dano, gelo, area) {
     var g = fazerTiro(tipo, cor); g.position.copy(origem);
     if (tipo === 'flecha') g.lookAt(origem.x + dir.x, origem.y + dir.y, origem.z + dir.z);
     scene.add(g);
-    tiros.push({ mesh: g, vel: dir.clone().multiplyScalar(vel), vida: 1.3, dano: dano, gelo: !!gelo, area: area || 0, tipo: tipo, cor: cor });
+    tiros.push({ mesh: g, vel: dir.clone().multiplyScalar(tipo === 'fogo' ? vel * 0.55 : vel), vida: tipo === 'fogo' ? 2.2 : 1.3, dano: dano, gelo: !!gelo, area: area || 0, tipo: tipo === 'fogo' ? 'magia' : tipo, cor: cor });
   }
 
   // ---------- Raios (torre de raio) ----------
@@ -2097,7 +2103,7 @@
         return;
       }
       var dir = new T.Vector3(alvo.x, alvo.modelo.alt * 0.55, alvo.z).sub(origem).normalize();
-      disparar(d.def.area ? 'bala' : (d.def.gelo || d.def.fogo ? 'magia' : 'flecha'), d.def.tiro, origem, dir, 26, d.dano, d.def.gelo, d.def.area);
+      disparar(d.def.area ? 'bala' : (d.def.fogo ? 'fogo' : (d.def.gelo ? 'magia' : 'flecha')), d.def.tiro, origem, dir, 26, d.dano, d.def.gelo, d.def.area);
       if (d.def.area) { fumaca(origem.x + dir.x * 0.9, origem.y, origem.z + dir.z * 0.9, 0xd8d8d8, 6, 0.8, 0.4); faiscas(origem.x + dir.x * 0.9, origem.y, origem.z + dir.z * 0.9, 0xffb347, 8, 2); }
     });
 
