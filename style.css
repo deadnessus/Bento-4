@@ -16,8 +16,21 @@ button:focus-visible, button.foco { outline: 3px solid #fff; outline-offset: 3px
 #bussola-faixa span.peq { font-size: 11px; top: 8px; opacity: .7; }
 #bussola-faixa span.alvo { color: #9fffd0; text-shadow: 0 0 6px #3f9; font-size: 13px; top: 7px; }
 #bussola-meio { position: absolute; left: 50%; bottom: 0; width: 2px; height: 10px; background: #ffe9c2; }
-#mira { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #ffe9c2; box-shadow: 0 0 4px #000; transition: transform .15s; }
-#mira.mirando { transform: scale(2.2); background: transparent; border: 1px solid #ffe9c2; }
+#mira { --abre: 10px; position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+#mira::after { content: ''; position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 50%; background: #ffe9c2; box-shadow: 0 0 3px #000; }
+#mira i { position: absolute; background: #ffe9c2; box-shadow: 0 0 3px #000; transition: transform .06s linear; }
+#mira i:nth-child(1), #mira i:nth-child(2) { width: 2px; height: 9px; left: -1px; }
+#mira i:nth-child(3), #mira i:nth-child(4) { width: 9px; height: 2px; top: -1px; }
+#mira i:nth-child(1) { top: calc(-9px - var(--abre)); }
+#mira i:nth-child(2) { top: var(--abre); }
+#mira i:nth-child(3) { left: calc(-9px - var(--abre)); }
+#mira i:nth-child(4) { left: var(--abre); }
+#acerto { position: absolute; left: 50%; top: calc(50% - 46px); transform: translateX(-50%); font-weight: 800; font-size: 16px; color: #fff3c4; white-space: nowrap; }
+#acerto.pisca { animation: pisca .7s ease-out; }
+@keyframes pisca { from { transform: translateX(-50%) scale(1.4); opacity: 1; } to { transform: translateX(-50%) scale(1); opacity: 0; } }
+#municao { position: absolute; right: 22px; bottom: 82px; font-size: 22px; font-weight: 800; }
+#municao.pouca { color: #ff7a5a; }
+body.toque #municao { bottom: auto; top: 54px; }
 #aviso-acao { position: absolute; left: 50%; top: 60%; transform: translateX(-50%); font-size: 18px; font-weight: 700; background: rgba(27, 23, 18, .55); padding: 6px 14px; border-radius: 8px; white-space: nowrap; }
 #mensagem { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); font-size: 18px; background: rgba(27, 23, 18, .7); padding: 10px 16px; border: 1px solid #ffb547; border-radius: 8px; max-width: 80vw; text-align: center; }
 .barras { position: absolute; bottom: 22px; left: 22px; width: min(220px, 35vw); }

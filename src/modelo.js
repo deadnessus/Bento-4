@@ -38,9 +38,26 @@ export function carregarModelo(url) {
       const ossos = {
         quadril: osso('Hips'), coluna: osso('Spine'), coluna2: osso('Spine2'), cabeca: osso('Head'),
         coxaE: osso('LeftUpLeg'), coxaD: osso('RightUpLeg'), canelaE: osso('LeftLeg'), canelaD: osso('RightLeg'),
-        bracoE: osso('LeftArm'), bracoD: osso('RightArm'), antebracoD: osso('RightForeArm'),
+        bracoE: osso('LeftArm'), bracoD: osso('RightArm'), antebracoE: osso('LeftForeArm'), antebracoD: osso('RightForeArm'),
+        maoE: osso('LeftHand'), maoD: osso('RightHand'), pescoco: osso('Neck'),
       };
-      ok({ raiz: suporte, mixer, acoes, ossos, escala: esc, atualizar: (dt, s) => atualizar(dt, s, mixer, acoes, ossos, esc) });
+      // comprimento dos braços (para a pose de segurar a arma)
+      suporte.updateMatrixWorld(true);
+      const wp = (o) => o.getWorldPosition(new THREE.Vector3());
+      const comp = {
+        a: wp(ossos.bracoD).distanceTo(wp(ossos.antebracoD)), b: wp(ossos.antebracoD).distanceTo(wp(ossos.maoD)),
+      };
+      const api = {
+        raiz: suporte, mixer, acoes, ossos, escala: esc,
+        atualizar: (dt, s) => { atualizar(dt, s, mixer, acoes, ossos); poseArma(s, ossos, comp, suporte); },
+        // onde está a mão direita (e para onde ela aponta), no mundo
+        maoD: () => wp(ossos.maoD),
+        direcaoMao: () => {
+          const m = wp(ossos.maoD), f = ossos.maoD.children[0] ? wp(ossos.maoD.children[0]) : wp(ossos.antebracoD).sub(m).negate().add(m);
+          return f.sub(m).normalize();
+        },
+      };
+      ok(api);
     }, undefined, erro);
   });
 }
@@ -94,9 +111,7 @@ function atualizar(dt, s, mixer, acoes, ossos) {
   if (ossos.coluna2) ossos.coluna2.rotation.x -= s.olharCima * 0.35;
   if (ossos.cabeca) ossos.cabeca.rotation.x -= s.olharCima * 0.4;
   // braço direito: mirar e jogar a bola, entrando e saindo devagar
-  st.mira = chegar(st.mira, s.mirando ? 1 : 0, 10, dt);
   if (ossos.bracoD) {
-    ossos.bracoD.rotation.x -= (1.3 + s.olharCima) * st.mira; ossos.bracoD.rotation.z += 0.4 * st.mira;
     if (s.arremesso > 0) {
       const p = 1 - s.arremesso / 0.3;                 // 0 começo ... 1 fim do arremesso
       const env = Math.sin(p * Math.PI);
@@ -104,4 +119,65 @@ function atualizar(dt, s, mixer, acoes, ossos) {
       ossos.bracoD.rotation.x -= 2.0 * env * (1.2 - p);
     }
   }
+}
+
+// ---------- pose de segurar a pistola com as duas mãos (IK de dois ossos)
+// Os braços se dobram sozinhos para as mãos chegarem num ponto à frente do peito, na direção da mira.
+const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
+const wpos = (o, alvo = new THREE.Vector3()) => o.getWorldPosition(alvo);
+let pesoArma = 0;
+
+// gira o osso (no mundo) para que a direção até o filho aponte para "dir"
+function apontar(osso, filho, dir, peso) {
+  const a = wpos(osso), b = wpos(filho);
+  const atual = b.sub(a).normalize();
+  const giro = _q.setFromUnitVectors(atual, dir);
+  const mundo = osso.getWorldQuaternion(new THREE.Quaternion());
+  const novoMundo = giro.multiply(mundo);
+  const paiInv = osso.parent.getWorldQuaternion(_q2).invert();
+  const local = paiInv.multiply(novoMundo);
+  osso.quaternion.slerp(local, peso);
+  osso.updateMatrixWorld(true);
+}
+function ik(ombro, cotovelo, mao, alvo, polo, a, b, peso) {
+  const S = wpos(ombro);
+  const dist = Math.min(alvo.distanceTo(S), (a + b) * 0.999);
+  const dir = alvo.clone().sub(S).normalize();
+  const cosA = Math.max(-1, Math.min(1, (a * a + dist * dist - b * b) / (2 * a * dist)));
+  const n = polo.clone().sub(S); n.addScaledVector(dir, -n.dot(dir)).normalize();
+  const E = S.clone().addScaledVector(dir, a * cosA).addScaledVector(n, a * Math.sqrt(1 - cosA * cosA));
+  apontar(ombro, cotovelo, E.clone().sub(S).normalize(), peso);
+  const fim = S.clone().addScaledVector(dir, dist);
+  apontar(cotovelo, mao, fim.sub(wpos(cotovelo)).normalize(), peso);
+}
+
+function poseArma(s, ossos, comp, suporte) {
+  pesoArma += ((s.segurarArma || 0) - pesoArma) * (1 - Math.exp(-12 * (s.dt || 0.016)));
+  if (pesoArma < 0.01 || !s.alvoMira || !ossos.maoD) { if (ossos.maoD) fecharDireita(ossos); return; }
+  suporte.updateMatrixWorld(true);
+  const peito = wpos(ossos.pescoco).lerp(wpos(ossos.coluna2), 0.6);
+  const dir = s.alvoMira.clone().sub(peito).normalize();
+  const direita = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
+  // ponto das mãos: à frente do peito, um pouco à direita e abaixo dos olhos
+  const maos = peito.clone().addScaledVector(dir, (comp.a + comp.b) * 0.78).addScaledVector(direita, 0.06);
+  maos.y -= 0.02;
+  const baixo = new THREE.Vector3(0, -1, 0);
+  const poloD = wpos(ossos.bracoD).addScaledVector(baixo, 0.4).addScaledVector(direita, 0.35).addScaledVector(dir, -0.1);
+  const poloE = wpos(ossos.bracoE).addScaledVector(baixo, 0.4).addScaledVector(direita, -0.35).addScaledVector(dir, -0.1);
+  ik(ossos.bracoD, ossos.antebracoD, ossos.maoD, maos, poloD, comp.a, comp.b, pesoArma);
+  const apoio = maos.clone().addScaledVector(direita, -0.05).addScaledVector(dir, 0.01); apoio.y -= 0.025; // mão esquerda segura por baixo
+  ik(ossos.bracoE, ossos.antebracoE, ossos.maoE, apoio, poloE, comp.a, comp.b, pesoArma);
+  fecharDedos(ossos, pesoArma);
+}
+
+// fecha os dedos (para segurar a arma)
+function fecharDedos(ossos, peso) {
+  if (!ossos.dedos) { ossos.dedos = []; ossos.coluna2.traverse((o) => { if (/Hand(Index|Middle|Ring|Pinky|Thumb)[123]$/.test(o.name)) ossos.dedos.push(o); }); }
+  for (const d of ossos.dedos) d.rotation.z += (/Thumb/.test(d.name) ? 0.35 : 1.2) * peso;
+}
+
+// arma solta na mão direita: só a mão direita fica fechada
+function fecharDireita(ossos) {
+  if (!ossos.dedosD) { ossos.dedosD = []; ossos.maoD.traverse((o) => { if (/Hand(Index|Middle|Ring|Pinky|Thumb)[123]$/.test(o.name)) ossos.dedosD.push(o); }); }
+  for (const d of ossos.dedosD) d.rotation.z += /Thumb/.test(d.name) ? 0.35 : 1.2;
 }

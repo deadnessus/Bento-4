@@ -153,7 +153,7 @@ export function criarPersonagem() {
 }
 
 // arredonda as quinas de uma caixa (empurra os vértices para uma forma de "sabonete")
-function arredondar(g, r) {
+export function arredondar(g, r) {
   g.computeBoundingBox();
   const b = g.boundingBox, p = g.attributes.position, v = new THREE.Vector3(), c = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {

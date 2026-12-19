@@ -14,7 +14,9 @@
   <!-- HUD: aparece durante o jogo -->
   <div id="hud" hidden>
     <div id="bussola"><div id="bussola-faixa"></div><div id="bussola-meio"></div></div>
-    <div id="mira"></div>
+    <div id="mira"><i></i><i></i><i></i><i></i></div>
+    <div id="acerto" hidden></div>
+    <div id="municao"></div>
     <div id="aviso-acao" hidden></div>
     <div id="mensagem" hidden></div>
     <div class="barras">
@@ -37,7 +39,8 @@
       <button id="btn-toque-agir" type="button">Agir</button>
       <button id="btn-toque-correr" type="button">Correr</button>
       <button id="btn-toque-agachar" type="button">Agachar</button>
-      <button id="btn-toque-jogar-bola" type="button">Bola</button>
+      <button id="btn-toque-atirar" type="button">Atirar</button>
+      <button id="btn-toque-recarregar" type="button">Recarregar</button>
       <button id="btn-toque-camera" type="button">Câmera</button>
       <button id="btn-toque-mochila" type="button">Mochila</button>
     </div>
@@ -45,7 +48,7 @@
 
   <section id="tela-inicio" class="tela">
     <h1>ERMO</h1>
-    <p class="sub">Mundo de teste: andar, correr, pular, agachar, mirar e mexer nas coisas.</p>
+    <p class="sub">Mundo de teste: andar, correr, pular, agachar, mirar e atirar nos alvos.</p>
     <button id="btn-jogar" class="grande" type="button">Começar</button>
     <p class="dica">Funciona com teclado e mouse, com controle de PS4, PS5 ou Xbox (ligue o controle e aperte qualquer botão) e com toque.</p>
   </section>
@@ -62,7 +65,9 @@
         <tr><td>Agir (abrir, pegar, ler)</td><td>E</td><td>□ / X</td></tr>
         <tr><td>Agachar</td><td>Ctrl ou C</td><td>L3 (apertar analógico)</td></tr>
         <tr><td>Mirar</td><td>Botão direito</td><td>L2 / LT</td></tr>
-        <tr><td>Jogar bola</td><td>Botão esquerdo</td><td>R2 / RT</td></tr>
+        <tr><td>Atirar</td><td>Botão esquerdo</td><td>R2 / RT</td></tr>
+        <tr><td>Recarregar</td><td>R</td><td>○ / B</td></tr>
+        <tr><td>Jogar bola</td><td>G</td><td>R1 / RB</td></tr>
         <tr><td>Lanterna</td><td>F</td><td>Seta para cima</td></tr>
         <tr><td>1ª / 3ª pessoa</td><td>V</td><td>R3 (apertar analógico)</td></tr>
         <tr><td>Mochila</td><td>Tab ou I</td><td>△ / Y</td></tr>

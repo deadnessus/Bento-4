@@ -6,6 +6,8 @@ import { criarGraficos, NIVEIS } from './graficos.js';
 import { criarMundo, solidos, malhasSolidas, lugaresCaixas } from './mundo.js';
 import { criarPersonagem } from './personagem.js';
 import { carregarModelo } from './modelo.js';
+import { criarAlvos } from './alvos.js';
+import { criarArma, PENTE } from './arma.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -39,6 +41,8 @@ const cena = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 1500);
 const gfx = criarGraficos(canvas, cena, camera);
 const mundo = criarMundo(cena);
+const alvos = criarAlvos(cena, solidos, malhasSolidas);
+const arma = criarArma(cena, camera, { acertaveis: alvos.acertaveis, acertar: alvos.acertar, som: (...a) => som(...a), aoAcertar: (r) => mostrarAcerto(r) });
 const interativos = [];    // caixas, placas
 const mat = (cor, rough = 0.9, metal = 0) => new THREE.MeshStandardMaterial({ color: cor, roughness: rough, metalness: metal });
 
@@ -84,6 +88,7 @@ carregarModelo('modelos/personagem.glb').then((m) => {
   boneco.raiz.add(boneco.lanterna);   // a lanterna continua presa ao personagem
   boneco.corpo.visible = false;
   boneco.raiz.add(m.raiz);
+  window.__ermo.modelo = m;
 }).catch(() => { /* fica o boneco de código */ });
 
 // ---------------------------------------------------------------- Estado do jogador
@@ -119,6 +124,8 @@ addEventListener('keydown', (e) => {
     if (e.code === 'KeyC' || e.code === 'ControlLeft') alternarAgachar();
     if (e.code === 'KeyV') trocarCamera();
     if (e.code === 'KeyF') alternarLanterna();
+    if (e.code === 'KeyR') arma.recarregar();
+    if (e.code === 'KeyG') jogarBola();
     if (e.code === 'Tab' || e.code === 'KeyI') { e.preventDefault(); abrirMochila(); }
     if (e.code === 'Escape' && !document.pointerLockElement) pausar();
   } else if (estado === 'mochila' && (e.code === 'Tab' || e.code === 'KeyI' || e.code === 'Escape')) { e.preventDefault(); fecharMochila(); }
@@ -131,7 +138,7 @@ addEventListener('blur', () => teclas.clear());
 canvas.addEventListener('mousedown', (e) => {
   if (estado !== 'jogando' || ultimoDispositivo === 'toque') return;
   if (!document.pointerLockElement) { canvas.requestPointerLock?.(); return; }
-  if (e.button === 0) jogarBola();
+  if (e.button === 0) atirar();
   if (e.button === 2) ent.mirarMouse = true;
 });
 addEventListener('mouseup', (e) => { if (e.button === 2) ent.mirarMouse = false; });
@@ -185,7 +192,9 @@ function lerControle(dt) {
     if (apertou(BOT.X)) agir();
     if (apertou(BOT.L3)) alternarAgachar();
     if (apertou(BOT.R3)) trocarCamera();
-    if (apertou(BOT.RT) || apertou(BOT.RB)) jogarBola();
+    if (apertou(BOT.RT)) atirar();
+    if (apertou(BOT.RB)) jogarBola();
+    if (apertou(BOT.B)) arma.recarregar();
     if (apertou(BOT.CIMA)) alternarLanterna();
     if (apertou(BOT.Y)) abrirMochila();
     if (apertou(BOT.START) || apertou(BOT.SELECT)) pausar();
@@ -246,7 +255,8 @@ if (ehToque) {
   tb('btn-toque-agir', agir);
   tb('btn-toque-correr', () => { toque.correr = !toque.correr; $('btn-toque-correr').classList.toggle('ativo', toque.correr); });
   tb('btn-toque-agachar', alternarAgachar);
-  tb('btn-toque-jogar-bola', jogarBola);
+  tb('btn-toque-atirar', atirar);
+  tb('btn-toque-recarregar', () => arma.recarregar());
   tb('btn-toque-camera', trocarCamera);
   tb('btn-toque-mochila', abrirMochila);
   document.body.classList.add('toque');
@@ -287,6 +297,22 @@ function agir() { if (maisPerto) maisPerto.agir(maisPerto); }
 const bolas = [];
 const geoBola = new THREE.SphereGeometry(0.12, 12, 8);
 const corBolas = [0xff6b4a, 0x4ad0ff, 0xffd23f, 0x7dff6b];
+// tiro: a arma cuida da bala; aqui vem o coice na câmera
+function atirar() {
+  if (estado !== 'jogando') return;
+  const ok = arma.atirar({ mirando: jog.mirando, velocidade: Math.hypot(jog.vel.x, jog.vel.z) });
+  if (!ok) return;
+  const forca = jog.mirando ? 0.022 : 0.035;
+  cam.pitch += forca; cam.yaw += (Math.random() - 0.5) * forca * 0.6;
+  cam.recuoVolta = (cam.recuoVolta || 0) + forca * 0.75; // volta quase tudo, devagar
+}
+let tAcerto = 0;
+function mostrarAcerto(r) {
+  const el = $('acerto'); el.textContent = '✕ ' + r.texto; el.hidden = false;
+  el.classList.remove('pisca'); void el.offsetWidth; el.classList.add('pisca');
+  clearTimeout(tAcerto); tAcerto = setTimeout(() => { el.hidden = true; }, 700);
+}
+
 function jogarBola() {
   if (estado !== 'jogando') return;
   const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
@@ -491,12 +517,19 @@ function atualizarCamera(dt) {
 }
 
 // ---------------------------------------------------------------- Animação do boneco
+// ponto lá na frente para onde a mira (centro da tela) aponta; braços e arma apontam para ele
+function pontoDaMira() {
+  const f = new THREE.Vector3(-Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), -Math.cos(cam.yaw) * Math.cos(cam.pitch));
+  const olho = cam.pivo ? cam.pivo.clone() : jog.pos.clone().setY(jog.pos.y + 1.6);
+  return olho.addScaledVector(f, 40);
+}
+
 function animarBoneco(dt) {
   const b = boneco, v = Math.hypot(jog.vel.x, jog.vel.z);
   b.raiz.position.copy(jog.pos);
   // vira para onde anda; mirando (ou em primeira pessoa), vira para a câmera
   let alvo = b.raiz.rotation.y;
-  if (jog.mirando || cam.primeira) alvo = cam.yaw + Math.PI;
+  if (jog.mirando || cam.primeira || arma.pronta) alvo = cam.yaw + Math.PI;
   else if (v > 0.3) alvo = Math.atan2(jog.vel.x, jog.vel.z);
   let d = alvo - jog.angCorpo; d = Math.atan2(Math.sin(d), Math.cos(d));
   const giro = d * (1 - Math.exp(-8 * dt));
@@ -508,7 +541,8 @@ function animarBoneco(dt) {
     const arr = b.bracoD.userData.arremesso || 0;
     if (arr > 0) b.bracoD.userData.arremesso = arr - dt;
     modelo.atualizar(dt, {
-      vel: v, noChao: jog.noChao, correndo: jog.correndo, mirando: jog.mirando,
+      vel: v, noChao: jog.noChao, correndo: jog.correndo, mirando: jog.mirando, dt,
+      segurarArma: (jog.mirando || arma.pronta) ? 1 : 0, alvoMira: pontoDaMira(),
       agachado: (FIS.altura - jog.alturaAtual) / (FIS.altura - FIS.alturaAgachado),
       olharCima: cam.pitch, arremesso: Math.max(0, arr), giro: jog.giro,
     });
@@ -572,6 +606,10 @@ function atualizarHUD() {
   $('barra-vida').style.width = jog.vida + '%';
   $('barra-folego').style.width = (jog.folego / FIS.folegoMax * 100) + '%';
   $('mira').classList.toggle('mirando', jog.mirando);
+  $('mira').style.setProperty('--abre', ((jog.mirando ? 4 : 10) + arma.abertura * 14 + Math.hypot(jog.vel.x, jog.vel.z) * 1.5).toFixed(1) + 'px');
+  const e = arma.estado;
+  $('municao').textContent = e.recarregando > 0 ? 'Recarregando…' : e.balas + ' / ' + PENTE;
+  $('municao').classList.toggle('pouca', e.balas <= 3 && e.recarregando <= 0);
   const aviso = $('aviso-acao');
   if (maisPerto) {
     const tecla = { teclado: '[E]', xbox: '(X)', ps: '(□)', toque: '' }[ultimoDispositivo];
@@ -587,11 +625,25 @@ function mensagem(txt, ms = 2500) { const m = $('mensagem'); m.textContent = txt
 
 // ---------------------------------------------------------------- Sons (feitos na hora, só depois do primeiro toque)
 let audio = null;
+let ruido = null;
+function somRuido(dur, freq, vol, q = 0.8) { // estouro com ruído (tiro, batida)
+  if (!ruido) { ruido = audio.createBuffer(1, audio.sampleRate * 0.5, audio.sampleRate); const d = ruido.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const t = audio.currentTime, s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+  s.buffer = ruido; f.type = 'lowpass'; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(Math.max(60, freq * 0.15), t + dur); f.Q.value = q;
+  s.connect(f); f.connect(g); g.connect(audio.destination);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  s.start(t); s.stop(t + dur + 0.02);
+}
 function som(tipo, vol = 1) {
   if (!audio) return;
+  if (tipo === 'tiro') { somRuido(0.35, 5000, 0.5); somRuido(0.18, 900, 0.5, 2); return; }
+  if (tipo === 'madeira') { somRuido(0.08, 1200, 0.25, 3); return; }
+  if (tipo === 'recarga') { som('clique2'); setTimeout(() => som('clique2', 0.8), 500); return; }
+  if (tipo === 'engatilha') { som('clique2'); setTimeout(() => som('clique3'), 90); return; }
   const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
   o.connect(g); g.connect(audio.destination);
-  const cfg = { pulo: [220, 330, 0.12, 'triangle'], abrir: [300, 600, 0.25, 'square'], clique: [900, 900, 0.04, 'square'], jogar: [500, 250, 0.1, 'sine'], quique: [180, 120, 0.06, 'sine'], dor: [200, 90, 0.3, 'sawtooth'], passo: [90, 60, 0.05, 'triangle'] }[tipo];
+  const cfg = { pulo: [220, 330, 0.12, 'triangle'], abrir: [300, 600, 0.25, 'square'], clique: [900, 900, 0.04, 'square'], jogar: [500, 250, 0.1, 'sine'], quique: [180, 120, 0.06, 'sine'], dor: [200, 90, 0.3, 'sawtooth'], passo: [90, 60, 0.05, 'triangle'], acerto: [1800, 1500, 0.18, 'sine'], vazio: [1400, 1300, 0.03, 'square'], clique2: [700, 500, 0.04, 'square'], clique3: [1100, 900, 0.03, 'square'], capsula: [4200, 3900, 0.06, 'sine'] }[tipo];
+  if (!cfg) return;
   o.type = cfg[3]; o.frequency.setValueAtTime(cfg[0], t); o.frequency.exponentialRampToValueAtTime(cfg[1], t + cfg[2]);
   g.gain.setValueAtTime(0.12 * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + cfg[2]);
   o.start(t); o.stop(t + cfg[2] + 0.02);
@@ -686,6 +738,15 @@ function quadro(agora) {
   if (estado === 'inicio') { cam.yaw += dt * 0.1; } // tela inicial gira devagar
   animarBoneco(dt);
   atualizarCamera(dt);
+  // a arma vai na mão direita (no boneco de código, perto do cotovelo direito)
+  const maoD = modelo ? modelo.maoD() : boneco.cotoveloD.localToWorld(new THREE.Vector3(0, -0.28, 0));
+  const dirMao = modelo ? modelo.direcaoMao() : new THREE.Vector3(Math.sin(jog.angCorpo), -0.6, Math.cos(jog.angCorpo)).normalize();
+  const miraArma = (jog.mirando || arma.pronta) ? 1 : 0;
+  cam.miraArma = (cam.miraArma || 0) + (miraArma - (cam.miraArma || 0)) * (1 - Math.exp(-12 * dt));
+  arma.atualizar(estado === 'jogando' ? dt : 0, { maoD, direcaoMao: dirMao, mira: cam.miraArma, primeira: cam.primeira, alvoMira: pontoDaMira() });
+  alvos.atualizar(estado === 'jogando' ? dt : 0);
+  // coice: a mira volta para o lugar aos poucos
+  if (cam.recuoVolta > 0) { const p = cam.recuoVolta * (1 - Math.exp(-9 * dt)); cam.pitch -= p; cam.recuoVolta -= p; }
   if (estado !== 'inicio') atualizarHUD();
   const cf = window.__ermo && window.__ermo.camFixa; // só para testes: câmera parada num ponto
   if (cf) { camera.position.set(...cf.pos); camera.lookAt(...cf.alvo); boneco.raiz.visible = true; }
@@ -695,4 +756,4 @@ function quadro(agora) {
 requestAnimationFrame(quadro);
 
 // para testes automáticos
-window.__ermo = { jog, cam, ent, FIS, interativos, mochila };
+window.__ermo = { jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar };
