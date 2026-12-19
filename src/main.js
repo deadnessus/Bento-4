@@ -1,7 +1,9 @@
 // ERMO: mundo de teste de um RPG em 3D (terceira e primeira pessoa).
 // Controles: teclado + mouse, controle de PS4/PS5/Xbox (Gamepad API) e toque.
-// Tudo é feito com formas simples do Three.js (guardado em vendor/), sem nada de fora.
-import * as THREE from '../vendor/three.module.min.js';
+// Three.js fica guardado em vendor/ (nada de fora). Gráficos em graficos.js, mundo em mundo.js, texturas em texturas.js.
+import * as THREE from 'three';
+import { criarGraficos, NIVEIS } from './graficos.js';
+import { criarMundo, solidos, malhasSolidas, lugaresCaixas } from './mundo.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -29,168 +31,14 @@ const FIS = {
   recupera: 18,
 };
 
-// ---------------------------------------------------------------- Cena
+// ---------------------------------------------------------------- Cena e gráficos
 const canvas = $('campo');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-
 const cena = new THREE.Scene();
-const corCeu = new THREE.Color(0xd9b98a);
-cena.background = corCeu;
-cena.fog = new THREE.Fog(corCeu, 25, 140);
-
-const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 400);
-
-const luzCeu = new THREE.HemisphereLight(0xffe2b0, 0x7a6a55, 1.7);
-cena.add(luzCeu);
-const sol = new THREE.DirectionalLight(0xfff0d0, 2.2);
-sol.castShadow = true;
-sol.shadow.mapSize.set(2048, 2048);
-const S = 30;
-Object.assign(sol.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 120 });
-sol.shadow.bias = -0.0005;
-cena.add(sol, sol.target);
-
-// Chão: textura de terra desenhada na hora (sem arquivos de imagem)
-function texturaChao() {
-  const c = document.createElement('canvas'); c.width = c.height = 256;
-  const g = c.getContext('2d');
-  g.fillStyle = '#8a7556'; g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 2500; i++) {
-    const v = Math.random();
-    g.fillStyle = v < 0.5 ? 'rgba(60,45,30,0.25)' : 'rgba(200,175,130,0.18)';
-    const s = 1 + Math.random() * 3; g.fillRect(Math.random() * 256, Math.random() * 256, s, s);
-  }
-  g.strokeStyle = 'rgba(50,38,25,0.35)'; g.lineWidth = 1;
-  for (let i = 0; i < 14; i++) { // rachaduras
-    g.beginPath(); let x = Math.random() * 256, y = Math.random() * 256; g.moveTo(x, y);
-    for (let k = 0; k < 6; k++) { x += (Math.random() - 0.5) * 40; y += (Math.random() - 0.5) * 40; g.lineTo(x, y); }
-    g.stroke();
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(120, 120);
-  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  return t;
-}
-const chao = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ map: texturaChao(), roughness: 1 }));
-chao.rotation.x = -Math.PI / 2; chao.receiveShadow = true;
-cena.add(chao);
-
-// ---------------------------------------------------------------- Mundo (obstáculos)
-// Cada obstáculo é uma caixa alinhada (min/max) para colisão; o desenho pode ser outra forma.
-const solidos = [];        // { min: Vector3, max: Vector3 }
-const malhasSolidas = [];  // para a câmera não atravessar paredes
-const interativos = [];    // caixas, placas, itens no chão
+const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 1500);
+const gfx = criarGraficos(canvas, cena, camera);
+const mundo = criarMundo(cena);
+const interativos = [];    // caixas, placas
 const mat = (cor, rough = 0.9, metal = 0) => new THREE.MeshStandardMaterial({ color: cor, roughness: rough, metalness: metal });
-
-function solido(malha, min, max) {
-  malha.castShadow = true; malha.receiveShadow = true;
-  cena.add(malha); malhasSolidas.push(malha);
-  solidos.push({ min, max });
-}
-function bloco(x, z, w, h, d, cor, y = 0, rot = false) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof cor === 'object' ? cor : mat(cor));
-  m.position.set(x, y + h / 2, z);
-  solido(m, new THREE.Vector3(x - w / 2, y, z - d / 2), new THREE.Vector3(x + w / 2, y + h, z + d / 2));
-  return m;
-}
-
-// Gerador de números com semente (o mundo é sempre igual)
-let semente = 7;
-const rnd = () => { semente = (semente * 16807) % 2147483647; return (semente - 1) / 2147483646; };
-
-// Pedras
-const matPedra = mat(0x7d7366);
-for (let i = 0; i < 40; i++) {
-  const x = (rnd() - 0.5) * 200, z = (rnd() - 0.5) * 200;
-  if (Math.hypot(x, z) < 38) continue; // o centro fica livre para as construções
-  const r = 0.4 + rnd() * 1.4;
-  const m = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), matPedra);
-  m.position.set(x, r * 0.55, z); m.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); m.scale.y = 0.7;
-  const e = r * 0.8;
-  solido(m, new THREE.Vector3(x - e, 0, z - e), new THREE.Vector3(x + e, r * 1.1, z + e));
-}
-
-// Árvores secas
-const matTronco = mat(0x4a3a2a);
-for (let i = 0; i < 35; i++) {
-  const x = (rnd() - 0.5) * 200, z = (rnd() - 0.5) * 200;
-  if (Math.hypot(x, z) < 38) continue;
-  const h = 3 + rnd() * 3;
-  const grupo = new THREE.Group();
-  const tronco = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.25, h, 6), matTronco);
-  tronco.position.y = h / 2; tronco.castShadow = true; grupo.add(tronco);
-  for (let k = 0; k < 4; k++) {
-    const gl = 0.8 + rnd() * 1.3;
-    const galho = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.08, gl, 5), matTronco);
-    galho.position.y = h * (0.5 + rnd() * 0.45); galho.rotation.z = (rnd() > 0.5 ? 1 : -1) * (0.6 + rnd() * 0.6);
-    galho.rotation.y = rnd() * 6; galho.translateY(gl / 2); galho.castShadow = true; grupo.add(galho);
-  }
-  grupo.position.set(x, 0, z);
-  cena.add(grupo);
-  malhasSolidas.push(tronco);
-  solidos.push({ min: new THREE.Vector3(x - 0.25, 0, z - 0.25), max: new THREE.Vector3(x + 0.25, h, z + 0.25) });
-}
-
-// Ruínas de concreto (paredes quebradas)
-const matConcreto = mat(0x9a9286);
-function ruina(cx, cz, larg, prof) {
-  const alt = 3.2, esp = 0.3;
-  for (let i = 0; i < larg; i += 1) { // parede de trás com buracos
-    const h = alt * (0.35 + rnd() * 0.65);
-    if (rnd() < 0.15) continue;
-    bloco(cx - larg / 2 + i + 0.5, cz - prof / 2, 1, h, esp, matConcreto);
-  }
-  for (let i = 0; i < prof; i += 1) { // laterais
-    if (i > 0 && rnd() < 0.25) continue;
-    bloco(cx - larg / 2, cz - prof / 2 + i + 0.5, esp, alt * (0.3 + rnd() * 0.7), 1, matConcreto);
-    if (rnd() < 0.7) bloco(cx + larg / 2, cz - prof / 2 + i + 0.5, esp, alt * (0.3 + rnd() * 0.7), 1, matConcreto);
-  }
-}
-ruina(-18, -20, 8, 6);
-ruina(22, -12, 6, 5);
-ruina(-8, 30, 10, 7);
-
-// Barracão de metal com telhado (dá para entrar e subir pelas caixas)
-const matMetal = mat(0x6d6a63, 0.6, 0.5);
-bloco(10, 14, 6, 3, 0.2, matMetal);          // fundo
-bloco(7.1, 16.5, 0.2, 3, 5, matMetal);       // lado esquerdo
-bloco(12.9, 16.5, 0.2, 3, 5, matMetal);      // lado direito
-bloco(10, 16.5, 6.2, 0.2, 5.2, matMetal, 3); // telhado (dá para ficar em cima)
-
-// Pilhas de caixas para testar pulo e degraus
-const matMadeira = mat(0x8b6a3e);
-bloco(4, -6, 1.2, 0.4, 1.2, matMadeira);           // degrau baixo (sobe andando)
-bloco(5.5, -6, 1.2, 0.9, 1.2, matMadeira);         // precisa pular
-bloco(7, -6, 1.2, 1.5, 1.2, matMadeira);           // pular de novo
-bloco(8.6, -6, 1.4, 2.1, 1.4, matMadeira);         // topo
-bloco(11.2, 16.5, 1.2, 1, 1.2, matMadeira);        // caixa dentro do barracão
-// caixas do lado de fora para subir no telhado
-bloco(16.4, 17, 1.2, 0.8, 1.2, matMadeira);
-bloco(15.2, 17, 1.2, 1.6, 1.2, matMadeira);
-bloco(14.0, 17, 1.2, 2.4, 1.2, matMadeira);
-// Rampa de escada (degraus de 0.3)
-for (let i = 0; i < 8; i++) bloco(-6, -4 - i * 0.8, 2, 0.3 * (i + 1), 0.8, matConcreto);
-bloco(-6, -11.5, 2, 2.4, 3, matConcreto);    // plataforma no alto da escada
-
-// Barris
-const matBarril = mat(0x5f6b4a, 0.7, 0.3);
-for (const [x, z] of [[3, 3], [3.8, 3.4], [-3, 6], [15, -4], [16, -3.3], [-20, -16]]) {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 1.1, 14), matBarril);
-  m.position.set(x, 0.55, z);
-  solido(m, new THREE.Vector3(x - 0.4, 0, z - 0.4), new THREE.Vector3(x + 0.4, 1.1, z + 0.4));
-}
-
-// Torre de vigia com escada de degraus
-bloco(-25, 15, 0.3, 6, 0.3, matTronco); bloco(-22, 15, 0.3, 6, 0.3, matTronco);
-bloco(-25, 18, 0.3, 6, 0.3, matTronco); bloco(-22, 18, 0.3, 6, 0.3, matTronco);
-bloco(-23.5, 16.5, 3.6, 0.25, 3.6, matMadeira, 6);
-// escada de madeira até o alto da torre (degraus de 0.38)
-for (let i = 0; i < 16; i++) bloco(-21.7 + 0.275 + (15 - i) * 0.55, 16.5, 0.55, 0.38 * (i + 1), 1.2, matMadeira);
 
 // ---------------------------------------------------------------- Coisas para interagir
 const ITENS = ['Garrafa de água', 'Lata de feijão', 'Parafusos', 'Pilha', 'Fita adesiva', 'Bússola velha', 'Maçã', 'Corda'];
@@ -221,64 +69,67 @@ function caixaDeItens(x, z, rot, y = 0) {
     },
   });
 }
-caixaDeItens(2, -3, 0.3);
-caixaDeItens(-17, -21.5, 0);
-caixaDeItens(10, 15, 0);
-caixaDeItens(-23.5, 16.5, 0.8, 6.25); // em cima da torre
-caixaDeItens(10, 16.5, 0.5, 3.2);      // no telhado do barracão
-caixaDeItens(-6, -12.2, 1.6, 2.4);     // no alto da escada
-caixaDeItens(21, -13, 2.2);
-caixaDeItens(-9, 28.5, 0);
+for (const l of lugaresCaixas) caixaDeItens(l.x, l.z, l.rot, l.y || 0);
+const totalCaixas = lugaresCaixas.length;
 
-// Placa de boas-vindas
-{
-  const g = new THREE.Group();
-  const poste = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.6, 0.12), matTronco); poste.position.y = 0.8; g.add(poste);
-  const tab = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.7, 0.06), matMadeira); tab.position.y = 1.5; g.add(tab);
-  g.traverse((o) => { o.castShadow = true; });
-  g.position.set(0, 0, -4); cena.add(g);
-  interativos.push({
-    tipo: 'placa', pos: new THREE.Vector3(0, 1.3, -4), texto: () => 'Ler placa',
-    agir() { mensagem('“Bem-vindo ao Ermo. Por enquanto o mundo é plano. Ache as 8 caixas!”', 4500); },
-  });
-}
-
-// ---------------------------------------------------------------- Personagem (feito de blocos)
+// ---------------------------------------------------------------- Personagem
+// Macacão de trabalho verde-oliva, cinto e alça de couro, botas e mochila com saco de dormir.
 function criarPersonagem() {
   const raiz = new THREE.Group();
   const corpo = new THREE.Group(); raiz.add(corpo);
-  const roupa = mat(0x3d5a73, 0.8), pele = mat(0xe0b48a, 0.8), calca = mat(0x463a2c, 0.9), bota = mat(0x2a221a, 0.9), bolsa = mat(0x6b5a3a, 0.9);
-  const parte = (geo, m, x, y, z, pai = corpo) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; pai.add(o); return o; };
-  const tronco = parte(new THREE.BoxGeometry(0.5, 0.62, 0.28), roupa, 0, 1.18, 0);
-  parte(new THREE.BoxGeometry(0.36, 0.42, 0.16), bolsa, 0, 1.2, -0.22); // mochila nas costas
-  const cabeca = parte(new THREE.BoxGeometry(0.28, 0.3, 0.28), pele, 0, 1.68, 0);
-  parte(new THREE.BoxGeometry(0.3, 0.1, 0.3), mat(0x3a2a1a), 0, 1.86, 0); // cabelo
-  const membro = (x, y, w, h, m, pe) => {
-    const p = new THREE.Group(); p.position.set(x, y, 0); corpo.add(p);
-    parte(new THREE.BoxGeometry(w, h, w), m, 0, -h / 2, 0, p);
-    if (pe) parte(new THREE.BoxGeometry(w + 0.02, 0.12, w + 0.12), pe, 0, -h + 0.02, 0.05, p);
-    return p;
+  const roupa = mat(0x59603f, 0.95), pele = mat(0xd9a882, 0.6), couro = mat(0x5a3b24, 0.6), bota = mat(0x2b2119, 0.8);
+  const cabelo = mat(0x2a1d14, 0.8), bolsa = mat(0x6e5e44, 0.95), metal = mat(0x8a8478, 0.4, 0.8), saco = mat(0x7a4a36, 0.95);
+  const cap = (r, h) => new THREE.CapsuleGeometry(r, h, 6, 12);
+  const parte = (geo, m, x, y, z, pai = corpo) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; pai.add(o); return o; };
+
+  // tronco: peito, barriga e quadril
+  const tronco = parte(cap(0.17, 0.26), roupa, 0, 1.3, 0); tronco.scale.set(1.25, 1, 0.78);
+  parte(cap(0.15, 0.08), roupa, 0, 1.0, 0).scale.set(1.2, 1, 0.8);
+  parte(new THREE.CylinderGeometry(0.19, 0.19, 0.07, 16), couro, 0, 1.04, 0).scale.set(1.07, 1, 0.82); // cinto
+  parte(new THREE.BoxGeometry(0.07, 0.06, 0.02), metal, 0, 1.04, 0.16);                           // fivela
+  const alca = parte(new THREE.BoxGeometry(0.06, 0.62, 0.32), couro, 0, 1.3, 0); alca.rotation.z = 0.62; alca.scale.z = 1;
+  parte(new THREE.BoxGeometry(0.1, 0.08, 0.05), couro, 0.15, 1.02, 0.12);                          // bolsinha no cinto
+  parte(new THREE.CylinderGeometry(0.08, 0.08, 0.06, 12), roupa, 0, 1.53, 0);                      // gola
+  // mochila com saco de dormir
+  parte(new THREE.BoxGeometry(0.32, 0.38, 0.16), bolsa, 0, 1.3, -0.2);
+  const sc = parte(new THREE.CylinderGeometry(0.08, 0.08, 0.38, 12), saco, 0, 1.53, -0.2); sc.rotation.z = Math.PI / 2;
+  // cabeça
+  const cabeca = new THREE.Group(); cabeca.position.set(0, 1.6, 0); corpo.add(cabeca);
+  parte(new THREE.CylinderGeometry(0.05, 0.055, 0.08, 10), pele, 0, -0.02, 0, cabeca);              // pescoço
+  const rosto = parte(new THREE.SphereGeometry(0.11, 20, 16), pele, 0, 0.1, 0.01, cabeca); rosto.scale.set(0.92, 1.12, 1);
+  parte(new THREE.SphereGeometry(0.03, 8, 6), pele, 0, 0.09, 0.115, cabeca);                        // nariz
+  const cab = parte(new THREE.SphereGeometry(0.118, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), cabelo, 0, 0.13, -0.008, cabeca); cab.scale.set(0.95, 1.05, 1.05);
+  for (const lx of [-0.04, 0.04]) parte(new THREE.SphereGeometry(0.012, 6, 4), mat(0x1a1410, 0.3), lx, 0.12, 0.1, cabeca);
+  // braços e pernas com cotovelo e joelho
+  const membro = (x, y, r1, l1, r2, l2, m1, m2, extremidade) => {
+    const ombro = new THREE.Group(); ombro.position.set(x, y, 0); corpo.add(ombro);
+    parte(cap(r1, l1), m1, 0, -l1 / 2 - r1 * 0.5, 0, ombro);
+    const junta = new THREE.Group(); junta.position.set(0, -l1 - r1, 0); ombro.add(junta);
+    parte(cap(r2, l2), m2, 0, -l2 / 2 - r2 * 0.5, 0, junta);
+    extremidade(junta, -l2 - r2 * 1.5);
+    return { ombro, junta };
   };
-  const bracoE = membro(-0.33, 1.46, 0.14, 0.6, roupa);
-  const bracoD = membro(0.33, 1.46, 0.14, 0.6, roupa);
-  parte(new THREE.BoxGeometry(0.12, 0.12, 0.12), pele, 0, -0.62, 0, bracoE);
-  parte(new THREE.BoxGeometry(0.12, 0.12, 0.12), pele, 0, -0.62, 0, bracoD);
-  const pernaE = membro(-0.13, 0.87, 0.18, 0.8, calca, bota);
-  const pernaD = membro(0.13, 0.87, 0.18, 0.8, calca, bota);
+  const mao = (j, y) => parte(new THREE.SphereGeometry(0.045, 10, 8), couro, 0, y + 0.02, 0, j).scale.set(1, 1.3, 0.8); // luvas
+  const pe = (j, y) => { parte(new THREE.BoxGeometry(0.12, 0.1, 0.24), bota, 0, y + 0.08, 0.04, j); parte(cap(0.065, 0.1), bota, 0, y + 0.17, 0, j); };
+  const bE = membro(-0.25, 1.45, 0.06, 0.2, 0.05, 0.18, roupa, roupa, mao);
+  const bD = membro(0.25, 1.45, 0.06, 0.2, 0.05, 0.18, roupa, roupa, mao);
+  const pE = membro(-0.1, 0.98, 0.085, 0.3, 0.07, 0.3, roupa, roupa, pe);
+  const pD = membro(0.1, 0.98, 0.085, 0.3, 0.07, 0.3, roupa, roupa, pe);
   // lanterna no peito
-  const lanterna = new THREE.SpotLight(0xfff2cc, 0, 30, 0.45, 0.5, 1.2);
-  lanterna.position.set(0.12, 1.4, 0.16); lanterna.castShadow = false;
-  const alvoLuz = new THREE.Object3D(); alvoLuz.position.set(0.12, 1.2, 5); corpo.add(alvoLuz); lanterna.target = alvoLuz;
+  const lanterna = new THREE.SpotLight(0xfff2cc, 0, 35, 0.45, 0.5, 1.2);
+  lanterna.position.set(0.1, 1.38, 0.16);
+  const alvoLuz = new THREE.Object3D(); alvoLuz.position.set(0.1, 1.1, 5); corpo.add(alvoLuz); lanterna.target = alvoLuz;
   corpo.add(lanterna);
-  const lampada = parte(new THREE.BoxGeometry(0.08, 0.08, 0.04), new THREE.MeshBasicMaterial({ color: 0x222222 }), 0.12, 1.4, 0.15);
-  return { raiz, corpo, tronco, cabeca, bracoE, bracoD, pernaE, pernaD, lanterna, lampada };
+  const lampada = parte(new THREE.CylinderGeometry(0.03, 0.035, 0.07, 10), new THREE.MeshStandardMaterial({ color: 0x222222, emissive: 0x000000 }), 0.1, 1.38, 0.15);
+  lampada.rotation.x = Math.PI / 2;
+  return { raiz, corpo, tronco, cabeca, bracoE: bE.ombro, bracoD: bD.ombro, cotoveloE: bE.junta, cotoveloD: bD.junta, pernaE: pE.ombro, pernaD: pD.ombro, joelhoE: pE.junta, joelhoD: pD.junta, lanterna, lampada };
 }
 const boneco = criarPersonagem();
 cena.add(boneco.raiz);
 
 // ---------------------------------------------------------------- Estado do jogador
 const jog = {
-  pos: new THREE.Vector3(0, 0, 0),
+  pos: new THREE.Vector3(0, 0, 10),
   vel: new THREE.Vector3(),
   noChao: true, tempoFora: 0,
   agachado: false, alturaAtual: FIS.altura,
@@ -290,7 +141,7 @@ const jog = {
   pularPedido: 0,
   maiorQueda: 0,
 };
-const cam = { yaw: Math.PI, pitch: -0.12, primeira: false, dist: 3.2, zoom: 0 };
+const cam = { yaw: 0, pitch: -0.12, primeira: false, dist: 3.2, zoom: 0 };
 const opcoes = { inverter: false, sens: 1 };
 
 // ---------------------------------------------------------------- Entrada (teclado, mouse, controle, toque)
@@ -454,7 +305,7 @@ function alternarAgachar() {
   jog.agachado = !jog.agachado;
 }
 function trocarCamera() { cam.primeira = !cam.primeira; }
-function alternarLanterna() { jog.lanterna = !jog.lanterna; boneco.lanterna.intensity = jog.lanterna ? 40 : 0; boneco.lampada.material.color.set(jog.lanterna ? 0xfff2cc : 0x222222); som('clique'); }
+function alternarLanterna() { jog.lanterna = !jog.lanterna; boneco.lanterna.intensity = jog.lanterna ? 60 : 0; boneco.lampada.material.emissive.set(jog.lanterna ? 0xfff2cc : 0x000000); boneco.lampada.material.emissiveIntensity = 4; som('clique'); }
 
 let maisPerto = null;
 function procurarInterativo() {
@@ -672,7 +523,7 @@ function atualizarCamera(dt) {
     camera.lookAt(alvo.clone().add(frente));
   }
   // sol segue o jogador (sombras sempre por perto)
-  sol.position.set(jog.pos.x + 30, 50, jog.pos.z + 20); sol.target.position.copy(jog.pos);
+  gfx.seguir(jog.pos);
 }
 
 // ---------------------------------------------------------------- Animação do boneco
@@ -688,21 +539,33 @@ function animarBoneco(dt) {
   b.raiz.rotation.y = jog.angCorpo;
 
   jog.passo += v * dt * (jog.correndo ? 1.5 : 2.2);
-  const amp = Math.min(1, v / 4) * (jog.correndo ? 0.9 : 0.6);
-  const s = Math.sin(jog.passo * 2);
+  const amp = Math.min(1, v / 4) * (jog.correndo ? 0.95 : 0.6);
+  const s = Math.sin(jog.passo * 2), c = Math.cos(jog.passo * 2);
   if (jog.noChao) {
     b.pernaE.rotation.x = s * amp; b.pernaD.rotation.x = -s * amp;
+    // joelho dobra quando a perna volta para trás e levanta
+    b.joelhoE.rotation.x = Math.max(0, -c) * amp * 1.4 + Math.max(0, s) * amp * 0.3;
+    b.joelhoD.rotation.x = Math.max(0, c) * amp * 1.4 + Math.max(0, -s) * amp * 0.3;
     b.bracoE.rotation.x = -s * amp * 0.8; b.bracoD.rotation.x = s * amp * 0.8;
-  } else { b.pernaE.rotation.x = -0.5; b.pernaD.rotation.x = 0.3; b.bracoE.rotation.x = -0.9; b.bracoD.rotation.x = -0.9; }
+    b.cotoveloE.rotation.x = -0.25 - amp * 0.6; b.cotoveloD.rotation.x = -0.25 - amp * 0.6;
+    b.corpo.position.x = 0;
+  } else {
+    b.pernaE.rotation.x = -0.6; b.joelhoE.rotation.x = 1.1; b.pernaD.rotation.x = 0.25; b.joelhoD.rotation.x = 0.5;
+    b.bracoE.rotation.x = -0.7; b.bracoD.rotation.x = -0.7; b.cotoveloE.rotation.x = -0.6; b.cotoveloD.rotation.x = -0.6;
+  }
+  b.bracoE.rotation.z = -0.08; b.bracoD.rotation.z = 0.08; // braços um pouco abertos
   // arremesso / mira
   const arr = b.bracoD.userData.arremesso || 0;
-  if (arr > 0) { b.bracoD.userData.arremesso = arr - dt; b.bracoD.rotation.x = -2.6 + (0.3 - arr) * 6; }
-  else if (jog.mirando) b.bracoD.rotation.x = -Math.PI / 2 - cam.pitch;
-  // agachado: abaixa o corpo e dobra as pernas
+  if (arr > 0) { b.bracoD.userData.arremesso = arr - dt; b.bracoD.rotation.x = -2.6 + (0.3 - arr) * 6; b.cotoveloD.rotation.x = -0.2; }
+  else if (jog.mirando) { b.bracoD.rotation.x = -Math.PI / 2 - cam.pitch; b.cotoveloD.rotation.x = 0; }
+  // agachado: abaixa o quadril, dobra joelhos e inclina o tronco
   const ag = (FIS.altura - jog.alturaAtual) / (FIS.altura - FIS.alturaAgachado);
-  b.corpo.position.y = -ag * 0.5;
-  b.corpo.rotation.x = ag * 0.35 + (jog.correndo ? 0.15 : 0);
-  if (ag > 0.1 && jog.noChao) { b.pernaE.rotation.x += -0.9 * ag; b.pernaD.rotation.x += -0.9 * ag; }
+  b.corpo.position.y = -ag * 0.42 + (jog.noChao ? Math.abs(c) * amp * 0.04 : 0);
+  b.corpo.rotation.x = ag * 0.3 + (jog.correndo ? 0.18 : 0);
+  if (ag > 0.05 && jog.noChao) {
+    b.pernaE.rotation.x += -1.1 * ag; b.pernaD.rotation.x += -1.1 * ag;
+    b.joelhoE.rotation.x += 1.9 * ag; b.joelhoD.rotation.x += 1.9 * ag;
+  }
   b.cabeca.rotation.x = -cam.pitch * 0.5;
   // respiração parado
   b.tronco.scale.y = 1 + Math.sin(performance.now() / 600) * 0.01;
@@ -774,7 +637,6 @@ function comecar() {
   if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audio = null; } }
   estado = 'jogando'; mostrar(null);
   if (!ehToque && ultimoDispositivo === 'teclado') canvas.requestPointerLock?.();
-  mensagem('Ache as caixas marcadas na bússola (◆).', 3500);
   evento('partida_iniciada');
 }
 function pausar() { if (estado !== 'jogando') return; estado = 'pausa'; teclas.clear(); mostrar('tela-pausa'); if (document.pointerLockElement) document.exitPointerLock(); }
@@ -801,17 +663,39 @@ $('opt-sensibilidade').oninput = (e) => { opcoes.sens = +e.target.value; };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pausar(); });
 
 // ---------------------------------------------------------------- Laço principal
-function ajustar() {
-  const w = innerWidth, h = innerHeight;
-  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+// nível de gráficos: guardado neste aparelho; no celular começa no baixo
+let nivelSalvo = null;
+try { nivelSalvo = localStorage.getItem('ermo-graficos'); } catch (e) { /* sem armazenamento */ }
+function usarNivel(nome, guardar) {
+  const n = gfx.aplicarNivel(nome);
+  $('opt-graficos').value = nome;
+  if (guardar) try { localStorage.setItem('ermo-graficos', nome); } catch (e) { /* tudo bem */ }
 }
-addEventListener('resize', ajustar); ajustar();
+usarNivel(NIVEIS[nivelSalvo] ? nivelSalvo : (ehToque ? 'baixo' : 'alto'), false);
+$('opt-graficos').onchange = (e) => { usarNivel(e.target.value, true); medida.feito = true; };
+addEventListener('resize', () => gfx.ajustar());
+// se nos primeiros segundos de jogo ficar lento, baixa um nível sozinho (uma vez por nível)
+const medida = { quadros: 0, tempo: 0, feito: !!nivelSalvo };
+function conferirDesempenho(dt) {
+  if (medida.feito || estado !== 'jogando') return;
+  medida.quadros++; medida.tempo += dt;
+  if (medida.tempo < 4) return;
+  const fps = medida.quadros / medida.tempo;
+  medida.quadros = 0; medida.tempo = 0;
+  if (fps < 40 && gfx.nivel !== 'baixo') {
+    const prox = gfx.nivel === 'alto' ? 'medio' : 'baixo';
+    usarNivel(prox, false);
+    mensagem('Gráficos ajustados para ' + (prox === 'medio' ? 'médio' : 'baixo') + ' para ficar mais leve. Dá para mudar no menu de pausa.', 4000);
+  } else medida.feito = true;
+}
 montarBussola();
 
 let ultimo = performance.now();
 function quadro(agora) {
   requestAnimationFrame(quadro);
-  const dt = Math.min(0.05, (agora - ultimo) / 1000); ultimo = agora;
+  const dtReal = (agora - ultimo) / 1000; const dt = Math.min(0.05, dtReal); ultimo = agora;
+  conferirDesempenho(dtReal);
+
   lerControle(dt);
   if (estado === 'jogando') {
     lerTeclado();
@@ -826,7 +710,8 @@ function quadro(agora) {
   animarBoneco(dt);
   atualizarCamera(dt);
   if (estado !== 'inicio') atualizarHUD();
-  renderer.render(cena, camera);
+  gfx.moverCeu(camera.position);
+  gfx.desenhar(agora / 1000);
 }
 requestAnimationFrame(quadro);
 

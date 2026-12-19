@@ -53,3 +53,5 @@ h2 { margin: 0; color: #ffb547; }
 .opcao { display: flex; gap: 8px; align-items: center; font-size: 14px; }
 #lista-mochila { list-style: none; padding: 0; margin: 0; min-width: 260px; text-align: left; }
 #lista-mochila li { padding: 8px 12px; border-bottom: 1px solid rgba(255, 181, 71, .3); display: flex; justify-content: space-between; gap: 20px; }
+select { font: inherit; color: #1b1712; background: #ffe9c2; border: 2px solid #ffb547; border-radius: 8px; padding: 6px 8px; min-height: 40px; }
+#tela-inicio { background: linear-gradient(180deg, rgba(27, 23, 18, .15), rgba(27, 23, 18, .75)); }
