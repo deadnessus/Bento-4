@@ -1,9 +1,11 @@
 // ERMO: mundo de teste de um RPG em 3D (terceira e primeira pessoa).
 // Controles: teclado + mouse, controle de PS4/PS5/Xbox (Gamepad API) e toque.
-// Three.js fica guardado em vendor/ (nada de fora). Gráficos em graficos.js, mundo em mundo.js, texturas em texturas.js.
+// Three.js fica guardado em vendor/ (nada de fora). Gráficos em graficos.js, mundo em mundo.js, personagem em personagem.js, texturas em texturas.js.
 import * as THREE from 'three';
 import { criarGraficos, NIVEIS } from './graficos.js';
 import { criarMundo, solidos, malhasSolidas, lugaresCaixas } from './mundo.js';
+import { criarPersonagem } from './personagem.js';
+import { carregarModelo } from './modelo.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -72,60 +74,17 @@ function caixaDeItens(x, z, rot, y = 0) {
 for (const l of lugaresCaixas) caixaDeItens(l.x, l.z, l.rot, l.y || 0);
 const totalCaixas = lugaresCaixas.length;
 
-// ---------------------------------------------------------------- Personagem
-// Macacão de trabalho verde-oliva, cinto e alça de couro, botas e mochila com saco de dormir.
-function criarPersonagem() {
-  const raiz = new THREE.Group();
-  const corpo = new THREE.Group(); raiz.add(corpo);
-  const roupa = mat(0x59603f, 0.95), pele = mat(0xd9a882, 0.6), couro = mat(0x5a3b24, 0.6), bota = mat(0x2b2119, 0.8);
-  const cabelo = mat(0x2a1d14, 0.8), bolsa = mat(0x6e5e44, 0.95), metal = mat(0x8a8478, 0.4, 0.8), saco = mat(0x7a4a36, 0.95);
-  const cap = (r, h) => new THREE.CapsuleGeometry(r, h, 6, 12);
-  const parte = (geo, m, x, y, z, pai = corpo) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; pai.add(o); return o; };
-
-  // tronco: peito, barriga e quadril
-  const tronco = parte(cap(0.17, 0.26), roupa, 0, 1.3, 0); tronco.scale.set(1.25, 1, 0.78);
-  parte(cap(0.15, 0.08), roupa, 0, 1.0, 0).scale.set(1.2, 1, 0.8);
-  parte(new THREE.CylinderGeometry(0.19, 0.19, 0.07, 16), couro, 0, 1.04, 0).scale.set(1.07, 1, 0.82); // cinto
-  parte(new THREE.BoxGeometry(0.07, 0.06, 0.02), metal, 0, 1.04, 0.16);                           // fivela
-  const alca = parte(new THREE.BoxGeometry(0.06, 0.62, 0.32), couro, 0, 1.3, 0); alca.rotation.z = 0.62; alca.scale.z = 1;
-  parte(new THREE.BoxGeometry(0.1, 0.08, 0.05), couro, 0.15, 1.02, 0.12);                          // bolsinha no cinto
-  parte(new THREE.CylinderGeometry(0.08, 0.08, 0.06, 12), roupa, 0, 1.53, 0);                      // gola
-  // mochila com saco de dormir
-  parte(new THREE.BoxGeometry(0.32, 0.38, 0.16), bolsa, 0, 1.3, -0.2);
-  const sc = parte(new THREE.CylinderGeometry(0.08, 0.08, 0.38, 12), saco, 0, 1.53, -0.2); sc.rotation.z = Math.PI / 2;
-  // cabeça
-  const cabeca = new THREE.Group(); cabeca.position.set(0, 1.6, 0); corpo.add(cabeca);
-  parte(new THREE.CylinderGeometry(0.05, 0.055, 0.08, 10), pele, 0, -0.02, 0, cabeca);              // pescoço
-  const rosto = parte(new THREE.SphereGeometry(0.11, 20, 16), pele, 0, 0.1, 0.01, cabeca); rosto.scale.set(0.92, 1.12, 1);
-  parte(new THREE.SphereGeometry(0.03, 8, 6), pele, 0, 0.09, 0.115, cabeca);                        // nariz
-  const cab = parte(new THREE.SphereGeometry(0.118, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), cabelo, 0, 0.13, -0.008, cabeca); cab.scale.set(0.95, 1.05, 1.05);
-  for (const lx of [-0.04, 0.04]) parte(new THREE.SphereGeometry(0.012, 6, 4), mat(0x1a1410, 0.3), lx, 0.12, 0.1, cabeca);
-  // braços e pernas com cotovelo e joelho
-  const membro = (x, y, r1, l1, r2, l2, m1, m2, extremidade) => {
-    const ombro = new THREE.Group(); ombro.position.set(x, y, 0); corpo.add(ombro);
-    parte(cap(r1, l1), m1, 0, -l1 / 2 - r1 * 0.5, 0, ombro);
-    const junta = new THREE.Group(); junta.position.set(0, -l1 - r1, 0); ombro.add(junta);
-    parte(cap(r2, l2), m2, 0, -l2 / 2 - r2 * 0.5, 0, junta);
-    extremidade(junta, -l2 - r2 * 1.5);
-    return { ombro, junta };
-  };
-  const mao = (j, y) => parte(new THREE.SphereGeometry(0.045, 10, 8), couro, 0, y + 0.02, 0, j).scale.set(1, 1.3, 0.8); // luvas
-  const pe = (j, y) => { parte(new THREE.BoxGeometry(0.12, 0.1, 0.24), bota, 0, y + 0.08, 0.04, j); parte(cap(0.065, 0.1), bota, 0, y + 0.17, 0, j); };
-  const bE = membro(-0.25, 1.45, 0.06, 0.2, 0.05, 0.18, roupa, roupa, mao);
-  const bD = membro(0.25, 1.45, 0.06, 0.2, 0.05, 0.18, roupa, roupa, mao);
-  const pE = membro(-0.1, 0.98, 0.085, 0.3, 0.07, 0.3, roupa, roupa, pe);
-  const pD = membro(0.1, 0.98, 0.085, 0.3, 0.07, 0.3, roupa, roupa, pe);
-  // lanterna no peito
-  const lanterna = new THREE.SpotLight(0xfff2cc, 0, 35, 0.45, 0.5, 1.2);
-  lanterna.position.set(0.1, 1.38, 0.16);
-  const alvoLuz = new THREE.Object3D(); alvoLuz.position.set(0.1, 1.1, 5); corpo.add(alvoLuz); lanterna.target = alvoLuz;
-  corpo.add(lanterna);
-  const lampada = parte(new THREE.CylinderGeometry(0.03, 0.035, 0.07, 10), new THREE.MeshStandardMaterial({ color: 0x222222, emissive: 0x000000 }), 0.1, 1.38, 0.15);
-  lampada.rotation.x = Math.PI / 2;
-  return { raiz, corpo, tronco, cabeca, bracoE: bE.ombro, bracoD: bD.ombro, cotoveloE: bE.junta, cotoveloD: bD.junta, pernaE: pE.ombro, pernaD: pD.ombro, joelhoE: pE.junta, joelhoD: pD.junta, lanterna, lampada };
-}
+// ---------------------------------------------------------------- Personagem (em personagem.js)
 const boneco = criarPersonagem();
 cena.add(boneco.raiz);
+// personagem 3D realista: enquanto carrega (ou se não carregar), aparece o boneco feito em código
+let modelo = null;
+carregarModelo('modelos/personagem.glb').then((m) => {
+  modelo = m;
+  boneco.raiz.add(boneco.lanterna);   // a lanterna continua presa ao personagem
+  boneco.corpo.visible = false;
+  boneco.raiz.add(m.raiz);
+}).catch(() => { /* fica o boneco de código */ });
 
 // ---------------------------------------------------------------- Estado do jogador
 const jog = {
@@ -538,6 +497,17 @@ function animarBoneco(dt) {
   jog.angCorpo += d * (1 - Math.exp(-12 * dt));
   b.raiz.rotation.y = jog.angCorpo;
 
+  if (modelo) {
+    const arr = b.bracoD.userData.arremesso || 0;
+    if (arr > 0) b.bracoD.userData.arremesso = arr - dt;
+    modelo.atualizar(dt, {
+      vel: v, noChao: jog.noChao, correndo: jog.correndo, mirando: jog.mirando,
+      agachado: (FIS.altura - jog.alturaAtual) / (FIS.altura - FIS.alturaAgachado),
+      olharCima: cam.pitch, arremesso: Math.max(0, arr),
+    });
+    return;
+  }
+
   jog.passo += v * dt * (jog.correndo ? 1.5 : 2.2);
   const amp = Math.min(1, v / 4) * (jog.correndo ? 0.95 : 0.6);
   const s = Math.sin(jog.passo * 2), c = Math.cos(jog.passo * 2);
@@ -710,6 +680,8 @@ function quadro(agora) {
   animarBoneco(dt);
   atualizarCamera(dt);
   if (estado !== 'inicio') atualizarHUD();
+  const cf = window.__ermo && window.__ermo.camFixa; // só para testes: câmera parada num ponto
+  if (cf) { camera.position.set(...cf.pos); camera.lookAt(...cf.alvo); boneco.raiz.visible = true; }
   gfx.moverCeu(camera.position);
   gfx.desenhar(agora / 1000);
 }

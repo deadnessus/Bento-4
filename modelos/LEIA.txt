@@ -1,0 +1,5 @@
+personagem.glb: personagem "Vanguard" com os movimentos Idle, Walk e Run, do Mixamo (Adobe).
+Veio dos exemplos do Three.js (examples/models/gltf/Soldier.glb).
+O Mixamo deixa usar os personagens e movimentos em jogos, de graça. Só não deixa vender
+ou distribuir o arquivo sozinho, fora de um jogo.
+Para trocar de personagem, coloque outro .glb do Mixamo aqui com o mesmo nome.

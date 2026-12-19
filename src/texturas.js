@@ -75,3 +75,52 @@ export function texTerra(tam = 1024) {
     return [c[0], c[1], c[2], alt, mix(0.88, 1, torrao)];
   }, 3.5);
 }
+
+// ---------- texturas do personagem
+
+// Tecido grosso de macacão: trama fina, dobras, costuras e sujeira.
+export function texTecido(cor, tam = 512) {
+  const f = criarRuido(61), g = criarRuido(67);
+  return montar(tam, (u, v) => {
+    const trama = (Math.sin(u * tam * 1.6) * Math.sin(v * tam * 1.6)) * 0.5 + 0.5;
+    const dobra = f(u, v, 4, 3);                       // amassados do pano
+    const sujeira = suave(0.5, 0.8, g(u, v, 5, 4));
+    const costura = (Math.abs(((u * 4) % 1) - 0.5) < 0.006) ? 1 : 0; // linhas de costura
+    let c = mixCor([cor[0] * 0.82, cor[1] * 0.82, cor[2] * 0.82], [cor[0] * 1.08, cor[1] * 1.08, cor[2] * 1.08], dobra * 0.7 + trama * 0.3);
+    c = mixCor(c, [90, 76, 60], sujeira * 0.45);
+    c = mixCor(c, [cor[0] * 0.6, cor[1] * 0.6, cor[2] * 0.6], costura * 0.7);
+    return [c[0], c[1], c[2], dobra * 0.8 + trama * 0.08 - costura * 0.1, mix(0.82, 0.97, sujeira)];
+  }, 3);
+}
+
+// Couro gasto: poros, riscos e partes mais claras onde dobra.
+export function texCouro(cor, tam = 256) {
+  const f = criarRuido(71), g = criarRuido(73);
+  return montar(tam, (u, v) => {
+    const poro = g(u, v, 2, 90), gasto = f(u, v, 4, 3);
+    const risco = suave(0.92, 0.97, f(u * 0.2, v * 3, 2, 16));
+    let c = mixCor([cor[0] * 0.75, cor[1] * 0.75, cor[2] * 0.75], [cor[0] * 1.25, cor[1] * 1.2, cor[2] * 1.15], gasto);
+    c = mixCor(c, [cor[0] * 1.5, cor[1] * 1.4, cor[2] * 1.3], risco * 0.5);
+    return [c[0], c[1], c[2], poro * 0.3 + gasto * 0.3 - risco * 0.2, mix(0.45, 0.75, gasto * 0.6 + poro * 0.4)];
+  }, 2.5);
+}
+
+// Pele: poros bem finos e leves variações de cor (mais rosada em alguns pontos).
+export function texPele(cor, tam = 256) {
+  const f = criarRuido(79), g = criarRuido(83);
+  return montar(tam, (u, v) => {
+    const poro = g(u, v, 2, 120), mancha = f(u, v, 4, 3);
+    const c = mixCor([cor[0] * 0.94, cor[1] * 0.9, cor[2] * 0.88], [cor[0] * 1.03, cor[1] * 0.95, cor[2] * 0.92], mancha);
+    return [c[0], c[1], c[2], poro * 0.25 + mancha * 0.1, mix(0.45, 0.62, poro)];
+  }, 1.5);
+}
+
+// Cabelo curto: fios na mesma direção.
+export function texCabelo(cor, tam = 256) {
+  const f = criarRuido(89);
+  return montar(tam, (u, v) => {
+    const fio = f(u * 6, v * 0.25, 3, 32);
+    const c = mixCor([cor[0] * 0.6, cor[1] * 0.6, cor[2] * 0.6], [cor[0] * 1.4, cor[1] * 1.35, cor[2] * 1.3], fio);
+    return [c[0], c[1], c[2], fio, mix(0.5, 0.75, fio)];
+  }, 4);
+}
