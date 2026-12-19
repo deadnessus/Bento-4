@@ -1,1 +1,1 @@
-{ "eventos": ["partida_iniciada", "partida_terminada"] }
+{ "eventos": ["partida_iniciada"] }

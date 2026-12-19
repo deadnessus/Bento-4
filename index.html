@@ -3,36 +3,83 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Meu Jogo (modelo)</title>
+<title>Ermo (mundo de teste)</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<!-- JOGO-MODELO do queres.games: um exemplo mínimo e funcional. TROQUE pelo seu jogo, mantendo as boas práticas:
-     charset e viewport, caminhos relativos, nada de sites externos, botões com id, pausa ao esconder a aba. -->
 <main id="app">
-  <header class="barra">
-    <span id="placar">0</span>
-    <span id="tempo">20</span>
+  <canvas id="campo" aria-label="Mundo do jogo"></canvas>
+
+  <!-- HUD: aparece durante o jogo -->
+  <div id="hud" hidden>
+    <div id="bussola"><div id="bussola-faixa"></div><div id="bussola-meio"></div></div>
+    <div id="mira"></div>
+    <div id="aviso-acao" hidden></div>
+    <div id="mensagem" hidden></div>
+    <div class="barras">
+      <div class="barra-rotulo">VIDA</div>
+      <div class="barra"><div id="barra-vida"></div></div>
+    </div>
+    <div class="barras direita">
+      <div class="barra-rotulo">FÔLEGO</div>
+      <div class="barra"><div id="barra-folego"></div></div>
+    </div>
+    <div id="estado-controle"></div>
     <button id="btn-pausar" type="button" aria-label="Pausar">II</button>
-  </header>
-  <canvas id="campo" aria-label="Área do jogo"></canvas>
+  </div>
+
+  <!-- Controles de toque (só aparecem no celular/tablet) -->
+  <div id="toque" hidden>
+    <div id="toque-mover"><div id="toque-pino"></div></div>
+    <div id="toque-botoes">
+      <button id="btn-toque-pular" type="button">Pular</button>
+      <button id="btn-toque-agir" type="button">Agir</button>
+      <button id="btn-toque-correr" type="button">Correr</button>
+      <button id="btn-toque-agachar" type="button">Agachar</button>
+      <button id="btn-toque-jogar-bola" type="button">Bola</button>
+      <button id="btn-toque-camera" type="button">Câmera</button>
+      <button id="btn-toque-mochila" type="button">Mochila</button>
+    </div>
+  </div>
 
   <section id="tela-inicio" class="tela">
-    <h1>Meu Jogo</h1>
-    <p>Toque nos círculos antes que o tempo acabe.</p>
-    <button id="btn-jogar" class="grande" type="button">Jogar</button>
+    <h1>ERMO</h1>
+    <p class="sub">Mundo de teste: andar, correr, pular, agachar, mirar e mexer nas coisas.</p>
+    <button id="btn-jogar" class="grande" type="button">Começar</button>
+    <p class="dica">Funciona com teclado e mouse, com controle de PS4, PS5 ou Xbox (ligue o controle e aperte qualquer botão) e com toque.</p>
   </section>
+
   <section id="tela-pausa" class="tela" hidden>
     <h2>Pausado</h2>
+    <div class="ajuda">
+      <table>
+        <tr><th>Ação</th><th>Teclado e mouse</th><th>Controle</th></tr>
+        <tr><td>Andar</td><td>W A S D</td><td>Analógico esquerdo</td></tr>
+        <tr><td>Olhar</td><td>Mouse</td><td>Analógico direito</td></tr>
+        <tr><td>Correr</td><td>Shift</td><td>L1 / LB</td></tr>
+        <tr><td>Pular</td><td>Espaço</td><td>✕ / A</td></tr>
+        <tr><td>Agir (abrir, pegar, ler)</td><td>E</td><td>□ / X</td></tr>
+        <tr><td>Agachar</td><td>Ctrl ou C</td><td>L3 (apertar analógico)</td></tr>
+        <tr><td>Mirar</td><td>Botão direito</td><td>L2 / LT</td></tr>
+        <tr><td>Jogar bola</td><td>Botão esquerdo</td><td>R2 / RT</td></tr>
+        <tr><td>Lanterna</td><td>F</td><td>Seta para cima</td></tr>
+        <tr><td>1ª / 3ª pessoa</td><td>V</td><td>R3 (apertar analógico)</td></tr>
+        <tr><td>Mochila</td><td>Tab ou I</td><td>△ / Y</td></tr>
+        <tr><td>Pausar</td><td>Esc</td><td>Options / Menu</td></tr>
+      </table>
+    </div>
+    <label class="opcao"><input id="opt-inverter" type="checkbox"> Inverter olhar para cima/baixo</label>
+    <label class="opcao">Sensibilidade <input id="opt-sensibilidade" type="range" min="0.3" max="2.5" step="0.1" value="1"></label>
     <button id="btn-continuar" class="grande" type="button">Continuar</button>
-    <button id="btn-sair" type="button">Sair para o início</button>
+    <button id="btn-sair" type="button">Voltar ao início</button>
   </section>
-  <section id="tela-fim" class="tela" hidden>
-    <h2>Fim!</h2>
-    <p id="fim-texto"></p>
-    <button id="btn-de-novo" class="grande" type="button">Jogar de novo</button>
+
+  <section id="tela-mochila" class="tela" hidden>
+    <h2>Mochila</h2>
+    <ul id="lista-mochila"></ul>
+    <button id="btn-fechar-mochila" class="grande" type="button">Fechar</button>
   </section>
 </main>
-<script src="src/main.js"></script>
+<script type="module" src="src/main.js"></script>
 </body>
 </html>
