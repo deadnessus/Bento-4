@@ -20,7 +20,7 @@ const FIS = {
   correr: 7.5,
   agachado: 2.0,
   mirando: 2.4,
-  acelChao: 14,      // quão rápido chega na velocidade (no chão)
+  acelChao: 9,       // quão rápido chega na velocidade (no chão); menor = mais suave
   acelAr: 2.5,       // controle no ar
   raio: 0.35,        // largura do corpo
   altura: 1.8,
@@ -466,7 +466,12 @@ function atualizarCamera(dt) {
   } else {
     boneco.raiz.visible = true;
     // câmera atrás do ombro direito; ao mirar chega mais perto
-    const pivo = new THREE.Vector3(jog.pos.x, olhoY - 0.05, jog.pos.z);
+    // a câmera segue o personagem com um leve atraso (mais suave, principalmente no pulo)
+    if (!cam.pivo) cam.pivo = new THREE.Vector3(jog.pos.x, olhoY - 0.05, jog.pos.z);
+    const kh = 1 - Math.exp(-16 * dt), kv = 1 - Math.exp(-7 * dt);
+    cam.pivo.x += (jog.pos.x - cam.pivo.x) * kh; cam.pivo.z += (jog.pos.z - cam.pivo.z) * kh;
+    cam.pivo.y += (olhoY - 0.05 - cam.pivo.y) * kv;
+    const pivo = cam.pivo.clone();
     const direita = new THREE.Vector3(Math.cos(cam.yaw), 0, -Math.sin(cam.yaw));
     const ombro = 0.55 + cam.zoom * 0.1;
     const dist = cam.dist - cam.zoom * 1.9;
@@ -494,7 +499,9 @@ function animarBoneco(dt) {
   if (jog.mirando || cam.primeira) alvo = cam.yaw + Math.PI;
   else if (v > 0.3) alvo = Math.atan2(jog.vel.x, jog.vel.z);
   let d = alvo - jog.angCorpo; d = Math.atan2(Math.sin(d), Math.cos(d));
-  jog.angCorpo += d * (1 - Math.exp(-12 * dt));
+  const giro = d * (1 - Math.exp(-8 * dt));
+  jog.angCorpo += giro;
+  jog.giro = dt > 0 ? giro / dt : 0;
   b.raiz.rotation.y = jog.angCorpo;
 
   if (modelo) {
@@ -503,7 +510,7 @@ function animarBoneco(dt) {
     modelo.atualizar(dt, {
       vel: v, noChao: jog.noChao, correndo: jog.correndo, mirando: jog.mirando,
       agachado: (FIS.altura - jog.alturaAtual) / (FIS.altura - FIS.alturaAgachado),
-      olharCima: cam.pitch, arremesso: Math.max(0, arr),
+      olharCima: cam.pitch, arremesso: Math.max(0, arr), giro: jog.giro,
     });
     return;
   }

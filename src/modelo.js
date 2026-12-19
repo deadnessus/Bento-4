@@ -45,25 +45,33 @@ export function carregarModelo(url) {
   });
 }
 
-// s = { vel, noChao, agachado (0..1), correndo, mirando, olharCima, arremesso (0..1) }
+// s = { vel, noChao, agachado (0..1), correndo, mirando, olharCima, arremesso (0..1), giro (rad/s) }
+// "st" guarda valores que mudam aos poucos, para nada dar tranco.
+const st = { fase: 0, ar: 0, mira: 0, incl: 0, ritmoAr: 1 };
+const chegar = (atual, alvo, rapidez, dt) => atual + (alvo - atual) * (1 - Math.exp(-rapidez * dt));
+
 function atualizar(dt, s, mixer, acoes, ossos) {
   const v = s.vel;
-  // mistura dos movimentos conforme a velocidade
-  let pParado = 0, pAndar = 0, pCorrer = 0;
-  if (v < 0.15) pParado = 1;
-  else if (v < VEL_ANDAR * 1.6) { const t = Math.min(1, v / 0.9); pParado = 1 - t; pAndar = t; }
-  else { const t = Math.min(1, (v - VEL_ANDAR * 1.6) / (VEL_CORRER - VEL_ANDAR * 1.6)); pAndar = 1 - t; pCorrer = t; }
-  const suave = 1 - Math.exp(-10 * dt);
-  for (const [nome, alvo] of [['Idle', pParado], ['Walk', pAndar], ['Run', pCorrer]]) {
-    const a = acoes[nome]; if (!a) continue;
-    a.setEffectiveWeight(a.getEffectiveWeight() + (alvo - a.getEffectiveWeight()) * suave);
+  const andar = acoes.Walk, correr = acoes.Run, parado = acoes.Idle;
+  // quanto de cada movimento (parado / andar / correr), conforme a velocidade
+  const mov = Math.min(1, v / 1.0);                                        // 0 parado ... 1 em movimento
+  const tCorrer = Math.min(1, Math.max(0, (v - 2.2) / (VEL_CORRER - 2.2))); // 0 andando ... 1 correndo
+  const pesos = [[parado, 1 - mov], [andar, mov * (1 - tCorrer)], [correr, mov * tCorrer]];
+  for (const [a, alvo] of pesos) if (a) a.setEffectiveWeight(chegar(a.getEffectiveWeight(), alvo, 6, dt));
+
+  // passos sincronizados: andar e correr usam a mesma "fase" do passo, então a troca não embaralha as pernas
+  if (andar && correr) {
+    const dA = andar.getClip().duration, dC = correr.getClip().duration;
+    const passoA = VEL_ANDAR * dA, passoC = VEL_CORRER * dC;          // distância de um ciclo de passos
+    const passo = passoA + (passoC - passoA) * tCorrer;
+    const minimo = (1 - tCorrer) / dA * 0.6 + tCorrer / dC * 0.6;      // nunca fica em câmera lenta demais
+    st.fase = (st.fase + Math.max(minimo, v / passo) * dt * (s.agachado > 0.5 ? 0.8 : 1)) % 1;
+    andar.timeScale = 0; correr.timeScale = 0;
+    andar.time = st.fase * dA; correr.time = st.fase * dC;
   }
-  // andar e correr no ritmo certo (pés não escorregam)
-  const ritmo = Math.max(0.5, Math.min(1.8, v / (pCorrer > 0.5 ? VEL_CORRER : VEL_ANDAR)));
-  if (acoes.Walk) acoes.Walk.timeScale = ritmo;
-  if (acoes.Run) acoes.Run.timeScale = Math.max(0.6, Math.min(1.5, v / VEL_CORRER));
-  // agachado e no ar o movimento fica mais lento
-  mixer.update(dt * (s.agachado > 0.5 ? 0.7 : 1) * (s.noChao ? 1 : 0.35));
+  // no ar o movimento quase para (de forma suave)
+  st.ar = chegar(st.ar, s.noChao ? 0 : 1, s.noChao ? 14 : 7, dt);
+  mixer.update(dt * (1 - st.ar * 0.7));
 
   // ---- ajustes por cima do movimento gravado (dobrando ossos)
   const ag = s.agachado;
@@ -73,16 +81,27 @@ function atualizar(dt, s, mixer, acoes, ossos) {
     for (const c of [ossos.canelaE, ossos.canelaD]) if (c) c.rotation.x += 1.7 * ag;
     if (ossos.coluna) ossos.coluna.rotation.x += 0.45 * ag;
   }
-  if (!s.noChao) { // encolhe as pernas no pulo
-    if (ossos.coxaE) ossos.coxaE.rotation.x -= 0.7; if (ossos.canelaE) ossos.canelaE.rotation.x += 1.0;
-    if (ossos.coxaD) ossos.coxaD.rotation.x -= 0.25; if (ossos.canelaD) ossos.canelaD.rotation.x += 0.5;
+  if (st.ar > 0.01) { // encolhe as pernas no pulo, aos poucos
+    const a = st.ar;
+    if (ossos.coxaE) ossos.coxaE.rotation.x -= 0.6 * a; if (ossos.canelaE) ossos.canelaE.rotation.x += 0.9 * a;
+    if (ossos.coxaD) ossos.coxaD.rotation.x -= 0.2 * a; if (ossos.canelaD) ossos.canelaD.rotation.x += 0.45 * a;
   }
+  // inclina o corpo para dentro da curva (mais quando corre)
+  st.incl = chegar(st.incl, Math.max(-0.22, Math.min(0.22, -(s.giro || 0) * v * 0.035)), 6, dt);
+  if (ossos.quadril) ossos.quadril.rotation.y += st.incl;
+  if (ossos.coluna) ossos.coluna.rotation.z -= st.incl * 0.6;
   // a cabeça e o peito acompanham para onde a câmera olha
   if (ossos.coluna2) ossos.coluna2.rotation.x -= s.olharCima * 0.35;
   if (ossos.cabeca) ossos.cabeca.rotation.x -= s.olharCima * 0.4;
-  // braço direito: mirar (aponta para frente) e jogar a bola
+  // braço direito: mirar e jogar a bola, entrando e saindo devagar
+  st.mira = chegar(st.mira, s.mirando ? 1 : 0, 10, dt);
   if (ossos.bracoD) {
-    if (s.arremesso > 0) { ossos.bracoD.rotation.z += 1.2; ossos.bracoD.rotation.x -= 1.5 - (0.3 - s.arremesso) * 5; }
-    else if (s.mirando) { ossos.bracoD.rotation.x -= 1.3 + s.olharCima; ossos.bracoD.rotation.z += 0.4; }
+    ossos.bracoD.rotation.x -= (1.3 + s.olharCima) * st.mira; ossos.bracoD.rotation.z += 0.4 * st.mira;
+    if (s.arremesso > 0) {
+      const p = 1 - s.arremesso / 0.3;                 // 0 começo ... 1 fim do arremesso
+      const env = Math.sin(p * Math.PI);
+      ossos.bracoD.rotation.z += 1.1 * env;
+      ossos.bracoD.rotation.x -= 2.0 * env * (1.2 - p);
+    }
   }
 }
