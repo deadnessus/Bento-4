@@ -215,6 +215,7 @@ const jog = {
   morto: -1,         // tempo desde que a vida acabou (-1 = vivo)
   deslize: null,     // deslizando de joelhos: { t, sai (levantando), caiu }
   mortal: null,      // mortal para trás: { fase: prep, ar, solta ou volta; t: instante do movimento }
+  rolar: null,       // rolamento ao pousar de paraquedas: { t: instante do movimento }
   carro: false,      // dirigindo o carro
   nadando: false, tNado: 0, faseNado: 0, pesoNado: 0, mixNado: 0, // no lago
   tCarro: 0, semOlhar: 0,
@@ -456,7 +457,7 @@ function alternarAgachar() {
 const MORTAL = { prep: 0.3, sai: 0.55, gira: 1.65, volta: 2.35, rapidezPrep: 1.5, rapidezAr: 1.43, rapidezVolta: 1.4 };
 function tentarDeslizar() {
   if (jog.carro) return false;
-  if (estado !== 'jogando' || !jog.noChao || jog.escada || jog.nadando || jog.mortal || jog.deslize || jog.morto >= 0 || jog.travado > 0) return false;
+  if (estado !== 'jogando' || !jog.noChao || jog.escada || jog.nadando || jog.mortal || jog.rolar || jog.deslize || jog.morto >= 0 || jog.travado > 0) return false;
   const v = Math.hypot(jog.vel.x, jog.vel.z);
   const { gx, gz } = colina.inclinacao(jog.pos.x, jog.pos.z), lad = Math.hypot(gx, gz);
   if (v < 5.5 && lad > 0.2) {
@@ -470,7 +471,7 @@ function tentarDeslizar() {
 }
 function fazerMortal() {
   if (jog.carro) return;
-  if (estado !== 'jogando' || jog.escada || jog.mortal || jog.morto >= 0 || pq.aberto || jog.travado > 0) return;
+  if (estado !== 'jogando' || jog.escada || jog.mortal || jog.rolar || jog.morto >= 0 || pq.aberto || jog.travado > 0) return;
   if (jog.nadando) { mensagem('Na água não dá para dar mortal.'); return; }
   if (!jog.noChao) { mensagem('O mortal é com os pés no chão.'); return; }
   if (jog.folego < FIS.gastoMortal) { mensagem('Sem fôlego para o mortal.'); return; }
@@ -548,7 +549,7 @@ const MOV_PORTA = {
   fechar: { clip: 'FecharPorta', rapidez: 1.5, duracao: 2.46, gira: 1.0, giraAte: 1.7 },
 };
 function mexerPorta(p) {
-  if (jog.porta || jog.carro || jog.escada || jog.nadando || jog.mortal || jog.deslize || jog.morto >= 0 || !jog.noChao || estado !== 'jogando') return;
+  if (jog.porta || jog.carro || jog.escada || jog.nadando || jog.mortal || jog.rolar || jog.deslize || jog.morto >= 0 || !jog.noChao || estado !== 'jogando') return;
   const lado = jog.pos.x < p.paredeX ? -1 : 1; // -1: do lado de fora; 1: dentro da casinha
   const M = MOV_PORTA[p.aberta ? 'fechar' : 'abrir'];
   const total = M.duracao / M.rapidez;
@@ -679,6 +680,7 @@ function mostrarAcerto(r) {
 
 // jogar a bola: em pé no chão, com o movimento "Throw Object" (Mesh2Motion): prepara o braço, dá um passo e
 // arremessa; a bola sai da mão no meio do movimento. Correndo, no ar ou na água, só o braço joga (na hora).
+const ROLAR = { velocidade: 3.2, levanta: 1.15, fim: 1.75 }; // o rolamento (Roll, 1,83 s): anda uns 2 m para a frente
 const ARREMESSO = { rapidez: 1.3, solta: 0.62, fim: 1.75 };
 function jogarBola() {
   if (jog.carro) return;
@@ -833,6 +835,18 @@ function fisica(dt) {
     }
     jog.pularPedido = 0; jog.correndo = false;
   }
+  // rolamento ao pousar de paraquedas: mergulha para a frente, rola por cima do ombro e levanta
+  const R = jog.rolar;
+  if (R) {
+    R.t += dt;
+    if (R.t < ROLAR.levanta) {
+      livre = false;
+      const v = ROLAR.velocidade * Math.max(0.15, 1 - R.t / ROLAR.levanta);
+      jog.vel.x = Math.sin(jog.angCorpo) * v; jog.vel.z = Math.cos(jog.angCorpo) * v;
+    } else vmax *= 0.5;
+    if (R.t >= ROLAR.fim) jog.rolar = null;
+    jog.pularPedido = 0; jog.correndo = false;
+  }
 
   if (livre) {
     const acel = jog.noChao ? FIS.acelChao : FIS.acelAr;
@@ -893,7 +907,7 @@ function fisica(dt) {
   if (pq.aberto) jog.topoQueda = jog.pos.y; // com o paraquedas aberto, a queda não conta
   if (!jog.noChao) jog.topoQueda = Math.max(jog.topoQueda, jog.pos.y);
   else {
-    if (pq.aberto) { pq.fecharPano(); mensagem('Pousou de paraquedas, sem se machucar!'); som('pouso'); }
+    if (pq.aberto) { pq.fecharPano(); mensagem('Pousou de paraquedas e rolou, sem se machucar!'); som('pouso'); if (!jog.nadando) jog.rolar = { t: 0 }; }
     if (!noChaoAntes) aterrissou(jog.topoQueda - jog.pos.y);
     jog.puloCorrendo = false;
     if (jog.mortal && jog.mortal.fase === 'ar' && jog.mortal.t > 0.8) { jog.mortal.fase = 'volta'; jog.mortal.t = Math.max(jog.mortal.t, MORTAL.gira); }
@@ -919,7 +933,7 @@ function fisica(dt) {
 function entrarNaAgua() {
   const forte = jog.vel.y < -8;
   jog.vel.y = Math.max(jog.vel.y * 0.3, -4);           // a água freia a queda (afunda só um pouco e volta)
-  jog.nadando = true; jog.tNado = 0; jog.deslize = null; jog.mortal = null; jog.agachado = false; jog.puloCorrendo = false;
+  jog.nadando = true; jog.tNado = 0; jog.deslize = null; jog.mortal = null; jog.rolar = null; jog.agachado = false; jog.puloCorrendo = false;
   jog.noChao = true; jog.tempoFora = 0; jog.topoQueda = jog.pos.y; jog.pousoForte = -1; jog.travado = 0;
   if (pq.aberto) pq.fecharPano();
   som('quique', 0.7);
@@ -994,7 +1008,7 @@ function tomarDano(valor, tipo, texto) {
 }
 function morrer() {
   if (jog.carro) carro.estado.motorista = false; // no carro: fica sentado, solta o volante e o carro vai parando
-  jog.morto = 0; jog.vida = 0; jog.escada = null; jog.nadando = false; jog.agachado = false; jog.deslize = null; jog.mortal = null;
+  jog.morto = 0; jog.vida = 0; jog.escada = null; jog.nadando = false; jog.agachado = false; jog.deslize = null; jog.mortal = null; jog.rolar = null;
   if (pq.aberto) pq.fecharPano();
   if (inimigo.batalha) placar.inimigo++;
   $('aviso-morte').hidden = false;
@@ -1033,7 +1047,7 @@ function aterrissou(altura) {
 
 // ---------------------------------------------------------------- Carro
 function entrarNoCarro(c = carroPerto()) {
-  if (!c || jog.carro || jog.morto >= 0 || jog.escada || jog.nadando || jog.mortal || pq.aberto || !jog.noChao) return;
+  if (!c || jog.carro || jog.morto >= 0 || jog.escada || jog.nadando || jog.mortal || jog.rolar || pq.aberto || !jog.noChao) return;
   carro = c; jog.carro = true; carro.estado.motorista = true;
   carro.acertavel(false); // as suas balas passam pelo carro em que você está
   if (carro.quebrado) setTimeout(() => mensagem('Este carro está quebrado: ele só volta a funcionar quando o jogo recomeçar.', 3500), 50);
@@ -1298,6 +1312,8 @@ function especiais() {
     if (M.fase === 'volta') w = 1 - Math.max(0, (M.t - (MORTAL.volta - 0.3)) / 0.3);
     r.push({ nome: 'Mortal', t: M.t, peso: Math.max(0, w) });
   }
+  const Rl = jog.rolar;
+  if (Rl) r.push({ nome: 'Rolar', t: Rl.t, peso: Math.min(1, Rl.t / 0.08) * Math.max(0, Math.min(1, (ROLAR.fim - Rl.t) / 0.3)) });
   const J = jog.arremesso;
   if (J) r.push({ nome: 'JogarBola', t: J.t, peso: Math.min(1, J.t / 0.12) * Math.max(0, Math.min(1, (ARREMESSO.fim - J.t) / 0.3)) });
   const P = jog.porta;
@@ -1319,7 +1335,7 @@ function animarBoneco(dt) {
   if (jog.carro) alvo = carro.estado.ang;
   else if (ne) alvo = Math.atan2(-ne.nx, -ne.nz);
   else if (jog.porta) alvo = jog.porta.ang;                                       // de frente para a porta
-  else if (jog.mortal) alvo = jog.angCorpo;                                       // no mortal, não vira
+  else if (jog.mortal || jog.rolar) alvo = jog.angCorpo;                                       // no mortal, não vira
   else if (jog.nadando) { if (jog.mirando || arma.pronta) alvo = cam.yaw + Math.PI; else if (v > 0.3) alvo = Math.atan2(jog.vel.x, jog.vel.z); } // nada para onde vai; atirando, de frente para a mira
   else if (jog.deslize && jog.deslize.sai < 0 && v > 0.5) alvo = Math.atan2(jog.vel.x, jog.vel.z); // desliza de frente
   else if (deFrente) alvo = cam.yaw + Math.PI;
@@ -1368,7 +1384,7 @@ function animarBoneco(dt) {
     const pe = jog.pesoEscada;
     modelo.atualizar(dt, {
       vel: jog.carro ? 0 : v, angMov: Math.atan2(jog.vel.x, jog.vel.z) - jog.angCorpo, noChao: jog.noChao, correndo: jog.correndo, mirando: jog.mirando, dt,
-      segurarArma: (jog.mirando || arma.pronta) && armaNaMao() && !jog.escada && !jog.mortal && jog.morto < 0 ? 1 : 0, alvoMira: pontoDaMira(), morte: jog.carro ? -1 : jog.morto, morteCarro: jog.carro ? jog.morto : -1,
+      segurarArma: (jog.mirando || arma.pronta) && armaNaMao() && !jog.escada && !jog.mortal && !jog.rolar && jog.morto < 0 ? 1 : 0, alvoMira: pontoDaMira(), morte: jog.carro ? -1 : jog.morto, morteCarro: jog.carro ? jog.morto : -1,
       especiais: especiais(), puloCorrendo: !!jog.puloCorrendo,
       maoEAlvo: jog.carro && jog.morto < 0 ? (armaEsquerda() ? carro.pegaVolanteDireita() : carro.pegaVolante()) : null,
       armaEsquerda: armaEsquerda(), maoFora: jog.carro && carro.motoristaNoMeio && jog.ladoJanela ? maoForaDaJanela() : null,

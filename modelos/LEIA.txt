@@ -55,3 +55,4 @@ Pistola e granada (desde 20/12/2026):
   Ficou só uma das duas pistolas do arquivo, sem o pente solto e com as texturas em 512.
 - granada.glb: "Stick Grenade", de singaii, do Poly Haven (https://polyhaven.com/a/stick_grenade), licença CC0.
   Granada de cabo de madeira; texturas em 512.
+- Rolar (ao pousar de paraquedas): "Roll" do Mesh2Motion (https://github.com/Mesh2Motion/mesh2motion-app), licença CC0.
