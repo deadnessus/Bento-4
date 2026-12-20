@@ -14,6 +14,7 @@ ferramentas/adaptar-movimentos.mjs (o passo a passo está no começo do arquivo)
 - Cair quando a vida acaba (o jogador e o soldado da arena): "Death01" da Universal Animation Library 1 (Quaternius).
 - Deslizar (cair, escorregar e levantar): "Slide_Start", "Slide_Loop" e "Slide_Exit" da Universal Animation Library 2 (Quaternius). Atirar deslizando: os braços miram por cima do deslize (no jogo), porque não há um movimento pronto de atirar deslizando.
 - Mortal para trás: "Backflip" do Mesh2Motion.
+- Pulo correndo (salto de passada longa): "Run Jump" do Mesh2Motion.
 - O soldado inimigo da arena é o mesmo corpo do personagem (Vanguard, Mixamo), com outra pintura feita pelo jogo.
 - AterrissagemForte (cair de mais de 3 m): "NinjaJump_Land" da Universal Animation Library 2 (Quaternius).
 - EscadaSubir, EscadaParado e Queda: "Climb Ladder", "Ladder Idle" e "Freefall" do Mesh2Motion

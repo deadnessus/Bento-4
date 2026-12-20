@@ -591,6 +591,7 @@ function fisica(dt) {
     if (jog.agachado) { if (cabeTeto(FIS.altura)) jog.agachado = false; }
     else if (jog.folego >= 4) {
       jog.vel.y = FIS.puloVel * (jog.folego < FIS.gastoPulo ? 0.75 : 1);
+      jog.puloCorrendo = Math.hypot(jog.vel.x, jog.vel.z) > 5;   // correndo: salto de passada longa
       jog.folego = Math.max(0, jog.folego - FIS.gastoPulo); jog.descanso = 0.8;
       jog.noChao = false; jog.tempoFora = 1; jog.pularPedido = 0;
       som('pulo');
@@ -626,6 +627,7 @@ function fisica(dt) {
   else {
     if (pq.aberto) { pq.fecharPano(); mensagem('Pousou de paraquedas, sem se machucar!'); som('pouso'); }
     if (!noChaoAntes) aterrissou(jog.topoQueda - jog.pos.y);
+    jog.puloCorrendo = false;
     if (jog.mortal && jog.mortal.fase === 'ar' && jog.mortal.t > 0.8) { jog.mortal.fase = 'volta'; jog.mortal.t = Math.max(jog.mortal.t, MORTAL.gira); }
     jog.topoQueda = jog.pos.y;
   }
@@ -884,6 +886,8 @@ function especiais() {
     if (M.fase === 'volta') w = 1 - Math.max(0, (M.t - (MORTAL.volta - 0.3)) / 0.3);
     r.push({ nome: 'Mortal', t: M.t, peso: Math.max(0, w) });
   }
+  const pt = window.__ermo && window.__ermo.poseTeste; // só para testes: um movimento parado num instante
+  if (pt) r.push(pt);
   return r;
 }
 function animarBoneco(dt) {
@@ -914,7 +918,7 @@ function animarBoneco(dt) {
     modelo.atualizar(dt, {
       vel: v, angMov: Math.atan2(jog.vel.x, jog.vel.z) - jog.angCorpo, noChao: jog.noChao, correndo: jog.correndo, mirando: jog.mirando, dt,
       segurarArma: (jog.mirando || arma.pronta) && !jog.escada && !jog.mortal && jog.morto < 0 ? 1 : 0, alvoMira: pontoDaMira(), morte: jog.morto,
-      especiais: especiais(),
+      especiais: especiais(), puloCorrendo: !!jog.puloCorrendo,
       umaMao: pq.aberto, coice: arma.estado.coice, // no paraquedas, atira com uma mão só
       saindo: jog.escada && jog.escada.modo === 'saindo' && jog.escada.clip ? jog.escada.clip : null,
       agachado: (FIS.altura - jog.alturaAtual) / (FIS.altura - FIS.alturaAgachado),

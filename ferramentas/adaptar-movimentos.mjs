@@ -6,7 +6,7 @@
 // A pasta precisa ter os arquivos da lista LISTA abaixo:
 //   UAL1.glb e UAL2.glb: "Unreal-Godot/UAL1_Standard.glb" e "UAL2_Standard.glb" da Universal Animation Library
 //     1 e 2, versão grátis (https://quaternius.com).
-//   climb-ladder.glb, ladder-idle.glb, freefall.glb, flying-forward.glb, glide.glb, ledge-climb-up.glb e backflip.glb:
+//   climb-ladder.glb, ladder-idle.glb, freefall.glb, flying-forward.glb, glide.glb, ledge-climb-up.glb, backflip.glb e jump-running.glb:
 //     de static/assets/human/animations/ do Mesh2Motion
 //     (https://github.com/Mesh2Motion/mesh2motion-app), que usa o mesmo esqueleto da UAL.
 //   meshopt_decoder.module.js: de examples/jsm/libs/ do pacote three (os arquivos do Mesh2Motion vêm comprimidos).
@@ -37,6 +37,7 @@ const LISTA = [
   { arquivo: 'UAL2.glb', clip: 'Slide_Start', nome: 'DeslizarComeco', soAltura: true },          // UAL 2 (cair de joelhos para deslizar)
   { arquivo: 'UAL2.glb', clip: 'Slide_Loop', nome: 'Deslizar', soAltura: true },                 // UAL 2 (deslizando de joelhos)
   { arquivo: 'UAL2.glb', clip: 'Slide_Exit', nome: 'DeslizarFim', soAltura: true },              // UAL 2 (levantando do deslize)
+  { arquivo: 'jump-running.glb', clip: 'Run Jump', nome: 'PuloCorrendo', quadril: false },       // Mesh2Motion (pulo correndo)
   { arquivo: 'backflip.glb', clip: 'Backflip', nome: 'Mortal', quadril: false },                    // Mesh2Motion (mortal para trás)
 ];
 

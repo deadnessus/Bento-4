@@ -180,6 +180,11 @@ function atualizar(dt, s, mixer, acoes, ossos, st) {
     A.PuloComeco.time = Math.min(tS, dS - 0.001);
     A.PuloNoAr.time = (Math.max(0, tS - dS + 0.2) * 0.9) % dL;
     alvo.PuloComeco = st.ar * (1 - mistura); alvo.PuloNoAr = st.ar * mistura;
+    // pulo correndo: um salto de passada longa (Mesh2Motion "Run Jump") no lugar do pulo parado
+    if (s.puloCorrendo && A.PuloCorrendo) {
+      A.PuloCorrendo.time = Math.min(0.9, st.tAr * 1.4);
+      alvo.PuloCorrendo = st.ar; alvo.PuloComeco = 0; alvo.PuloNoAr = 0;
+    }
     for (const k of Object.keys(alvo)) if (!k.startsWith('Pulo')) alvo[k] *= 1 - st.ar;
     // aterrissagem: dobra os joelhos ao cair e volta
     if (A.PuloChao) {
