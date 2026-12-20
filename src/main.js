@@ -12,6 +12,7 @@ import { criarTorre, TORRE } from './torre.js';
 import { criarCanhao } from './canhao.js';
 import { criarParaquedas, desenharParaquedas } from './paraquedas.js';
 import { criarArena } from './arena.js';
+import { criarColina } from './colina.js';
 import { criarInimigo } from './inimigo.js';
 
 const $ = (id) => document.getElementById(id);
@@ -55,6 +56,8 @@ const FIS = {
   deslizeFim: 3.2,      // abaixo desta velocidade, levanta
   deslizeMax: 1.8,      // segundos, no máximo
   alturaDeslize: 1.0,   // altura do corpo deslizando
+  gravidadeLadeira: 16, // quanto a ladeira empurra quem desliza (m/s² numa ladeira em pé)
+  deslizeMaxVel: 22,    // m/s, no máximo
   // mortal para trás
   mortalVel: 8.5,       // m/s para cima (sobe uns 1,6 m)
   mortalTras: 2.6,      // m/s para trás
@@ -73,12 +76,14 @@ const torre = criarTorre(cena, solidos, malhasSolidas);
 const canhao = criarCanhao(cena, solidos, malhasSolidas, { x: TORRE.x - 8, z: TORRE.z + 14 });
 // arena de batalha (o quadrado grande ao norte) e o inimigo que fica lá dentro
 const arena = criarArena(cena, solidos, malhasSolidas);
-const escadas = torre.escadas.concat(arena.escadas);
+// colina torta e escorregador, para deslizar ganhando velocidade na descida
+const colina = criarColina(cena, solidos, malhasSolidas);
+const escadas = torre.escadas.concat(arena.escadas, colina.escadas);
 const inimigo = criarInimigo(cena, { solidos, malhasSolidas, arena, som: (...a) => som(...a), mensagem: (...a) => mensagem(...a) });
 const placar = { voce: 0, inimigo: 0 };
 inimigo.aoMorrer = () => { placar.voce++; mensagem('Você derrubou o inimigo! Ele volta em alguns segundos.', 3500); };
 // a bala para na torre, nos muros e nas torres da arena, pode desligar o canhão e acerta o inimigo
-const acertaveis = alvos.acertaveis.concat(torre.malhas, arena.malhas, canhao.acertaveis, inimigo.acertaveis);
+const acertaveis = alvos.acertaveis.concat(torre.malhas, arena.malhas, colina.malhas, canhao.acertaveis, inimigo.acertaveis);
 const arma = criarArma(cena, camera, { acertaveis, acertar: (h, d) => inimigo.acertar(h) || canhao.acertar(h) || alvos.acertar(h, d), som: (...a) => som(...a), aoAcertar: (r) => mostrarAcerto(r) });
 const interativos = [];    // caixas, placas
 const mat = (cor, rough = 0.9, metal = 0) => new THREE.MeshStandardMaterial({ color: cor, roughness: rough, metalness: metal });
@@ -358,9 +363,12 @@ const MORTAL = { prep: 0.3, sai: 0.55, gira: 1.65, volta: 2.35, rapidezPrep: 1.5
 function tentarDeslizar() {
   if (estado !== 'jogando' || !jog.noChao || jog.escada || jog.mortal || jog.deslize || jog.morto >= 0 || jog.travado > 0) return false;
   const v = Math.hypot(jog.vel.x, jog.vel.z);
-  if (v < 5.5) return false;
-  const k = Math.max(v, FIS.deslizeVel) / v;
-  jog.vel.x *= k; jog.vel.z *= k;
+  const { gx, gz } = colina.inclinacao(jog.pos.x, jog.pos.z), lad = Math.hypot(gx, gz);
+  if (v < 5.5 && lad > 0.2) {
+    // parado (ou andando) numa ladeira: escorrega para baixo
+    const s = Math.max(v, 4) / lad; jog.vel.x = -gx * s; jog.vel.z = -gz * s;
+  } else if (v < 5.5) return false;
+  else { const k = Math.max(v, FIS.deslizeVel) / v; jog.vel.x *= k; jog.vel.z *= k; }
   jog.deslize = { t: 0, sai: -1, caiu: false }; jog.agachado = false;
   som('deslize');
   return true;
@@ -381,7 +389,7 @@ function trocarCamera() { cam.primeira = !cam.primeira; }
 // ou apertando de novo o pulo já no ar. Aberto, desce devagar e não toma dano de queda.
 const ALTURA_MIN_PARAQUEDAS = 1.5;
 function alturaDoChao() {
-  const p = jog.pos, r = FIS.raio * 0.9; let chaoY = 0;
+  const p = jog.pos, r = FIS.raio * 0.9; let chaoY = Math.min(colina.altura(p.x, p.z), p.y);
   for (const s of solidos) if (sobrepoeXZ(p, s, r) && s.max.y <= p.y + 0.01 && s.max.y > chaoY) chaoY = s.max.y;
   return p.y - chaoY;
 }
@@ -530,14 +538,21 @@ function fisica(dt) {
     D.t += dt;
     if (D.sai < 0) {
       livre = false; jog.correndo = false;
-      const v = Math.hypot(jog.vel.x, jog.vel.z), nv = Math.max(0, v - FIS.deslizeAtrito * dt);
+      // ladeira: descendo, a gravidade empurra (ganha velocidade); subindo, freia
+      const { gx, gz } = jog.noChao ? colina.inclinacao(jog.pos.x, jog.pos.z) : { gx: 0, gz: 0 };
+      const k = FIS.gravidadeLadeira / Math.sqrt(1 + gx * gx + gz * gz);
+      jog.vel.x -= gx * k * dt; jog.vel.z -= gz * k * dt;
+      const v = Math.hypot(jog.vel.x, jog.vel.z);
+      const descendo = v > 0.01 && -(gx * jog.vel.x + gz * jog.vel.z) / v > 0.12; // a ladeira desce para onde vai
+      const nv = Math.min(FIS.deslizeMaxVel, Math.max(0, v - FIS.deslizeAtrito * (descendo ? 0.35 : 1) * dt));
       if (v > 0.01) {
         let ux = jog.vel.x / v, uz = jog.vel.z / v;
         if (mag > 0.3) { const g = 1 - Math.exp(-1.6 * dt); ux += (dirX - ux) * g; uz += (dirZ - uz) * g; const n = Math.hypot(ux, uz) || 1; ux /= n; uz /= n; }
         jog.vel.x = ux * nv; jog.vel.z = uz * nv;
       }
+      if (descendo) D.t = Math.min(D.t, FIS.deslizeMax - 0.3);           // descendo, continua deslizando
       if (nv < FIS.deslizeFim || D.t > FIS.deslizeMax) D.sai = 0;
-      if (!jog.noChao && jog.tempoFora > 0.12) { D.sai = 0; D.caiu = true; } // escorregou para fora da beirada: levanta no ar
+      if (!jog.noChao && jog.tempoFora > 0.12 && alturaDoChao() > 0.8) { D.sai = 0; D.caiu = true; } // escorregou para fora da beirada: levanta no ar
       if (jog.pularPedido > 0 && jog.noChao) D.sai = 0.25;                    // pulo no meio do deslize (leva a velocidade)
     } else {
       D.sai += dt;
@@ -616,8 +631,11 @@ function fisica(dt) {
   const passos = Math.ceil(Math.hypot(jog.vel.x, jog.vel.y, jog.vel.z) * dt / 0.1) || 1;
   const h = dt / passos;
   for (let i = 0; i < passos; i++) {
+    const ax = jog.pos.x, az = jog.pos.z;
     jog.pos.x += jog.vel.x * h; jog.pos.z += jog.vel.z * h;
     colisaoLateral();
+    // a lateral do escorregador (ou um barranco alto da colina) é parede
+    if (colina.altura(jog.pos.x, jog.pos.z) > jog.pos.y + FIS.degrau + 0.05) { jog.pos.x = ax; jog.pos.z = az; jog.vel.x *= 0.3; jog.vel.z *= 0.3; }
     jog.pos.y += jog.vel.y * h;
     colisaoVertical();
   }
@@ -792,6 +810,8 @@ function colisaoLateral() {
 function colisaoVertical() {
   const p = jog.pos, r = FIS.raio * 0.9;
   let chaoY = 0, tetoY = Infinity, macio = false;
+  const th = colina.altura(p.x, p.z);                 // chão da colina e do escorregador
+  if (th <= p.y + FIS.degrau + 0.01) chaoY = th;
   for (const s of solidos) {
     if (!sobrepoeXZ(p, s, r)) continue;
     if (s.max.y <= p.y + FIS.degrau + 0.01 && s.max.y > chaoY) { chaoY = s.max.y; macio = !!s.macio; }
@@ -1210,4 +1230,4 @@ function quadro(agora) {
 requestAnimationFrame(quadro);
 
 // para testes automáticos
-window.__ermo = { jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, torre, tomarDano, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, placar };
+window.__ermo = { jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, torre, tomarDano, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, placar, colina };

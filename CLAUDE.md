@@ -8,6 +8,7 @@ Use-as: elas têm o passo a passo e um verificador automático.
 - **`telemetria-queres-games`**: botões com nomes claros e `QG.evento`.
 - **`privacidade-infantil`**: o que nunca coletar (LGPD, crianças), conta de apelido, online sem chat.
 - **`melhorias-por-issues`**: como transformar os números do painel em issues.
+- **`pesquisar-movimentos`**: pesquisar movimentos realistas para o personagem em sites de animações grátis, adaptar e conferir.
 
 ## Regras que nunca mudam
 - É um site para **crianças**: sem dado pessoal, sem chat, sem texto livre enviado a servidor, sem rastreadores.
