@@ -29,6 +29,8 @@ const LISTA = [
   { arquivo: 'freefall.glb', clip: 'Freefall', nome: 'Queda', quadril: false },                 // Mesh2Motion
   { arquivo: 'UAL2.glb', clip: 'NinjaJump_Land', nome: 'AterrissagemForte', soAltura: true },   // UAL 2
   { arquivo: 'UAL1.glb', clip: 'Hit_Chest', nome: 'Dano', quadril: false },                     // UAL 1
+  { arquivo: 'flying-forward.glb', clip: 'Flying Forward', nome: 'Planar', quadril: false },     // Mesh2Motion (planar no ar, deitado)
+  { arquivo: 'glide.glb', clip: 'Glide', nome: 'Paraquedas', quadril: false },                  // Mesh2Motion (pendurado, braços para cima)
 ];
 
 const tipos = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.glb': 'model/gltf-binary' };

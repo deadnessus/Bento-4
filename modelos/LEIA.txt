@@ -15,4 +15,6 @@ ferramentas/adaptar-movimentos.mjs (o passo a passo está no começo do arquivo)
 - EscadaSubir, EscadaParado e Queda: "Climb Ladder", "Ladder Idle" e "Freefall" do Mesh2Motion
   (https://github.com/Mesh2Motion/mesh2motion-app), que usa o mesmo esqueleto da Universal Animation Library.
   A versão grátis da Universal Animation Library (1 e 2) não tem subir escada nem queda.
+- Planar (no ar, deitado, antes de abrir o paraquedas) e Paraquedas (pendurado, braços para cima):
+  "Flying Forward" e "Glide" do Mesh2Motion. A versão grátis da UAL também não tem planar nem paraquedas.
 Para conferir um movimento em foto: ferramentas/ver-movimentos.html?mov=EscadaSubir&t=0.5&lado=1

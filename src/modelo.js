@@ -1,8 +1,8 @@
 // Personagem 3D realista (arquivo modelos/personagem.glb), com movimentos gravados de gente de verdade:
 // parado, andar e correr (do Mixamo) e agachado e pulo (modelos/movimentos.json, da Universal Animation
 // Library do Quaternius, domínio público CC0, adaptados ao esqueleto do Mixamo).
-// Escada (subir e parado), queda e aterrissagem forte vêm do Mesh2Motion e da UAL 2; levar dano, da UAL 1
-// (todos CC0, adaptados por ferramentas/adaptar-movimentos.mjs).
+// Escada (subir e parado), queda e aterrissagem forte vêm do Mesh2Motion e da UAL 2; levar dano, da UAL 1;
+// planar no ar e pendurado no paraquedas, do Mesh2Motion (todos CC0, adaptados por ferramentas/adaptar-movimentos.mjs).
 // Andar de costas usa o andar ao contrário; andar de lado gira o quadril para o lado e o tronco de volta.
 // O modelo é o "Vanguard" do Mixamo (Adobe), o mesmo usado nos exemplos do Three.js.
 import * as THREE from 'three';
@@ -62,6 +62,10 @@ export function carregarModelo(url, urlMovimentos) {
       // comprimento dos braços (para a pose de segurar a arma)
       suporte.updateMatrixWorld(true);
       const wp = (o) => o.getWorldPosition(new THREE.Vector3());
+      // onde fica uma mochila nas costas: calculado com o corpo parado e, depois, seguindo o osso do peito
+      const peito = ossos.coluna2, qRest = peito.getWorldQuaternion(new THREE.Quaternion()).invert();
+      const offCostas = new THREE.Vector3(0, 0.02, -0.13).applyQuaternion(qRest); // atrás do peito (o corpo olha para +z)
+      const _qc = new THREE.Quaternion(), _pc = new THREE.Vector3(), costas = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() };
       const comp = {
         a: wp(ossos.bracoD).distanceTo(wp(ossos.antebracoD)), b: wp(ossos.antebracoD).distanceTo(wp(ossos.maoD)),
       };
@@ -70,6 +74,12 @@ export function carregarModelo(url, urlMovimentos) {
         atualizar: (dt, s) => { atualizar(dt, s, mixer, acoes, ossos); poseArma(s, ossos, comp, suporte); },
         // onde está a mão direita (e para onde ela aponta), no mundo
         maoD: () => wp(ossos.maoD),
+        costas: () => {
+          peito.getWorldQuaternion(_qc); peito.getWorldPosition(_pc);
+          costas.quat.copy(_qc).multiply(qRest);
+          costas.pos.copy(offCostas).applyQuaternion(_qc).add(_pc);
+          return costas;
+        },
         direcaoMao: () => {
           const m = wp(ossos.maoD), f = ossos.maoD.children[0] ? wp(ossos.maoD.children[0]) : wp(ossos.antebracoD).sub(m).negate().add(m);
           return f.sub(m).normalize();
@@ -83,9 +93,9 @@ export function carregarModelo(url, urlMovimentos) {
 // s = { vel, angMov (direção do movimento em relação à frente do corpo, rad), noChao, agachado (0..1),
 //       correndo, mirando, olharCima, arremesso (0..1), giro (rad/s) }
 // "st" guarda valores que mudam aos poucos, para nada dar tranco.
-const st = { fase: 0, faseAg: 0, ar: 0, incl: 0, costas: 0, quadril: 0, noChao: true, tAr: 0, pouso: 9, forcaPouso: 0, queda: 0, faseEsc: 0, mexendoEsc: 0 };
+const st = { fase: 0, faseAg: 0, ar: 0, incl: 0, costas: 0, quadril: 0, noChao: true, tAr: 0, pouso: 9, forcaPouso: 0, queda: 0, faseEsc: 0, mexendoEsc: 0, planar: 0, pq: 0 };
 // estes movimentos recebem o peso na hora (os outros chegam ao peso aos poucos)
-const DIRETOS = /^(Pulo|Escada|Queda|Aterrissagem|Dano)/;
+const DIRETOS = /^(Pulo|Escada|Queda|Aterrissagem|Dano|Planar|Paraquedas)/;
 // quantos segundos do movimento de subir escada correspondem a 1 metro subido (3 passos de ~0,76 m no arquivo)
 const ESCADA_S_POR_M = 1.57;
 const chegar = (atual, alvo, rapidez, dt) => atual + (alvo - atual) * (1 - Math.exp(-rapidez * dt));
@@ -164,6 +174,22 @@ function atualizar(dt, s, mixer, acoes, ossos) {
     const w = st.queda * st.ar;
     for (const k of Object.keys(alvo)) alvo[k] *= 1 - w;
     alvo.Queda = w;
+  }
+  // ---- com o paraquedas nas costas, cai planando (deitado, braços para a frente) em vez de cair de braços para cima
+  st.planar = chegar(st.planar, s.planar && s.caindo && !s.noChao ? 1 : 0, 4, dt);
+  if (A.Planar && st.planar > 0.001) {
+    A.Planar.time = (A.Planar.time + dt) % A.Planar.getClip().duration;
+    const w = st.planar * st.ar;
+    for (const k of Object.keys(alvo)) alvo[k] *= 1 - w;
+    alvo.Planar = w;
+  }
+  // ---- paraquedas aberto: pendurado, segurando as cordas com os braços para cima
+  st.pq = chegar(st.pq, s.paraquedas || 0, 6, dt);
+  if (A.Paraquedas && st.pq > 0.001) {
+    A.Paraquedas.time = (A.Paraquedas.time + dt * 0.6) % A.Paraquedas.getClip().duration;
+    const w = st.pq;
+    for (const k of Object.keys(alvo)) alvo[k] *= 1 - w;
+    alvo.Paraquedas = w;
   }
   // ---- aterrissagem forte (cair de mais de 3 m): agacha com a mão no chão e levanta
   if (A.AterrissagemForte && s.pousoForte >= 0) {

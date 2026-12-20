@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ermo (mundo de teste)</title>
-<meta name="claude:search" content="Mundo de teste em 3D de um jogo de RPG num deserto plano. A pessoa anda, corre, pula, agacha, mira, joga bolas e abre caixas, em terceira ou primeira pessoa. Funciona com teclado e mouse, controle de videogame e toque.">
+<meta name="claude:search" content="Mundo de teste em 3D de um jogo de RPG num deserto plano. A pessoa anda, corre, pula, agacha, mira, atira, joga bolas, abre caixas, sobe a torre e salta de paraquedas, em terceira ou primeira pessoa. Funciona com teclado e mouse, controle de videogame e toque.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -20,6 +20,7 @@
     <div id="aviso-acao" hidden></div>
     <div id="mensagem" hidden></div>
     <div id="dano-tela"></div>
+    <button id="btn-paraquedas" type="button" hidden>Paraquedas<small></small></button>
     <div class="barras">
       <div class="barra-rotulo" id="rotulo-vida">VIDA</div>
       <div class="barra"><div id="barra-vida"></div></div>
@@ -49,7 +50,7 @@
 
   <section id="tela-inicio" class="tela">
     <h1>ERMO</h1>
-    <p class="sub">Mundo de teste: andar, correr, pular, agachar, mirar e atirar nos alvos, e subir a torre para testar quedas.</p>
+    <p class="sub">Mundo de teste: andar, correr, pular, agachar, mirar e atirar nos alvos, subir a torre para testar quedas e saltar de paraquedas.</p>
     <button id="btn-jogar" class="grande" type="button">Começar</button>
     <p class="dica">Funciona com teclado e mouse, com controle de PS4, PS5 ou Xbox (ligue o controle e aperte qualquer botão) e com toque.</p>
   </section>
@@ -65,6 +66,7 @@
         <tr><td>Pular</td><td>Espaço</td><td>✕ / A</td></tr>
         <tr><td>Agir (abrir, pegar, ler)</td><td>E</td><td>□ / X</td></tr>
         <tr><td>Subir / descer escada</td><td>Andar contra a escada, ou E; W e S na escada; Espaço solta</td><td>Analógico esquerdo, ou □ / X; ✕ / A solta</td></tr>
+        <tr><td>Abrir o paraquedas (no ar, com ele nas costas)</td><td>P, ou Espaço de novo no ar</td><td>✕ / A de novo no ar</td></tr>
         <tr><td>Agachar</td><td>Ctrl ou C</td><td>L3 (apertar analógico)</td></tr>
         <tr><td>Mirar</td><td>Botão direito</td><td>L2 / LT</td></tr>
         <tr><td>Atirar</td><td>Botão esquerdo</td><td>R2 / RT</td></tr>
@@ -91,6 +93,7 @@
 
   <section id="tela-mochila" class="tela" hidden>
     <h2>Mochila</h2>
+    <div id="barra-equipamento" aria-label="O que está vestindo"></div>
     <ul id="lista-mochila"></ul>
     <button id="btn-fechar-mochila" class="grande" type="button">Fechar</button>
   </section>

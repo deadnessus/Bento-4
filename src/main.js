@@ -10,6 +10,7 @@ import { criarAlvos } from './alvos.js';
 import { criarArma, PENTE } from './arma.js';
 import { criarTorre, TORRE } from './torre.js';
 import { criarCanhao } from './canhao.js';
+import { criarParaquedas, desenharParaquedas } from './paraquedas.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -45,6 +46,8 @@ const FIS = {
   pancadaVel: 9,        // bater numa parede mais rápido que isto (m/s) machuca
   esperaCura: 4,        // segundos sem tomar dano até a vida voltar
   cura: 5,              // vida por segundo
+  descidaParaquedas: -2.6, // m/s descendo com o paraquedas aberto
+  ventoParaquedas: 4.5,    // m/s para os lados com o paraquedas aberto
 };
 
 // ---------------------------------------------------------------- Cena e gráficos
@@ -64,7 +67,14 @@ const mat = (cor, rough = 0.9, metal = 0) => new THREE.MeshStandardMaterial({ co
 
 // ---------------------------------------------------------------- Coisas para interagir
 const ITENS = ['Garrafa de água', 'Lata de feijão', 'Parafusos', 'Pilha', 'Fita adesiva', 'Bússola velha', 'Maçã', 'Corda'];
-const mochila = {};
+const mochila = { Paraquedas: 1 }; // o paraquedas já vem na mochila desde o começo
+// o que o personagem está vestindo (as roupas clássicas de guerreiro) e o que vai nas costas
+const EQUIP = [
+  { slot: 'capacete', rotulo: 'Cabeça' }, { slot: 'peitoral', rotulo: 'Peito' },
+  { slot: 'calca', rotulo: 'Pernas' }, { slot: 'botas', rotulo: 'Pés' }, { slot: 'costas', rotulo: 'Costas' },
+];
+const equip = { capacete: 'Capacete de guerreiro', peitoral: 'Peitoral de guerreiro', calca: 'Calça de guerreiro', botas: 'Botas de guerreiro', costas: null };
+const VAI_NAS_COSTAS = ['Paraquedas'];
 
 function caixaDeItens(x, z, rot, y = 0) {
   const g = new THREE.Group();
@@ -112,6 +122,13 @@ carregarModelo('modelos/personagem.glb', 'modelos/movimentos.json').then((m) => 
   window.__ermo.modelo = m;
 }).catch(() => { /* fica o boneco de código */ });
 
+const pq = criarParaquedas(cena);
+// no boneco feito em código (enquanto o modelo 3D carrega): a mochila fica presa atrás do corpo
+const costasBoneco = (() => { const c = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() }; return () => {
+  boneco.raiz.updateMatrixWorld(true);
+  c.pos.set(0, 1.3, -0.2).applyMatrix4(boneco.raiz.matrixWorld); boneco.raiz.getWorldQuaternion(c.quat); return c;
+}; })();
+
 // ---------------------------------------------------------------- Estado do jogador
 const jog = {
   pos: new THREE.Vector3(0, 0, 10),
@@ -147,7 +164,8 @@ addEventListener('keydown', (e) => {
   ultimoDispositivo = 'teclado';
   teclas.add(e.code);
   if (estado === 'jogando') {
-    if (e.code === 'Space') { jog.pularPedido = 0.15; e.preventDefault(); }
+    if (e.code === 'Space') { pularOuParaquedas(); e.preventDefault(); }
+    if (e.code === 'KeyP') abrirParaquedas(true);
     if (e.code === 'KeyE') agir();
     if (e.code === 'KeyC' || e.code === 'ControlLeft') alternarAgachar();
     if (e.code === 'KeyV') trocarCamera();
@@ -216,7 +234,7 @@ function lerControle(dt) {
       ent.correrPad = b[BOT.LB];
       ent.mirarPad = b[BOT.LT];
     }
-    if (apertou(BOT.A)) jog.pularPedido = 0.15;
+    if (apertou(BOT.A)) pularOuParaquedas();
     if (apertou(BOT.X)) agir();
     if (apertou(BOT.L3)) alternarAgachar();
     if (apertou(BOT.R3)) trocarCamera();
@@ -279,7 +297,7 @@ if (ehToque) {
   const soltarOlhar = (e) => { if (e.pointerId === toque.idOlhar) toque.idOlhar = null; };
   canvas.addEventListener('pointerup', soltarOlhar); canvas.addEventListener('pointercancel', soltarOlhar);
   const tb = (id, fn) => $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); ultimoDispositivo = 'toque'; fn(); });
-  tb('btn-toque-pular', () => { jog.pularPedido = 0.15; });
+  tb('btn-toque-pular', pularOuParaquedas);
   tb('btn-toque-agir', agir);
   tb('btn-toque-correr', () => { toque.correr = !toque.correr; $('btn-toque-correr').classList.toggle('ativo', toque.correr); });
   tb('btn-toque-agachar', alternarAgachar);
@@ -303,6 +321,36 @@ function alternarAgachar() {
   jog.agachado = !jog.agachado;
 }
 function trocarCamera() { cam.primeira = !cam.primeira; }
+
+// ---------------------------------------------------------------- Paraquedas
+// Equipado nas costas (pela mochila), abre no ar: com o botão "Paraquedas", a tecla P,
+// ou apertando de novo o pulo já no ar. Aberto, desce devagar e não toma dano de queda.
+const ALTURA_MIN_PARAQUEDAS = 1.5;
+function alturaDoChao() {
+  const p = jog.pos, r = FIS.raio * 0.9; let chaoY = 0;
+  for (const s of solidos) if (sobrepoeXZ(p, s, r) && s.max.y <= p.y + 0.01 && s.max.y > chaoY) chaoY = s.max.y;
+  return p.y - chaoY;
+}
+function podeAbrirParaquedas() {
+  return equip.costas === 'Paraquedas' && !pq.aberto && !jog.noChao && !jog.escada && jog.tempoFora > FIS.tempoCoiote + 0.05 && alturaDoChao() > ALTURA_MIN_PARAQUEDAS;
+}
+function abrirParaquedas(avisar) {
+  if (!podeAbrirParaquedas()) {
+    if (avisar && estado === 'jogando') {
+      if (equip.costas !== 'Paraquedas') mensagem('Equipe o paraquedas nas costas, na mochila (Tab ou I).');
+      else if (jog.noChao || alturaDoChao() <= ALTURA_MIN_PARAQUEDAS) mensagem('O paraquedas só abre no ar, de um lugar alto.');
+    }
+    return false;
+  }
+  pq.abrirPano();
+  jog.topoQueda = jog.pos.y;
+  som('paraquedas');
+  return true;
+}
+function pularOuParaquedas() {
+  if (podeAbrirParaquedas()) { abrirParaquedas(); return; }
+  jog.pularPedido = 0.15;
+}
 function alternarLanterna() { jog.lanterna = !jog.lanterna; boneco.lanterna.intensity = jog.lanterna ? 60 : 0; boneco.lampada.material.emissive.set(jog.lanterna ? 0xfff2cc : 0x000000); boneco.lampada.material.emissiveIntensity = 4; som('clique'); }
 
 let maisPerto = null;
@@ -437,7 +485,13 @@ function fisica(dt) {
     }
   }
 
-  jog.vel.y += FIS.gravidade * dt;
+  if (pq.aberto) {
+    // paraquedas aberto: o pano segura a queda (desce devagar) e dá para guiar para os lados
+    jog.vel.y += (FIS.descidaParaquedas - jog.vel.y) * (1 - Math.exp(-2.5 * dt));
+    const tp = 1 - Math.exp(-1.2 * dt);
+    jog.vel.x += (dirX * FIS.ventoParaquedas * mag - jog.vel.x) * tp;
+    jog.vel.z += (dirZ * FIS.ventoParaquedas * mag - jog.vel.z) * tp;
+  } else jog.vel.y += FIS.gravidade * dt;
   if (jog.vel.y < -40) jog.vel.y = -40;
   const noChaoAntes = jog.noChao;
 
@@ -455,8 +509,10 @@ function fisica(dt) {
     colisaoVertical();
   }
   // queda: guarda o ponto mais alto no ar e, ao tocar o chão, vê de quantos metros caiu
+  if (pq.aberto) jog.topoQueda = jog.pos.y; // com o paraquedas aberto, a queda não conta
   if (!jog.noChao) jog.topoQueda = Math.max(jog.topoQueda, jog.pos.y);
   else {
+    if (pq.aberto) { pq.fecharPano(); mensagem('Pousou de paraquedas, sem se machucar!'); som('pouso'); }
     if (!noChaoAntes) aterrissou(jog.topoQueda - jog.pos.y);
     jog.topoQueda = jog.pos.y;
   }
@@ -466,7 +522,7 @@ function fisica(dt) {
     const d = Math.hypot(jog.pos.x - cx, jog.pos.z - cz);
     const contra = mag > 0.3 && dirX * -e.nx + dirZ * -e.nz > 0.7;
     if (jog.noChao && contra && d < 0.5 && Math.abs(jog.pos.y - e.y0) < 0.3) { pegarEscada(e, 'baixo'); break; }
-    if (!jog.noChao && jog.semEscada <= 0 && jog.vel.y < 2 && d < 0.45 && jog.pos.y > e.y0 + 0.3 && jog.pos.y < e.y1 - 1.3) { pegarEscada(e, 'ar'); break; }
+    if (!jog.noChao && !pq.aberto && jog.semEscada <= 0 && jog.vel.y < 2 && d < 0.45 && jog.pos.y > e.y0 + 0.3 && jog.pos.y < e.y1 - 1.3) { pegarEscada(e, 'ar'); break; }
   }
 
   // não sai do mundo
@@ -678,11 +734,12 @@ function animarBoneco(dt) {
     const pe = jog.pesoEscada;
     modelo.atualizar(dt, {
       vel: v, angMov: Math.atan2(jog.vel.x, jog.vel.z) - jog.angCorpo, noChao: jog.noChao, correndo: jog.correndo, mirando: jog.mirando, dt,
-      segurarArma: (jog.mirando || arma.pronta) && !jog.escada ? 1 : 0, alvoMira: pontoDaMira(),
+      segurarArma: (jog.mirando || arma.pronta) && !jog.escada && !pq.aberto ? 1 : 0, alvoMira: pontoDaMira(),
       agachado: (FIS.altura - jog.alturaAtual) / (FIS.altura - FIS.alturaAgachado),
       olharCima: cam.pitch * (1 - pe), arremesso: Math.max(0, arr), giro: jog.escada ? 0 : jog.giro,
       escada: { peso: pe, vel: jog.escada ? jog.escada.vy : 0 },
-      caindo: !jog.escada && (jog.vel.y < -8 || jog.topoQueda - jog.pos.y > FIS.quedaSemDano),
+      caindo: !jog.escada && !pq.aberto && (jog.vel.y < -8 || jog.topoQueda - jog.pos.y > FIS.quedaSemDano),
+      planar: equip.costas === 'Paraquedas', paraquedas: pq.aberto ? 1 : 0,
       pousoForte: jog.pousoForte, dano: jog.tDano,
     });
     return;
@@ -760,6 +817,9 @@ function atualizarHUD() {
   $('estado-controle').textContent = { teclado: 'Teclado e mouse', xbox: 'Controle (Xbox)', ps: 'Controle (PlayStation)', toque: 'Toque' }[ultimoDispositivo]
     + (jog.agachado ? ' · agachado' : '') + (jog.lanterna ? ' · lanterna' : '');
   $('toque').hidden = !(ehToque && ultimoDispositivo === 'toque');
+  const bp = $('btn-paraquedas'), mostra = podeAbrirParaquedas();
+  if (bp.hidden === mostra) bp.hidden = !mostra;
+  if (mostra) bp.lastChild.textContent = { teclado: ' [P]', xbox: ' (A)', ps: ' (✕)', toque: '' }[ultimoDispositivo];
 }
 let tMensagem = 0;
 function mensagem(txt, ms = 2500) { const m = $('mensagem'); m.textContent = txt; m.hidden = false; clearTimeout(tMensagem); tMensagem = setTimeout(() => { m.hidden = true; }, ms); }
@@ -780,10 +840,11 @@ function som(tipo, vol = 1) {
   if (tipo === 'tiro') { somRuido(0.35, 5000, 0.5); somRuido(0.18, 900, 0.5, 2); return; }
   if (tipo === 'madeira') { somRuido(0.08, 1200, 0.25, 3); return; }
   if (tipo === 'recarga') { som('clique2'); setTimeout(() => som('clique2', 0.8), 500); return; }
+  if (tipo === 'paraquedas') { somRuido(0.45, 700, 0.35, 0.6); return; } // o pano abrindo (um "fuuump")
   if (tipo === 'engatilha') { som('clique2'); setTimeout(() => som('clique3'), 90); return; }
   const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
   o.connect(g); g.connect(audio.destination);
-  const cfg = { pulo: [220, 330, 0.12, 'triangle'], abrir: [300, 600, 0.25, 'square'], clique: [900, 900, 0.04, 'square'], jogar: [500, 250, 0.1, 'sine'], quique: [180, 120, 0.06, 'sine'], dor: [200, 90, 0.3, 'sawtooth'], passo: [90, 60, 0.05, 'triangle'], acerto: [1800, 1500, 0.18, 'sine'], vazio: [1400, 1300, 0.03, 'square'], clique2: [700, 500, 0.04, 'square'], clique3: [1100, 900, 0.03, 'square'], capsula: [4200, 3900, 0.06, 'sine'] }[tipo];
+  const cfg = { pulo: [220, 330, 0.12, 'triangle'], abrir: [300, 600, 0.25, 'square'], clique: [900, 900, 0.04, 'square'], jogar: [500, 250, 0.1, 'sine'], quique: [180, 120, 0.06, 'sine'], dor: [200, 90, 0.3, 'sawtooth'], passo: [90, 60, 0.05, 'triangle'], acerto: [1800, 1500, 0.18, 'sine'], vazio: [1400, 1300, 0.03, 'square'], clique2: [700, 500, 0.04, 'square'], clique3: [1100, 900, 0.03, 'square'], capsula: [4200, 3900, 0.06, 'sine'], pouso: [160, 110, 0.12, 'sine'] }[tipo];
   if (!cfg) return;
   o.type = cfg[3]; o.frequency.setValueAtTime(cfg[0], t); o.frequency.exponentialRampToValueAtTime(cfg[1], t + cfg[2]);
   g.gain.setValueAtTime(0.12 * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + cfg[2]);
@@ -814,13 +875,59 @@ function continuar() { if (estado !== 'pausa') return; estado = 'jogando'; mostr
 function abrirMochila() {
   if (estado !== 'jogando') return;
   estado = 'mochila';
-  const ul = $('lista-mochila'); ul.innerHTML = '';
-  const nomes = Object.keys(mochila);
-  if (!nomes.length) { const li = document.createElement('li'); li.textContent = 'Vazia. Abra caixas para achar coisas.'; ul.appendChild(li); }
-  for (const n of nomes) { const li = document.createElement('li'); li.innerHTML = '<span></span><b></b>'; li.firstChild.textContent = n; li.lastChild.textContent = '×' + mochila[n]; ul.appendChild(li); }
+  montarMochila();
   mostrar('tela-mochila'); if (document.pointerLockElement) document.exitPointerLock();
 }
-function fecharMochila() { if (estado !== 'mochila') return; estado = 'jogando'; mostrar(null); if (!ehToque && ultimoDispositivo === 'teclado') canvas.requestPointerLock?.(); }
+// desenho do paraquedas (feito pelo código), usado no inventário
+const iconeParaquedas = (() => { try { return desenharParaquedas(64).toDataURL(); } catch (e) { return ''; } })();
+function montarMochila() {
+  // barrinha do equipamento: o que está vestido e o que vai nas costas
+  const barra = $('barra-equipamento'); barra.innerHTML = '';
+  for (const { slot, rotulo } of EQUIP) {
+    const d = document.createElement('div'); d.className = 'espaco' + (equip[slot] ? '' : ' vazio'); d.dataset.slot = slot;
+    const r = document.createElement('small'); r.textContent = rotulo; d.appendChild(r);
+    if (equip[slot] === 'Paraquedas' && iconeParaquedas) { const im = document.createElement('img'); im.src = iconeParaquedas; im.alt = ''; d.appendChild(im); }
+    const n = document.createElement('span'); n.textContent = equip[slot] || 'Vazio'; d.appendChild(n);
+    if (slot === 'costas' && equip.costas) {
+      const b = document.createElement('button'); b.type = 'button'; b.id = 'btn-tirar-costas'; b.textContent = 'Tirar';
+      b.onclick = () => { tirarDasCostas(); montarMochila(); marcarFocoSeControle(); }; d.appendChild(b);
+    }
+    barra.appendChild(d);
+  }
+  // os itens guardados
+  const ul = $('lista-mochila'); ul.innerHTML = '';
+  const nomes = Object.keys(mochila).filter((n) => mochila[n] > 0);
+  if (!nomes.length) { const li = document.createElement('li'); li.textContent = 'Vazia. Abra caixas para achar coisas.'; ul.appendChild(li); }
+  for (const n of nomes) {
+    const li = document.createElement('li'); li.innerHTML = '<span></span><b></b>'; li.firstChild.textContent = n; li.lastChild.textContent = '×' + mochila[n];
+    if (VAI_NAS_COSTAS.includes(n)) {
+      if (iconeParaquedas) { const im = document.createElement('img'); im.src = iconeParaquedas; im.alt = ''; li.prepend(im); }
+      const b = document.createElement('button'); b.type = 'button'; b.id = 'btn-equipar-' + n.toLowerCase(); b.textContent = 'Pôr nas costas';
+      b.onclick = () => { porNasCostas(n); montarMochila(); marcarFocoSeControle(); }; li.appendChild(b);
+    }
+    ul.appendChild(li);
+  }
+}
+function marcarFocoSeControle() { focoIdx = 0; if (ultimoDispositivo === 'xbox' || ultimoDispositivo === 'ps') marcarFoco(); }
+function porNasCostas(n) {
+  if (!mochila[n]) return;
+  if (equip.costas) tirarDasCostas();
+  mochila[n]--; if (!mochila[n]) delete mochila[n];
+  equip.costas = n; som('clique');
+  avisoAoFechar = n + ' nas costas. Pule de um lugar alto e aperte "Paraquedas".';
+}
+function tirarDasCostas() {
+  const n = equip.costas; if (!n) return;
+  if (pq.aberto) pq.fecharPano();
+  equip.costas = null; mochila[n] = (mochila[n] || 0) + 1; som('clique');
+}
+let avisoAoFechar = '';
+function fecharMochila() {
+  if (estado !== 'mochila') return; estado = 'jogando'; mostrar(null);
+  if (avisoAoFechar && equip.costas) mensagem(avisoAoFechar, 3500);
+  avisoAoFechar = '';
+  if (!ehToque && ultimoDispositivo === 'teclado') canvas.requestPointerLock?.();
+}
 function sair() { estado = 'inicio'; mostrar('tela-inicio'); }
 
 $('btn-jogar').onclick = comecar;
@@ -828,6 +935,7 @@ $('btn-continuar').onclick = continuar;
 $('btn-sair').onclick = sair;
 $('btn-pausar').onclick = pausar;
 $('btn-fechar-mochila').onclick = fecharMochila;
+$('btn-paraquedas').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); abrirParaquedas(true); });
 $('opt-inverter').onchange = (e) => { opcoes.inverter = e.target.checked; };
 $('opt-sensibilidade').oninput = (e) => { opcoes.sens = +e.target.value; };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pausar(); });
@@ -878,6 +986,11 @@ function quadro(agora) {
   atualizarBolas(estado === 'jogando' ? dt : 0);
   if (estado === 'inicio') { cam.yaw += dt * 0.1; } // tela inicial gira devagar
   animarBoneco(dt);
+  pq.atualizar(dt, {
+    equipado: equip.costas === 'Paraquedas',
+    costas: modelo ? modelo.costas() : costasBoneco(),
+    centro: jog.pos, ang: jog.angCorpo, inclina: pq.aberto ? 1 : 0,
+  });
   atualizarCamera(dt);
   // a arma vai na mão direita (no boneco de código, perto do cotovelo direito)
   const maoD = modelo ? modelo.maoD() : boneco.cotoveloD.localToWorld(new THREE.Vector3(0, -0.28, 0));
@@ -898,4 +1011,4 @@ function quadro(agora) {
 requestAnimationFrame(quadro);
 
 // para testes automáticos
-window.__ermo = { jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, torre, tomarDano, pegarEscada };
+window.__ermo = { jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, torre, tomarDano, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila };
