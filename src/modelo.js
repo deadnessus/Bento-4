@@ -1,5 +1,7 @@
 // Personagem 3D realista (arquivo modelos/personagem.glb), com movimentos gravados de gente de verdade:
-// parado, andar e correr. Agachar e pular são feitos aqui, dobrando os ossos do esqueleto.
+// parado, andar e correr (do Mixamo) e agachado e pulo (modelos/movimentos.json, da Universal Animation
+// Library do Quaternius, domínio público CC0, adaptados ao esqueleto do Mixamo).
+// Andar de costas usa o andar ao contrário; andar de lado gira o quadril para o lado e o tronco de volta.
 // O modelo é o "Vanguard" do Mixamo (Adobe), o mesmo usado nos exemplos do Three.js.
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/three-extras.min.js';
@@ -8,9 +10,12 @@ const ALTURA = 1.8;
 // velocidade (m/s) em que cada movimento gravado fica com os pés "grudados" no chão
 const VEL_ANDAR = 1.55, VEL_CORRER = 5.4;
 
-export function carregarModelo(url) {
+export function carregarModelo(url, urlMovimentos) {
+  const extras = urlMovimentos
+    ? fetch(urlMovimentos).then((r) => (r.ok ? r.json() : [])).catch(() => [])
+    : Promise.resolve([]);
   return new Promise((ok, erro) => {
-    new GLTFLoader().load(url, (gltf) => {
+    new GLTFLoader().load(url, async (gltf) => {
       const cena = gltf.scene;
       cena.traverse((o) => {
         if (o.isMesh) {
@@ -32,11 +37,22 @@ export function carregarModelo(url) {
       const mixer = new THREE.AnimationMixer(cena);
       const acoes = {};
       for (const clip of gltf.animations) acoes[clip.name] = mixer.clipAction(clip);
-      for (const nome of ['Idle', 'Walk', 'Run']) { const a = acoes[nome]; if (a) { a.play(); a.setEffectiveWeight(nome === 'Idle' ? 1 : 0); } }
+      // movimentos extras (agachado e pulo)
+      for (const j of await extras) { const c = THREE.AnimationClip.parse(j); acoes[c.name] = mixer.clipAction(c); }
+      // andar e correr de costas: o mesmo movimento, tocado ao contrário
+      const walk = gltf.animations.find((c) => c.name === 'Walk');
+      if (walk) { const c = walk.clone(); c.name = 'WalkCostas'; acoes.WalkCostas = mixer.clipAction(c); }
+      const agw = acoes.AgachadoAndando;
+      if (agw) { const c = agw.getClip().clone(); c.name = 'AgachadoCostas'; acoes.AgachadoCostas = mixer.clipAction(c); }
+      for (const [nome, a] of Object.entries(acoes)) {
+        if (nome === 'TPose') continue;
+        a.play(); a.setEffectiveWeight(nome === 'Idle' ? 1 : 0);
+        if (!['Idle', 'AgachadoParado'].includes(nome)) a.timeScale = 0; // o tempo destes é controlado aqui
+      }
 
       const osso = (n) => cena.getObjectByName('mixamorig' + n);
       const ossos = {
-        quadril: osso('Hips'), coluna: osso('Spine'), coluna2: osso('Spine2'), cabeca: osso('Head'),
+        quadril: osso('Hips'), coluna: osso('Spine'), coluna1: osso('Spine1'), coluna2: osso('Spine2'), cabeca: osso('Head'),
         coxaE: osso('LeftUpLeg'), coxaD: osso('RightUpLeg'), canelaE: osso('LeftLeg'), canelaD: osso('RightLeg'),
         bracoE: osso('LeftArm'), bracoD: osso('RightArm'), antebracoE: osso('LeftForeArm'), antebracoD: osso('RightForeArm'),
         maoE: osso('LeftHand'), maoD: osso('RightHand'), pescoco: osso('Neck'),
@@ -62,47 +78,124 @@ export function carregarModelo(url) {
   });
 }
 
-// s = { vel, noChao, agachado (0..1), correndo, mirando, olharCima, arremesso (0..1), giro (rad/s) }
+// s = { vel, angMov (direção do movimento em relação à frente do corpo, rad), noChao, agachado (0..1),
+//       correndo, mirando, olharCima, arremesso (0..1), giro (rad/s) }
 // "st" guarda valores que mudam aos poucos, para nada dar tranco.
-const st = { fase: 0, ar: 0, mira: 0, incl: 0, ritmoAr: 1 };
+const st = { fase: 0, faseAg: 0, ar: 0, incl: 0, costas: 0, quadril: 0, noChao: true, tAr: 0, pouso: 9, forcaPouso: 0 };
 const chegar = (atual, alvo, rapidez, dt) => atual + (alvo - atual) * (1 - Math.exp(-rapidez * dt));
+const PASSO_AGACHADO = 1.5; // metros de um ciclo do andar agachado
+const UP = new THREE.Vector3(0, 1, 0);
+const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _eixo = new THREE.Vector3();
+// gira um osso em volta do "para cima" do mundo
+function girarMundo(osso, ang) {
+  if (!osso || Math.abs(ang) < 1e-4) return;
+  osso.parent.getWorldQuaternion(_qa);
+  _eixo.copy(UP).applyQuaternion(_qa.invert());
+  osso.quaternion.premultiply(_qb.setFromAxisAngle(_eixo, ang));
+}
+const embrulhar = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 function atualizar(dt, s, mixer, acoes, ossos) {
   const v = s.vel;
-  const andar = acoes.Walk, correr = acoes.Run, parado = acoes.Idle;
-  // quanto de cada movimento (parado / andar / correr), conforme a velocidade
-  const mov = Math.min(1, v / 1.0);                                        // 0 parado ... 1 em movimento
-  const tCorrer = Math.min(1, Math.max(0, (v - 2.2) / (VEL_CORRER - 2.2))); // 0 andando ... 1 correndo
-  const pesos = [[parado, 1 - mov], [andar, mov * (1 - tCorrer)], [correr, mov * tCorrer]];
-  for (const [a, alvo] of pesos) if (a) a.setEffectiveWeight(chegar(a.getEffectiveWeight(), alvo, 6, dt));
+  const A = acoes;
+  const temAg = !!(A.AgachadoParado && A.AgachadoAndando), temPulo = !!(A.PuloNoAr && A.PuloComeco);
 
-  // passos sincronizados: andar e correr usam a mesma "fase" do passo, então a troca não embaralha as pernas
-  if (andar && correr) {
-    const dA = andar.getClip().duration, dC = correr.getClip().duration;
+  // ---- direção: frente, costas ou lado
+  // Para trás (mais de ~100°) usa o andar ao contrário; para o lado, gira o quadril até 75° e o tronco volta.
+  const ang = v > 0.25 ? embrulhar(s.angMov || 0) : (st.costas > 0.5 ? Math.PI : 0);
+  const paraTras = Math.abs(ang) > 1.75;
+  st.costas = chegar(st.costas, paraTras ? 1 : 0, 7, dt);
+  let giroQuadril = paraTras ? embrulhar(ang - Math.PI) : ang;
+  giroQuadril = Math.max(-1.3, Math.min(1.3, giroQuadril)) * Math.min(1, v / 0.6);
+  st.quadril = chegar(st.quadril, giroQuadril, 8, dt);
+
+  // ---- quanto de cada movimento
+  const ag = temAg ? Math.max(0, Math.min(1, s.agachado)) : 0;
+  const mov = Math.min(1, v / 1.0);                                          // 0 parado ... 1 em movimento
+  const tCorrer = Math.min(1, Math.max(0, (v - 2.2) / (VEL_CORRER - 2.2))) * (1 - st.costas); // de costas não corre
+  const emPe = 1 - ag;
+  const alvo = {
+    Idle: emPe * (1 - mov),
+    Walk: emPe * mov * (1 - tCorrer) * (1 - st.costas),
+    WalkCostas: emPe * mov * st.costas,
+    Run: emPe * mov * tCorrer,
+    AgachadoParado: ag * (1 - mov),
+    AgachadoAndando: ag * mov * (1 - st.costas),
+    AgachadoCostas: ag * mov * st.costas,
+  };
+
+  // ---- pulo: começo (já saindo do chão), no ar e aterrissagem
+  if (s.noChao !== st.noChao) {
+    if (!s.noChao) st.tAr = 0;
+    else if (st.tAr > 0.25) { st.pouso = 0; st.forcaPouso = Math.min(1, st.tAr / 0.7) * (1 - Math.min(1, v / 6) * 0.6); }
+    st.noChao = s.noChao;
+  }
+  if (!s.noChao) st.tAr += dt; else st.pouso += dt;
+  st.ar = chegar(st.ar, s.noChao ? 0 : 1, s.noChao ? 14 : 9, dt);
+  if (temPulo) {
+    const dS = A.PuloComeco.getClip().duration, dL = A.PuloNoAr.getClip().duration;
+    const inicio = dS * 0.5;                          // pula a parte de preparar o pulo (o jogo já saiu do chão)
+    const tS = inicio + st.tAr;
+    const mistura = Math.min(1, Math.max(0, (tS - dS + 0.2) / 0.2)); // do começo para o "no ar"
+    A.PuloComeco.time = Math.min(tS, dS - 0.001);
+    A.PuloNoAr.time = (Math.max(0, tS - dS + 0.2) * 0.9) % dL;
+    alvo.PuloComeco = st.ar * (1 - mistura); alvo.PuloNoAr = st.ar * mistura;
+    for (const k of Object.keys(alvo)) if (!k.startsWith('Pulo')) alvo[k] *= 1 - st.ar;
+    // aterrissagem: dobra os joelhos ao cair e volta
+    if (A.PuloChao) {
+      const dP = A.PuloChao.getClip().duration, tP = st.pouso * 1.3;
+      const env = tP < dP ? Math.sin(Math.min(1, tP / (dP * 0.15)) * Math.PI / 2) * (1 - Math.max(0, (tP - dP * 0.35) / (dP * 0.65))) : 0;
+      A.PuloChao.time = Math.min(tP, dP - 0.001);
+      const w = env * st.forcaPouso * (1 - st.ar);
+      for (const k of Object.keys(alvo)) alvo[k] *= 1 - w;
+      alvo.PuloChao = w;
+    }
+  }
+  // aplica os pesos (sempre somando 1, para nunca aparecer a pose "T")
+  let soma = 0; for (const k of Object.keys(alvo)) if (A[k]) soma += alvo[k];
+  for (const [k, a] of Object.entries(A)) {
+    if (k === 'TPose') continue;
+    const w = soma > 0 && alvo[k] ? alvo[k] / soma : 0;
+    a.setEffectiveWeight(k.startsWith('Pulo') ? w : chegar(a.getEffectiveWeight(), w, 10, dt));
+  }
+
+  // ---- passos sincronizados: andar, correr e andar de costas usam a mesma "fase" do passo
+  if (A.Walk && A.Run) {
+    const dA = A.Walk.getClip().duration, dC = A.Run.getClip().duration;
     const passoA = VEL_ANDAR * dA, passoC = VEL_CORRER * dC;          // distância de um ciclo de passos
     const passo = passoA + (passoC - passoA) * tCorrer;
     const minimo = (1 - tCorrer) / dA * 0.6 + tCorrer / dC * 0.6;      // nunca fica em câmera lenta demais
-    st.fase = (st.fase + Math.max(minimo, v / passo) * dt * (s.agachado > 0.5 ? 0.8 : 1)) % 1;
-    andar.timeScale = 0; correr.timeScale = 0;
-    andar.time = st.fase * dA; correr.time = st.fase * dC;
+    st.fase = (st.fase + Math.max(minimo, v / passo) * dt) % 1;
+    A.Walk.time = st.fase * dA; A.Run.time = st.fase * dC;
+    if (A.WalkCostas) A.WalkCostas.time = (1 - st.fase) * dA;
   }
-  // no ar o movimento quase para (de forma suave)
-  st.ar = chegar(st.ar, s.noChao ? 0 : 1, s.noChao ? 14 : 7, dt);
-  mixer.update(dt * (1 - st.ar * 0.7));
+  if (A.AgachadoAndando) {
+    const d = A.AgachadoAndando.getClip().duration;
+    st.faseAg = (st.faseAg + Math.max(0.3 / d, v / PASSO_AGACHADO) * dt) % 1;
+    A.AgachadoAndando.time = st.faseAg * d;
+    if (A.AgachadoCostas) A.AgachadoCostas.time = (1 - st.faseAg) * d;
+  }
+  mixer.update(dt);
 
   // ---- ajustes por cima do movimento gravado (dobrando ossos)
-  const ag = s.agachado;
-  if (ag > 0.01 && ossos.quadril) {
-    ossos.quadril.position.z -= 38 * ag;               // desce o quadril (o esqueleto do Mixamo usa centímetros)
-    for (const c of [ossos.coxaE, ossos.coxaD]) if (c) c.rotation.x -= 1.15 * ag;
-    for (const c of [ossos.canelaE, ossos.canelaD]) if (c) c.rotation.x += 1.7 * ag;
-    if (ossos.coluna) ossos.coluna.rotation.x += 0.45 * ag;
+  if (!temAg && s.agachado > 0.01 && ossos.quadril) { // sem o arquivo extra: agacha dobrando os ossos
+    const a = s.agachado;
+    ossos.quadril.position.z -= 38 * a;
+    for (const c of [ossos.coxaE, ossos.coxaD]) if (c) c.rotation.x -= 1.15 * a;
+    for (const c of [ossos.canelaE, ossos.canelaD]) if (c) c.rotation.x += 1.7 * a;
+    if (ossos.coluna) ossos.coluna.rotation.x += 0.45 * a;
   }
-  if (st.ar > 0.01) { // encolhe as pernas no pulo, aos poucos
+  if (!temPulo && st.ar > 0.01) {
     const a = st.ar;
     if (ossos.coxaE) ossos.coxaE.rotation.x -= 0.6 * a; if (ossos.canelaE) ossos.canelaE.rotation.x += 0.9 * a;
     if (ossos.coxaD) ossos.coxaD.rotation.x -= 0.2 * a; if (ossos.canelaD) ossos.canelaD.rotation.x += 0.45 * a;
   }
+  // andar de lado: o quadril e as pernas viram para onde anda, e o tronco volta para a frente
+  const q = st.quadril * (1 - st.ar * 0.5);
+  girarMundo(ossos.quadril, q);
+  girarMundo(ossos.coluna, -q * 0.4);
+  girarMundo(ossos.coluna1, -q * 0.3);
+  girarMundo(ossos.coluna2, -q * 0.3);
   // inclina o corpo para dentro da curva (mais quando corre)
   st.incl = chegar(st.incl, Math.max(-0.22, Math.min(0.22, -(s.giro || 0) * v * 0.035)), 6, dt);
   if (ossos.quadril) ossos.quadril.rotation.y += st.incl;
@@ -110,14 +203,12 @@ function atualizar(dt, s, mixer, acoes, ossos) {
   // a cabeça e o peito acompanham para onde a câmera olha
   if (ossos.coluna2) ossos.coluna2.rotation.x -= s.olharCima * 0.35;
   if (ossos.cabeca) ossos.cabeca.rotation.x -= s.olharCima * 0.4;
-  // braço direito: mirar e jogar a bola, entrando e saindo devagar
-  if (ossos.bracoD) {
-    if (s.arremesso > 0) {
-      const p = 1 - s.arremesso / 0.3;                 // 0 começo ... 1 fim do arremesso
-      const env = Math.sin(p * Math.PI);
-      ossos.bracoD.rotation.z += 1.1 * env;
-      ossos.bracoD.rotation.x -= 2.0 * env * (1.2 - p);
-    }
+  // braço direito: jogar a bola, entrando e saindo devagar
+  if (ossos.bracoD && s.arremesso > 0) {
+    const p = 1 - s.arremesso / 0.3;                 // 0 começo ... 1 fim do arremesso
+    const env = Math.sin(p * Math.PI);
+    ossos.bracoD.rotation.z += 1.1 * env;
+    ossos.bracoD.rotation.x -= 2.0 * env * (1.2 - p);
   }
 }
 

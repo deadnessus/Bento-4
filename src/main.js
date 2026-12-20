@@ -83,7 +83,7 @@ const boneco = criarPersonagem();
 cena.add(boneco.raiz);
 // personagem 3D realista: enquanto carrega (ou se não carregar), aparece o boneco feito em código
 let modelo = null;
-carregarModelo('modelos/personagem.glb').then((m) => {
+carregarModelo('modelos/personagem.glb', 'modelos/movimentos.json').then((m) => {
   modelo = m;
   boneco.raiz.add(boneco.lanterna);   // a lanterna continua presa ao personagem
   boneco.corpo.visible = false;
@@ -527,9 +527,11 @@ function pontoDaMira() {
 function animarBoneco(dt) {
   const b = boneco, v = Math.hypot(jog.vel.x, jog.vel.z);
   b.raiz.position.copy(jog.pos);
-  // vira para onde anda; mirando (ou em primeira pessoa), vira para a câmera
+  // Com a arma na mão, o corpo fica de frente para onde a câmera olha (anda de lado e de costas, sem virar).
+  // Correndo, vira para onde corre. Sem o modelo 3D, vira para onde anda.
   let alvo = b.raiz.rotation.y;
-  if (jog.mirando || cam.primeira || arma.pronta) alvo = cam.yaw + Math.PI;
+  const deFrente = jog.mirando || cam.primeira || arma.pronta || (modelo && !(jog.correndo && v > 2.5));
+  if (deFrente) alvo = cam.yaw + Math.PI;
   else if (v > 0.3) alvo = Math.atan2(jog.vel.x, jog.vel.z);
   let d = alvo - jog.angCorpo; d = Math.atan2(Math.sin(d), Math.cos(d));
   const giro = d * (1 - Math.exp(-8 * dt));
@@ -541,7 +543,7 @@ function animarBoneco(dt) {
     const arr = b.bracoD.userData.arremesso || 0;
     if (arr > 0) b.bracoD.userData.arremesso = arr - dt;
     modelo.atualizar(dt, {
-      vel: v, noChao: jog.noChao, correndo: jog.correndo, mirando: jog.mirando, dt,
+      vel: v, angMov: Math.atan2(jog.vel.x, jog.vel.z) - jog.angCorpo, noChao: jog.noChao, correndo: jog.correndo, mirando: jog.mirando, dt,
       segurarArma: (jog.mirando || arma.pronta) ? 1 : 0, alvoMira: pontoDaMira(),
       agachado: (FIS.altura - jog.alturaAtual) / (FIS.altura - FIS.alturaAgachado),
       olharCima: cam.pitch, arremesso: Math.max(0, arr), giro: jog.giro,
