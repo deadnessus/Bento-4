@@ -245,7 +245,7 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
     }
     const Rl = n.rolar; // rolamento ao pousar de paraquedas (o mesmo do jogador)
     if (Rl) {
-      Rl.t += dt;
+      Rl.t += dt * (Rl.v0 ? 2 : 1); // a cambalhota é mais rápida que o rolamento do paraquedas
       if (Rl.t < 1.15) { preso = true; const v = Rl.v0 ? Rl.v0 * (1 - 0.55 * Rl.t / 1.15) : 3.2 * Math.max(0.15, 1 - Rl.t / 1.15); n.vel.x = Math.sin(n.ang) * v; n.vel.z = Math.cos(n.ang) * v; }
       if (Rl.t >= 1.75) n.rolar = null;
     }

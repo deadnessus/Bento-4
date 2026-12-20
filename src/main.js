@@ -215,7 +215,8 @@ const jog = {
   morto: -1,         // tempo desde que a vida acabou (-1 = vivo)
   deslize: null,     // deslizando de joelhos: { t, sai (levantando), caiu }
   mortal: null,      // mortal para trás: { fase: prep, ar, solta ou volta; t: instante do movimento }
-  rolar: null,       // rolamento ao pousar de paraquedas: { t: instante do movimento }
+  rolar: null,       // rolamento (pouso de paraquedas e cambalhota): { t: instante do movimento, v0 }
+  rolarPouso: false, // apertou a cambalhota caindo: rola ao tocar o chão (metade do dano)
   carro: false,      // dirigindo o carro
   nadando: false, tNado: 0, faseNado: 0, pesoNado: 0, mixNado: 0, // no lago
   tCarro: 0, semOlhar: 0,
@@ -470,21 +471,27 @@ function tentarDeslizar() {
   som('deslize');
   return true;
 }
+// caindo de um lugar alto o bastante para machucar
+function quedaPerigosa() { return jog.vel.y < 0 && jog.topoQueda - jog.pos.y + alturaDoChao() > FIS.quedaSemDano; }
 // correndo (no chão e rápido): o botão do mortal vira a cambalhota para a frente
 function correndoRapido() { return jog.noChao && !jog.nadando && !jog.carro && !jog.escada && !jog.deslize && Math.hypot(jog.vel.x, jog.vel.z) > 4.5; }
 function fazerCambalhota() {
   if (jog.carro || estado !== 'jogando' || jog.escada || jog.mortal || jog.rolar || jog.morto >= 0 || pq.aberto || jog.travado > 0) return;
   if (jog.nadando) { mensagem('Na água não dá para dar cambalhota.'); return; }
+  if (!jog.noChao) { // caindo: rola ao tocar o chão e o dano da queda cai pela metade
+    if (!jog.rolarPouso) { jog.rolarPouso = true; mensagem('Cambalhota no pouso: metade do dano da queda.', 1500); }
+    return;
+  }
   if (!correndoRapido()) { mensagem('Corra (Shift) para dar a cambalhota para a frente.'); return; }
   if (jog.folego < FIS.gastoMortal * 0.7) { mensagem('Sem fôlego para a cambalhota.'); return; }
   jog.deslize = null; jog.agachado = false; jog.puloCorrendo = false;
   jog.folego -= FIS.gastoMortal * 0.7; jog.descanso = 1;
-  jog.rolar = { t: 0.1, v0: Math.max(5, Math.hypot(jog.vel.x, jog.vel.z)) }; // entra no mergulho, levando a velocidade da corrida
+  comecarRolamento(); // entra no mergulho, levando a velocidade da corrida
   som('pulo');
 }
 function fazerMortal() {
   if (jog.carro) return;
-  if (correndoRapido() && !jog.mortal && !jog.rolar) { fazerCambalhota(); return; }
+  if ((correndoRapido() || (!jog.noChao && quedaPerigosa())) && !jog.mortal && !jog.rolar) { fazerCambalhota(); return; }
   if (estado !== 'jogando' || jog.escada || jog.mortal || jog.rolar || jog.morto >= 0 || pq.aberto || jog.travado > 0) return;
   if (jog.nadando) { mensagem('Na água não dá para dar mortal.'); return; }
   if (!jog.noChao) { mensagem('O mortal é com os pés no chão.'); return; }
@@ -528,7 +535,7 @@ function abrirParaquedas(avisar) {
     }
     return false;
   }
-  pq.abrirPano();
+  pq.abrirPano(); jog.rolarPouso = false;
   jog.topoQueda = jog.pos.y;
   som('paraquedas');
   return true;
@@ -694,7 +701,7 @@ function mostrarAcerto(r) {
 
 // jogar a bola: em pé no chão, com o movimento "Throw Object" (Mesh2Motion): prepara o braço, dá um passo e
 // arremessa; a bola sai da mão no meio do movimento. Correndo, no ar ou na água, só o braço joga (na hora).
-const ROLAR = { velocidade: 3.2, levanta: 1.15, fim: 1.75 }; // o rolamento (Roll, 1,83 s): ao pousar de paraquedas e na cambalhota correndo
+const ROLAR = { velocidade: 3.2, levanta: 1.15, fim: 1.75, rapidez: 2 }; // o rolamento (Roll, 1,83 s): ao pousar de paraquedas e na cambalhota correndo
 const ARREMESSO = { rapidez: 1.3, solta: 0.62, fim: 1.75 };
 function jogarBola() {
   if (jog.carro) return;
@@ -852,10 +859,10 @@ function fisica(dt) {
   // rolamento ao pousar de paraquedas: mergulha para a frente, rola por cima do ombro e levanta
   const R = jog.rolar;
   if (R) {
-    R.t += dt;
+    R.t += dt * (R.v0 ? ROLAR.rapidez : 1); // a cambalhota é bem mais rápida que o rolamento do paraquedas
     if (R.t < ROLAR.levanta) {
       livre = false;
-      const v = R.v0 ? R.v0 * (1 - 0.55 * R.t / ROLAR.levanta) : ROLAR.velocidade * Math.max(0.15, 1 - R.t / ROLAR.levanta);
+      const v = R.v0 ? R.v0 * (1 - 0.4 * R.t / ROLAR.levanta) : ROLAR.velocidade * Math.max(0.15, 1 - R.t / ROLAR.levanta);
       jog.vel.x = Math.sin(jog.angCorpo) * v; jog.vel.z = Math.cos(jog.angCorpo) * v;
     } else vmax *= 0.5;
     if (R.t >= ROLAR.fim) jog.rolar = null;
@@ -867,7 +874,7 @@ function fisica(dt) {
     const t = 1 - Math.exp(-acel * dt);
     jog.vel.x += (dirX * vmax - jog.vel.x) * t;
     jog.vel.z += (dirZ * vmax - jog.vel.z) * t;
-  } else if (jog.noChao && !(jog.deslize && jog.deslize.sai < 0)) {
+  } else if (jog.noChao && !(jog.deslize && jog.deslize.sai < 0) && !(jog.rolar && jog.rolar.t < ROLAR.levanta)) { // rolando, a velocidade é a do rolamento
     const f = Math.exp(-12 * dt); jog.vel.x *= f; jog.vel.z *= f;
   }
 
@@ -947,7 +954,7 @@ function fisica(dt) {
 function entrarNaAgua() {
   const forte = jog.vel.y < -8;
   jog.vel.y = Math.max(jog.vel.y * 0.3, -4);           // a água freia a queda (afunda só um pouco e volta)
-  jog.nadando = true; jog.tNado = 0; jog.deslize = null; jog.mortal = null; jog.rolar = null; jog.agachado = false; jog.puloCorrendo = false;
+  jog.nadando = true; jog.tNado = 0; jog.deslize = null; jog.mortal = null; jog.rolar = null; jog.rolarPouso = false; jog.agachado = false; jog.puloCorrendo = false;
   jog.noChao = true; jog.tempoFora = 0; jog.topoQueda = jog.pos.y; jog.pousoForte = -1; jog.travado = 0;
   if (pq.aberto) pq.fecharPano();
   som('quique', 0.7);
@@ -1022,7 +1029,7 @@ function tomarDano(valor, tipo, texto) {
 }
 function morrer() {
   if (jog.carro) carro.estado.motorista = false; // no carro: fica sentado, solta o volante e o carro vai parando
-  jog.morto = 0; jog.vida = 0; jog.escada = null; jog.nadando = false; jog.agachado = false; jog.deslize = null; jog.mortal = null; jog.rolar = null;
+  jog.morto = 0; jog.vida = 0; jog.escada = null; jog.nadando = false; jog.agachado = false; jog.deslize = null; jog.mortal = null; jog.rolar = null; jog.rolarPouso = false;
   if (pq.aberto) pq.fecharPano();
   if (inimigo.batalha) placar.inimigo++;
   $('aviso-morte').hidden = false;
@@ -1052,11 +1059,25 @@ function reiniciarJogo() {
   mensagem('Você voltou para o começo. O jogo recomeçou!', 3500);
 }
 function aterrissou(altura) {
-  if (altura <= FIS.quedaSemDano) return;
-  tomarDano((altura - FIS.quedaSemDano) * FIS.danoPorMetro, 'queda', 'Caiu de ' + altura.toFixed(1).replace('.', ',') + ' m');
+  // apertou a cambalhota caindo (ou já estava rolando): rola ao tocar o chão e toma só metade do dano
+  const rolando = jog.rolarPouso || !!jog.rolar;
+  jog.rolarPouso = false;
+  if (altura <= FIS.quedaSemDano) { if (rolando && !jog.rolar && !jog.nadando) comecarRolamento(); return; }
+  const m = altura.toFixed(1).replace('.', ',');
+  if (rolando && !jog.nadando) {
+    tomarDano((altura - FIS.quedaSemDano) * FIS.danoPorMetro * 0.5, 'queda', 'Caiu de ' + m + ' m e rolou: metade do dano');
+    if (jog.morto < 0) comecarRolamento();
+    return;
+  }
+  tomarDano((altura - FIS.quedaSemDano) * FIS.danoPorMetro, 'queda', 'Caiu de ' + m + ' m');
   jog.pousoForte = 0;
   jog.travado = Math.min(0.9, 0.3 + altura * 0.05);
   jog.vel.x *= 0.2; jog.vel.z *= 0.2;
+}
+// a cambalhota começa (ou recomeça) levando a velocidade que tiver, no mínimo a de uma corrida
+function comecarRolamento() {
+  jog.rolar = { t: 0.1, v0: Math.max(5, Math.hypot(jog.vel.x, jog.vel.z)) };
+  jog.deslize = null; jog.agachado = false; jog.puloCorrendo = false; jog.travado = 0;
 }
 
 // ---------------------------------------------------------------- Carro
@@ -1486,7 +1507,10 @@ function atualizarMao() {
   if (bu.hidden === usa) bu.hidden = !usa;
   if (usa) bu.textContent = n === 'Granada' ? 'Jogar' : n === 'Garrafa de água' ? 'Beber' : 'Comer';
   // correndo, aparece a opção da cambalhota (no celular, o botão Mortal vira Cambalhota)
-  const camb = estado === 'jogando' && correndoRapido() && !jog.rolar && !jog.mortal && jog.morto < 0;
+  const caindo = !jog.noChao && quedaPerigosa() && !jog.rolarPouso && !pq.aberto && !jog.carro && !jog.escada && !jog.nadando;
+  const camb = estado === 'jogando' && (correndoRapido() || caindo) && !jog.rolar && !jog.mortal && jog.morto < 0;
+  const td = caindo ? 'Q ou X: cambalhota no pouso (metade do dano)' : 'Q ou X: cambalhota';
+  if ($('dica-cambalhota').textContent !== td) $('dica-cambalhota').textContent = td;
   if ($('dica-cambalhota').hidden === camb) $('dica-cambalhota').hidden = !camb;
   const bm = $('btn-toque-mortal'), tm = camb ? 'Cambalhota' : 'Mortal';
   if (bm.textContent !== tm) bm.textContent = tm;
