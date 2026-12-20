@@ -8,6 +8,8 @@ import { criarPersonagem } from './personagem.js';
 import { carregarModelo } from './modelo.js';
 import { criarAlvos } from './alvos.js';
 import { criarArma, PENTE } from './arma.js';
+import { criarTorre, TORRE } from './torre.js';
+import { criarCanhao } from './canhao.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -33,6 +35,16 @@ const FIS = {
   gastoCorrer: 22,
   gastoPulo: 12,
   recupera: 18,
+  // escadas de mão
+  subirEscada: 1.3,     // m/s
+  subirEscadaRapido: 2.0, // segurando correr
+  // vida e dano (o personagem nunca morre: a vida não passa de 1)
+  vidaMax: 100,
+  quedaSemDano: 3,      // cair até esta altura (m) não machuca
+  danoPorMetro: 7,      // vida por metro a mais (4 m: 7; 8 m: 35; 12 m: 63)
+  pancadaVel: 9,        // bater numa parede mais rápido que isto (m/s) machuca
+  esperaCura: 4,        // segundos sem tomar dano até a vida voltar
+  cura: 5,              // vida por segundo
 };
 
 // ---------------------------------------------------------------- Cena e gráficos
@@ -42,7 +54,11 @@ const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 1500);
 const gfx = criarGraficos(canvas, cena, camera);
 const mundo = criarMundo(cena);
 const alvos = criarAlvos(cena, solidos, malhasSolidas);
-const arma = criarArma(cena, camera, { acertaveis: alvos.acertaveis, acertar: alvos.acertar, som: (...a) => som(...a), aoAcertar: (r) => mostrarAcerto(r) });
+const torre = criarTorre(cena, solidos, malhasSolidas);
+const canhao = criarCanhao(cena, solidos, malhasSolidas, { x: TORRE.x - 8, z: TORRE.z + 14 });
+// a bala para na torre e pode desligar o canhão
+const acertaveis = alvos.acertaveis.concat(torre.malhas, canhao.acertaveis);
+const arma = criarArma(cena, camera, { acertaveis, acertar: (h, d) => canhao.acertar(h) || alvos.acertar(h, d), som: (...a) => som(...a), aoAcertar: (r) => mostrarAcerto(r) });
 const interativos = [];    // caixas, placas
 const mat = (cor, rough = 0.9, metal = 0) => new THREE.MeshStandardMaterial({ color: cor, roughness: rough, metalness: metal });
 
@@ -76,6 +92,11 @@ function caixaDeItens(x, z, rot, y = 0) {
   });
 }
 for (const l of lugaresCaixas) caixaDeItens(l.x, l.z, l.rot, l.y || 0);
+// escadas da torre: "Subir escada" embaixo e "Descer escada" em cima
+for (const e of torre.escadas) {
+  interativos.push({ tipo: 'escada', pos: new THREE.Vector3(e.x + e.nx * 0.5, e.y0 + 1, e.z + e.nz * 0.5), texto: () => 'Subir escada', agir: () => pegarEscada(e, 'baixo') });
+  interativos.push({ tipo: 'escada', pos: new THREE.Vector3(e.x - e.nx * 0.5, e.y1 + 1, e.z - e.nz * 0.5), texto: () => 'Descer escada', agir: () => pegarEscada(e, 'cima') });
+}
 const totalCaixas = lugaresCaixas.length;
 
 // ---------------------------------------------------------------- Personagem (em personagem.js)
@@ -103,7 +124,14 @@ const jog = {
   angCorpo: Math.PI, passo: 0,
   lanterna: false,
   pularPedido: 0,
-  maiorQueda: 0,
+  topoQueda: 0,      // ponto mais alto desde que saiu do chão (para medir a queda)
+  semCura: 0,        // tempo até a vida começar a voltar
+  escada: null,      // { e, modo: 'entrando' | 'subindo' | 'saindo' | 'descendo', t, de, para, vy }
+  pesoEscada: 0,
+  semEscada: 0,      // logo depois de pular da escada, não pega de novo
+  pousoForte: -1,    // tempo desde uma aterrissagem forte (-1 = nenhuma)
+  travado: 0,        // não anda por um instante (depois da aterrissagem forte)
+  tDano: -1,         // tempo desde o último dano (para o movimento de levar dano)
 };
 const cam = { yaw: 0, pitch: -0.12, primeira: false, dist: 3.2, zoom: 0 };
 const opcoes = { inverter: false, sens: 1 };
@@ -270,6 +298,7 @@ function lerTeclado() {
 
 // ---------------------------------------------------------------- Ações
 function alternarAgachar() {
+  if (jog.escada) return;
   if (jog.agachado) { if (!cabeTeto(FIS.altura)) { mensagem('Sem espaço para levantar.'); return; } }
   jog.agachado = !jog.agachado;
 }
@@ -279,6 +308,7 @@ function alternarLanterna() { jog.lanterna = !jog.lanterna; boneco.lanterna.inte
 let maisPerto = null;
 function procurarInterativo() {
   maisPerto = null; let melhor = 2.4;
+  if (jog.escada) return;
   const olhar = new THREE.Vector3(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw));
   const olho = jog.pos.clone(); olho.y += jog.alturaAtual * 0.6;
   for (const it of interativos) {
@@ -299,7 +329,7 @@ const geoBola = new THREE.SphereGeometry(0.12, 12, 8);
 const corBolas = [0xff6b4a, 0x4ad0ff, 0xffd23f, 0x7dff6b];
 // tiro: a arma cuida da bala; aqui vem o coice na câmera
 function atirar() {
-  if (estado !== 'jogando') return;
+  if (estado !== 'jogando' || jog.escada) return;
   const ok = arma.atirar({ mirando: jog.mirando, velocidade: Math.hypot(jog.vel.x, jog.vel.z) });
   if (!ok) return;
   const forca = jog.mirando ? 0.022 : 0.035;
@@ -314,7 +344,7 @@ function mostrarAcerto(r) {
 }
 
 function jogarBola() {
-  if (estado !== 'jogando') return;
+  if (estado !== 'jogando' || jog.escada) return;
   const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
   const m = new THREE.Mesh(geoBola, mat(corBolas[bolas.length % 4], 0.4));
   m.castShadow = true;
@@ -365,8 +395,13 @@ function cabeTeto(altura) {
 }
 
 function fisica(dt) {
-  // direção pedida, relativa à câmera
+  if (jog.pousoForte >= 0) { jog.pousoForte += dt; if (jog.pousoForte > 1.4) jog.pousoForte = -1; }
+  if (jog.tDano >= 0) { jog.tDano += dt; if (jog.tDano > 1) jog.tDano = -1; }
+  if (jog.escada) { fisicaEscada(dt); curar(dt); return; }
+  jog.semEscada -= dt;
+  // direção pedida, relativa à câmera (parado um instante depois de uma aterrissagem forte)
   let mx = ent.mx, mz = ent.mz;
+  if (jog.travado > 0) { jog.travado -= dt; mx = 0; mz = 0; jog.pularPedido = 0; }
   const mag = Math.min(1, Math.hypot(mx, mz));
   if (mag > 0) { const n = Math.hypot(mx, mz); mx /= n; mz /= n; }
   const sin = Math.sin(cam.yaw), cos = Math.cos(cam.yaw);
@@ -404,6 +439,7 @@ function fisica(dt) {
 
   jog.vel.y += FIS.gravidade * dt;
   if (jog.vel.y < -40) jog.vel.y = -40;
+  const noChaoAntes = jog.noChao;
 
   // altura do corpo (agachar suave)
   const alvoAlt = jog.agachado ? FIS.alturaAgachado : FIS.altura;
@@ -418,15 +454,101 @@ function fisica(dt) {
     jog.pos.y += jog.vel.y * h;
     colisaoVertical();
   }
-  if (jog.noChao) {
-    if (jog.maiorQueda > 13) { const dano = Math.round((jog.maiorQueda - 13) * 6); jog.vida = Math.max(0, jog.vida - dano); mensagem('Ai! Caiu de muito alto.'); som('dor'); }
-    jog.maiorQueda = 0;
-  } else if (jog.vel.y < 0) jog.maiorQueda = Math.max(jog.maiorQueda, -jog.vel.y);
+  // queda: guarda o ponto mais alto no ar e, ao tocar o chão, vê de quantos metros caiu
+  if (!jog.noChao) jog.topoQueda = Math.max(jog.topoQueda, jog.pos.y);
+  else {
+    if (!noChaoAntes) aterrissou(jog.topoQueda - jog.pos.y);
+    jog.topoQueda = jog.pos.y;
+  }
+  // pegar a escada: andando contra ela, ou pulando nela
+  if (!jog.escada) for (const e of torre.escadas) {
+    const cx = e.x + e.nx * 0.4, cz = e.z + e.nz * 0.4;
+    const d = Math.hypot(jog.pos.x - cx, jog.pos.z - cz);
+    const contra = mag > 0.3 && dirX * -e.nx + dirZ * -e.nz > 0.7;
+    if (jog.noChao && contra && d < 0.5 && Math.abs(jog.pos.y - e.y0) < 0.3) { pegarEscada(e, 'baixo'); break; }
+    if (!jog.noChao && jog.semEscada <= 0 && jog.vel.y < 2 && d < 0.45 && jog.pos.y > e.y0 + 0.3 && jog.pos.y < e.y1 - 1.3) { pegarEscada(e, 'ar'); break; }
+  }
 
   // não sai do mundo
   const lim = 250; jog.pos.x = Math.max(-lim, Math.min(lim, jog.pos.x)); jog.pos.z = Math.max(-lim, Math.min(lim, jog.pos.z));
-  // vida volta devagar
-  if (jog.vida < 100) jog.vida = Math.min(100, jog.vida + 2 * dt);
+  curar(dt);
+}
+
+// ---------------------------------------------------------------- Vida e dano
+// A vida cai com queda, tiro e pancada, mas nunca passa de 1: o personagem não morre.
+// Depois de alguns segundos sem tomar dano, ela volta sozinha.
+function curar(dt) {
+  if (jog.semCura > 0) { jog.semCura -= dt; return; }
+  if (jog.vida < FIS.vidaMax) jog.vida = Math.min(FIS.vidaMax, jog.vida + FIS.cura * dt);
+}
+function tomarDano(valor, tipo, texto) {
+  valor = Math.round(valor);
+  if (valor <= 0 || estado !== 'jogando') return;
+  jog.vida = Math.max(1, jog.vida - valor);
+  jog.semCura = FIS.esperaCura;
+  if (tipo !== 'queda') jog.tDano = 0; // na queda o movimento é o da aterrissagem
+  som('dor');
+  const el = $('dano-tela'); el.classList.remove('pisca'); void el.offsetWidth; el.classList.add('pisca');
+  const nomes = { queda: 'Queda', tiro: 'Tiro', pancada: 'Pancada' };
+  mensagem((texto || nomes[tipo] || 'Dano') + ': −' + valor + ' de vida' + (jog.vida <= 1 ? ' (no mínimo: não morre)' : ''));
+}
+function aterrissou(altura) {
+  if (altura <= FIS.quedaSemDano) return;
+  tomarDano((altura - FIS.quedaSemDano) * FIS.danoPorMetro, 'queda', 'Caiu de ' + altura.toFixed(1).replace('.', ',') + ' m');
+  jog.pousoForte = 0;
+  jog.travado = Math.min(0.9, 0.3 + altura * 0.05);
+  jog.vel.x *= 0.2; jog.vel.z *= 0.2;
+}
+
+// ---------------------------------------------------------------- Escadas de mão
+const PERTO_ESCADA = 0.4;    // distância do corpo até a escada
+const PES_NO_TOPO = 1.3;     // com os pés a esta distância da beirada, sobe para o andar de cima
+function pegarEscada(e, de) {
+  if (jog.escada || estado !== 'jogando') return;
+  const C = new THREE.Vector3(e.x + e.nx * PERTO_ESCADA, 0, e.z + e.nz * PERTO_ESCADA);
+  const y = de === 'cima' ? e.y1 - PES_NO_TOPO : Math.max(e.y0, Math.min(jog.pos.y, e.y1 - PES_NO_TOPO));
+  jog.escada = { e, modo: de === 'cima' ? 'descendo' : 'entrando', t: 0, de: jog.pos.clone(), para: C.setY(y), vy: 0 };
+  jog.vel.set(0, 0, 0); jog.agachado = false; jog.pularPedido = 0;
+}
+function fisicaEscada(dt) {
+  const E = jog.escada, e = E.e;
+  E.t += dt;
+  jog.noChao = true; jog.tempoFora = 0; jog.vel.set(0, 0, 0); jog.topoQueda = jog.pos.y;
+  jog.correndo = false; jog.mirando = false;
+  jog.alturaAtual += (FIS.altura - jog.alturaAtual) * (1 - Math.exp(-12 * dt));
+  const liso = (k) => k * k * (3 - 2 * k);
+  if (E.modo === 'entrando' || E.modo === 'descendo') {
+    // vai até a escada (de cima: anda até a beirada e desce para os degraus)
+    const dur = E.modo === 'entrando' ? 0.25 : 0.7, k = Math.min(1, E.t / dur);
+    const kh = liso(Math.min(1, k * 1.6)), kv = liso(Math.max(0, (k - 0.2) / 0.8));
+    jog.pos.set(E.de.x + (E.para.x - E.de.x) * kh, E.de.y + (E.para.y - E.de.y) * (E.modo === 'entrando' ? kh : kv), E.de.z + (E.para.z - E.de.z) * kh);
+    if (k >= 1) { E.modo = 'subindo'; E.t = 0; }
+    return;
+  }
+  if (E.modo === 'saindo') {
+    // chegou no alto: o corpo sobe primeiro e depois anda para cima do andar
+    const k = Math.min(1, E.t / 0.7), ky = 1 - (1 - Math.min(1, k / 0.6)) ** 2, kh = liso(Math.max(0, (k - 0.3) / 0.7));
+    jog.pos.set(E.de.x + (E.para.x - E.de.x) * kh, E.de.y + (E.para.y - E.de.y) * ky, E.de.z + (E.para.z - E.de.z) * kh);
+    if (k >= 1) { jog.pos.copy(E.para); jog.escada = null; }
+    return;
+  }
+  // na escada: para cima / para baixo; pular solta para trás
+  jog.pularPedido -= dt;
+  if (jog.pularPedido > 0) {
+    jog.pularPedido = 0; jog.escada = null; jog.semEscada = 0.5;
+    jog.vel.set(e.nx * 3.5, 4.5, e.nz * 3.5); jog.noChao = false; jog.tempoFora = 1;
+    som('pulo'); return;
+  }
+  const rapido = teclas.has('ShiftLeft') || teclas.has('ShiftRight') || ent.correrPad || toque.correr;
+  const vy = -ent.mz * (rapido ? FIS.subirEscadaRapido : FIS.subirEscada);
+  E.vy = vy;
+  jog.pos.y += vy * dt;
+  if (vy < 0 && jog.pos.y <= e.y0) { jog.pos.y = e.y0; jog.escada = null; return; } // chegou embaixo: solta
+  if (vy > 0 && jog.pos.y >= e.y1 - PES_NO_TOPO) {
+    jog.pos.y = e.y1 - PES_NO_TOPO;
+    E.modo = 'saindo'; E.t = 0; E.de = jog.pos.clone();
+    E.para = new THREE.Vector3(e.x - e.nx * 0.55, e.y1, e.z - e.nz * 0.55);
+  }
 }
 
 function colisaoLateral() {
@@ -444,6 +566,7 @@ function colisaoLateral() {
       const d = Math.sqrt(d2), emp = r - d; dx /= d; dz /= d;
       p.x += dx * emp; p.z += dz * emp;
       const vn = jog.vel.x * dx + jog.vel.z * dz; // tira só a parte da velocidade que vai contra a parede (desliza nela)
+      if (vn < -FIS.pancadaVel) tomarDano((-vn - FIS.pancadaVel) * 6 + 5, 'pancada', 'Bateu na parede');
       if (vn < 0) { jog.vel.x -= vn * dx; jog.vel.z -= vn * dz; }
     } else {
       // centro dentro da caixa: sai pelo lado mais perto
@@ -456,16 +579,22 @@ function colisaoLateral() {
 
 function colisaoVertical() {
   const p = jog.pos, r = FIS.raio * 0.9;
-  let chaoY = 0, tetoY = Infinity;
+  let chaoY = 0, tetoY = Infinity, macio = false;
   for (const s of solidos) {
     if (!sobrepoeXZ(p, s, r)) continue;
-    if (s.max.y <= p.y + FIS.degrau + 0.01 && s.max.y > chaoY) chaoY = s.max.y;
+    if (s.max.y <= p.y + FIS.degrau + 0.01 && s.max.y > chaoY) { chaoY = s.max.y; macio = !!s.macio; }
     else if (s.min.y >= p.y + 0.1 && s.min.y < tetoY) tetoY = s.min.y;
   }
   // bateu a cabeça
   if (p.y + jog.alturaAtual > tetoY && jog.vel.y > 0) { p.y = tetoY - jog.alturaAtual; jog.vel.y = 0; }
   const estavaNoChao = jog.noChao;
-  if (p.y <= chaoY) {
+  if (p.y <= chaoY && macio && jog.vel.y < -3) {
+    // colchão: quica e não machuca
+    const altura = jog.topoQueda - chaoY;
+    p.y = chaoY; jog.vel.y *= -0.45; jog.noChao = false; jog.topoQueda = chaoY;
+    if (altura > 2) mensagem('Colchão! Caiu de ' + altura.toFixed(1).replace('.', ',') + ' m sem se machucar.');
+    som('quique', 1);
+  } else if (p.y <= chaoY) {
     p.y = chaoY; if (jog.vel.y < 0) jog.vel.y = 0; jog.noChao = true;
   } else if (estavaNoChao && jog.vel.y <= 0 && p.y - chaoY < FIS.degrau) {
     p.y = chaoY; jog.vel.y = 0; jog.noChao = true; // desce degrau sem "voar"
@@ -494,7 +623,7 @@ function atualizarCamera(dt) {
     // câmera atrás do ombro direito; ao mirar chega mais perto
     // a câmera segue o personagem com um leve atraso (mais suave, principalmente no pulo)
     if (!cam.pivo) cam.pivo = new THREE.Vector3(jog.pos.x, olhoY - 0.05, jog.pos.z);
-    const kh = 1 - Math.exp(-16 * dt), kv = 1 - Math.exp(-7 * dt);
+    const kh = 1 - Math.exp(-16 * dt), kv = 1 - Math.exp(-(7 + Math.max(0, -jog.vel.y) * 2) * dt); // caindo rápido, acompanha mais rápido
     cam.pivo.x += (jog.pos.x - cam.pivo.x) * kh; cam.pivo.z += (jog.pos.z - cam.pivo.z) * kh;
     cam.pivo.y += (olhoY - 0.05 - cam.pivo.y) * kv;
     const pivo = cam.pivo.clone();
@@ -530,8 +659,12 @@ function animarBoneco(dt) {
   // Com a arma na mão, o corpo fica de frente para onde a câmera olha (anda de lado e de costas, sem virar).
   // Correndo, vira para onde corre. Sem o modelo 3D, vira para onde anda.
   let alvo = b.raiz.rotation.y;
+  // na escada: de frente para ela
+  const ne = jog.escada && jog.escada.e;
+  jog.pesoEscada += ((jog.escada && jog.escada.modo !== 'saindo' ? 1 : 0) - jog.pesoEscada) * (1 - Math.exp(-(jog.escada ? 9 : 6) * dt));
   const deFrente = jog.mirando || cam.primeira || arma.pronta || (modelo && !(jog.correndo && v > 2.5));
-  if (deFrente) alvo = cam.yaw + Math.PI;
+  if (ne) alvo = Math.atan2(-ne.nx, -ne.nz);
+  else if (deFrente) alvo = cam.yaw + Math.PI;
   else if (v > 0.3) alvo = Math.atan2(jog.vel.x, jog.vel.z);
   let d = alvo - jog.angCorpo; d = Math.atan2(Math.sin(d), Math.cos(d));
   const giro = d * (1 - Math.exp(-8 * dt));
@@ -542,11 +675,15 @@ function animarBoneco(dt) {
   if (modelo) {
     const arr = b.bracoD.userData.arremesso || 0;
     if (arr > 0) b.bracoD.userData.arremesso = arr - dt;
+    const pe = jog.pesoEscada;
     modelo.atualizar(dt, {
       vel: v, angMov: Math.atan2(jog.vel.x, jog.vel.z) - jog.angCorpo, noChao: jog.noChao, correndo: jog.correndo, mirando: jog.mirando, dt,
-      segurarArma: (jog.mirando || arma.pronta) ? 1 : 0, alvoMira: pontoDaMira(),
+      segurarArma: (jog.mirando || arma.pronta) && !jog.escada ? 1 : 0, alvoMira: pontoDaMira(),
       agachado: (FIS.altura - jog.alturaAtual) / (FIS.altura - FIS.alturaAgachado),
-      olharCima: cam.pitch, arremesso: Math.max(0, arr), giro: jog.giro,
+      olharCima: cam.pitch * (1 - pe), arremesso: Math.max(0, arr), giro: jog.escada ? 0 : jog.giro,
+      escada: { peso: pe, vel: jog.escada ? jog.escada.vy : 0 },
+      caindo: !jog.escada && (jog.vel.y < -8 || jog.topoQueda - jog.pos.y > FIS.quedaSemDano),
+      pousoForte: jog.pousoForte, dano: jog.tDano,
     });
     return;
   }
@@ -605,7 +742,9 @@ function atualizarHUD() {
     sp.style.display = Math.abs(dif) > 90 ? 'none' : '';
     sp.style.left = (larg / 2 + dif * (larg / 180)) + 'px';
   }
-  $('barra-vida').style.width = jog.vida + '%';
+  $('barra-vida').style.width = (jog.vida / FIS.vidaMax * 100) + '%';
+  $('barra-vida').classList.toggle('baixa', jog.vida < 30);
+  $('rotulo-vida').textContent = 'VIDA ' + Math.ceil(jog.vida);
   $('barra-folego').style.width = (jog.folego / FIS.folegoMax * 100) + '%';
   $('mira').classList.toggle('mirando', jog.mirando);
   $('mira').style.setProperty('--abre', ((jog.mirando ? 4 : 10) + arma.abertura * 14 + Math.hypot(jog.vel.x, jog.vel.z) * 1.5).toFixed(1) + 'px');
@@ -747,6 +886,7 @@ function quadro(agora) {
   cam.miraArma = (cam.miraArma || 0) + (miraArma - (cam.miraArma || 0)) * (1 - Math.exp(-12 * dt));
   arma.atualizar(estado === 'jogando' ? dt : 0, { maoD, direcaoMao: dirMao, mira: cam.miraArma, primeira: cam.primeira, alvoMira: pontoDaMira() });
   alvos.atualizar(estado === 'jogando' ? dt : 0);
+  canhao.atualizar(estado === 'jogando' ? dt : 0, jog.pos.clone().setY(jog.pos.y + jog.alturaAtual * 0.7), estado === 'jogando', tomarDano);
   // coice: a mira volta para o lugar aos poucos
   if (cam.recuoVolta > 0) { const p = cam.recuoVolta * (1 - Math.exp(-9 * dt)); cam.pitch -= p; cam.recuoVolta -= p; }
   if (estado !== 'inicio') atualizarHUD();
@@ -758,4 +898,4 @@ function quadro(agora) {
 requestAnimationFrame(quadro);
 
 // para testes automáticos
-window.__ermo = { jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar };
+window.__ermo = { jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, torre, tomarDano, pegarEscada };

@@ -1,0 +1,148 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Adaptar movimentos ao personagem</title>
+<!-- Usada por ferramentas/adaptar-movimentos.mjs (não vai para o jogo).
+     Pega movimentos feitos para o esqueleto da Universal Animation Library (Quaternius) e do Mesh2Motion
+     (os dois usam o mesmo esqueleto) e passa para o esqueleto do Mixamo do personagem.
+     Jeito: para cada osso, a rotação "a mais" em relação à pose de descanso, no espaço do personagem,
+     é aplicada ao osso do Mixamo; antes, cada osso do Mixamo é girado para apontar para o mesmo lado
+     que o osso da fonte na pose de descanso (assim tanto faz pose "T" ou pose "A"). -->
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.min.js" } }</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from '../vendor/three-extras.min.js';
+
+// os arquivos do Mesh2Motion vêm comprimidos (meshopt): o decodificador vem na pasta de origem
+// (meshopt_decoder.module.js, de examples/jsm/libs/ do pacote three)
+let meshopt = null;
+try { meshopt = (await import('/fontes/meshopt_decoder.module.js')).MeshoptDecoder; await meshopt.ready; } catch (e) { meshopt = null; }
+const carregar = (url) => new Promise((ok, erro) => { const l = new GLTFLoader(); if (meshopt) l.setMeshoptDecoder(meshopt); l.load(url, ok, undefined, erro); });
+const LADOS = { l: 'Left', r: 'Right' };
+// osso da fonte (UAL / Mesh2Motion) -> osso do Mixamo
+function mapa() {
+  const m = { pelvis: 'Hips', spine_01: 'Spine', spine_02: 'Spine1', spine_03: 'Spine2', neck_01: 'Neck', head: 'Head' };
+  for (const [s, L] of Object.entries(LADOS)) {
+    Object.assign(m, {
+      ['clavicle_' + s]: L + 'Shoulder', ['upperarm_' + s]: L + 'Arm', ['lowerarm_' + s]: L + 'ForeArm', ['hand_' + s]: L + 'Hand',
+      ['thigh_' + s]: L + 'UpLeg', ['calf_' + s]: L + 'Leg', ['foot_' + s]: L + 'Foot', ['ball_' + s]: L + 'ToeBase',
+    });
+    for (const [f, F] of [['thumb', 'Thumb'], ['index', 'Index'], ['middle', 'Middle'], ['ring', 'Ring'], ['pinky', 'Pinky']])
+      for (let i = 1; i <= 3; i++) m[`${f}_0${i}_${s}`] = `${L}Hand${F}${i}`;
+  }
+  return m;
+}
+// filho usado para saber para onde o osso aponta
+const FILHO_FONTE = { pelvis: 'spine_01', spine_03: 'neck_01', hand_l: 'middle_01_l', hand_r: 'middle_01_r' };
+const FILHO_ALVO = { Hips: 'Spine', Spine2: 'Neck', LeftHand: 'LeftHandMiddle1', RightHand: 'RightHandMiddle1' };
+
+const q = () => new THREE.Quaternion(), v = () => new THREE.Vector3();
+// rotação e posição de um osso relativas ao "chão" do esqueleto (o objeto raiz da cena)
+function noEspaco(osso, raiz) {
+  const m = new THREE.Matrix4().copy(raiz.matrixWorld).invert().multiply(osso.matrixWorld);
+  const p = v(), r = q(), e = v(); m.decompose(p, r, e); return { p, r };
+}
+function base(esq, cima) { // matriz de orientação feita com "esquerda" e "para cima"
+  const x = esq.clone().normalize(), y = cima.clone().sub(x.clone().multiplyScalar(cima.dot(x))).normalize(), z = v().crossVectors(x, y);
+  return q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+}
+
+async function adaptar(lista) {
+  const alvoGltf = await carregar('../modelos/personagem.glb');
+  const alvo = alvoGltf.scene;
+  const ossoA = (n) => alvo.getObjectByName('mixamorig' + n);
+  // pose de descanso do Mixamo: a pose "T" do próprio arquivo
+  const mixA = new THREE.AnimationMixer(alvo);
+  const tpose = alvoGltf.animations.find((c) => c.name === 'TPose');
+  if (tpose) { mixA.clipAction(tpose).play(); mixA.update(0); }
+  alvo.updateMatrixWorld(true);
+  const M = mapa();
+  const nomesA = Object.values(M);
+  const descA = {}; for (const n of nomesA) descA[n] = noEspaco(ossoA(n), alvo);
+  const locaisDesc = {}; alvo.traverse((o) => { if (o.isBone) locaisDesc[o.name] = o.quaternion.clone(); });
+  const posQuadrilDesc = ossoA('Hips').position.clone();
+  const altA = descA.Head.p.y - Math.min(noEspaco(ossoA('LeftFoot'), alvo).p.y, noEspaco(ossoA('RightFoot'), alvo).p.y);
+  const resultado = [];
+
+  for (const item of lista) {
+    const g = await carregar(item.arquivo);
+    const fonte = g.scene;
+    const porNome = {}; fonte.traverse((o) => { if (o.name) porNome[o.name.toLowerCase()] = o; });
+    const ossoF = (n) => porNome[n.toLowerCase()];
+    const clip = g.animations.find((c) => c.name === item.clip);
+    if (!clip) throw new Error('não achei o movimento ' + item.clip + ' em ' + item.arquivo);
+    // pose de descanso da fonte: a pose dos nós no arquivo (de antes de qualquer movimento)
+    fonte.updateMatrixWorld(true);
+    const descF = {}; for (const n of Object.keys(M)) if (ossoF(n)) descF[n] = noEspaco(ossoF(n), fonte);
+    // de que lado o personagem da fonte olha, comparado com o do Mixamo
+    const bF = base(descF.thigh_l.p.clone().sub(descF.thigh_r.p), descF.head.p.clone().sub(descF.pelvis.p));
+    const bA = base(descA.LeftUpLeg.p.clone().sub(descA.RightUpLeg.p), descA.Head.p.clone().sub(descA.Hips.p));
+    const G = bA.clone().multiply(bF.clone().invert()), Gi = G.clone().invert();
+    const altF = descF.head.p.y - Math.min(descF.foot_l.p.y, descF.foot_r.p.y);
+    const escala = altA / altF;
+    // correção de cada osso: na pose de descanso, apontar para o mesmo lado que o osso da fonte
+    // (o personagem volta à pose de descanso antes: o movimento anterior deixa ele na última pose)
+    alvo.traverse((o) => { if (o.isBone) o.quaternion.copy(locaisDesc[o.name]); });
+    ossoA('Hips').position.copy(posQuadrilDesc);
+    alvo.updateMatrixWorld(true);
+    const corr = {};
+    for (const [nf, na] of Object.entries(M)) {
+      if (!descF[nf]) continue;
+      const fF = FILHO_FONTE[nf] || ossoF(nf).children.find((c) => c.isBone)?.name;
+      const fA = FILHO_ALVO[na] || ossoA(na).children.find((c) => c.isBone)?.name.replace('mixamorig', '');
+      if (!fF || !fA || !ossoF(fF) || !ossoA(fA)) { corr[na] = q(); continue; }
+      const dF = noEspaco(ossoF(fF), fonte).p.sub(descF[nf].p).applyQuaternion(G).normalize();
+      const dA = noEspaco(ossoA(fA), alvo).p.sub(descA[na].p).normalize();
+      corr[na] = q().setFromUnitVectors(dA, dF);
+    }
+
+    const mixF = new THREE.AnimationMixer(fonte);
+    mixF.clipAction(clip).play();
+    const fps = item.fps || 30, n = Math.max(2, Math.round(clip.duration * fps) + 1);
+    const tempos = [], valores = {}; for (const na of nomesA) valores[na] = [];
+    const posQ = [];
+    // ordem dos ossos do Mixamo: pais antes dos filhos
+    const ordem = []; alvo.traverse((o) => { if (o.isBone) ordem.push(o); });
+    for (let i = 0; i < n; i++) {
+      const t = Math.min(clip.duration, i / fps);
+      mixF.setTime(t); fonte.updateMatrixWorld(true);
+      // volta o Mixamo à pose de descanso e monta osso por osso
+      for (const o of ordem) o.quaternion.copy(locaisDesc[o.name]);
+      ossoA('Hips').position.copy(posQuadrilDesc);
+      alvo.updateMatrixWorld(true);
+      for (const o of ordem) {
+        const na = o.name.replace('mixamorig', ''), nf = Object.keys(M).find((k) => M[k] === na);
+        if (!nf || !descF[nf]) { o.updateMatrixWorld(true); continue; }
+        const agora = noEspaco(ossoF(nf), fonte);
+        const delta = agora.r.clone().multiply(descF[nf].r.clone().invert());          // giro a mais, espaço da fonte
+        const deltaA = G.clone().multiply(delta).multiply(Gi);                           // o mesmo giro, espaço do Mixamo
+        const mundo = deltaA.multiply(corr[na]).multiply(descA[na].r);                   // rotação final no espaço do personagem
+        const pai = noEspaco(o.parent, alvo).r;
+        o.quaternion.copy(pai.invert().multiply(mundo));
+        if (na === 'Hips' && item.quadril !== false) {
+          // o quadril sobe e desce (e vai para os lados) como na fonte, na escala do Mixamo
+          const desl = agora.p.clone().sub(descF[nf].p).applyQuaternion(G).multiplyScalar(escala);
+          if (item.soAltura) { desl.x = 0; desl.z = 0; }
+          const pPai = new THREE.Matrix4().copy(alvo.matrixWorld).invert().multiply(o.parent.matrixWorld).invert();
+          const pos = descA.Hips.p.clone().add(desl).applyMatrix4(pPai);
+          o.position.copy(pos);
+        }
+        o.updateMatrixWorld(true);
+      }
+      tempos.push(t);
+      for (const na of nomesA) valores[na].push(...ossoA(na).quaternion.toArray());
+      posQ.push(...ossoA('Hips').position.toArray());
+    }
+    const trilhas = nomesA.map((na) => new THREE.QuaternionKeyframeTrack(`mixamorig${na}.quaternion`, tempos, valores[na]));
+    if (item.quadril !== false) trilhas.push(new THREE.VectorKeyframeTrack('mixamorigHips.position', tempos, posQ));
+    const novo = new THREE.AnimationClip(item.nome, clip.duration, trilhas);
+    novo.optimize();
+    const json = THREE.AnimationClip.toJSON(novo);
+    // números com menos casas, para o arquivo ficar menor
+    for (const tr of json.tracks) { tr.times = tr.times.map((x) => +x.toFixed(4)); tr.values = tr.values.map((x) => +x.toFixed(tr.type === 'vector' ? 3 : 5)); }
+    resultado.push(json);
+  }
+  return resultado;
+}
+window.adaptar = adaptar;
+window.pronto = true;
+</script>

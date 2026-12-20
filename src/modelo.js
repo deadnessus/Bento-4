@@ -1,6 +1,8 @@
 // Personagem 3D realista (arquivo modelos/personagem.glb), com movimentos gravados de gente de verdade:
 // parado, andar e correr (do Mixamo) e agachado e pulo (modelos/movimentos.json, da Universal Animation
 // Library do Quaternius, domínio público CC0, adaptados ao esqueleto do Mixamo).
+// Escada (subir e parado), queda e aterrissagem forte vêm do Mesh2Motion e da UAL 2; levar dano, da UAL 1
+// (todos CC0, adaptados por ferramentas/adaptar-movimentos.mjs).
 // Andar de costas usa o andar ao contrário; andar de lado gira o quadril para o lado e o tronco de volta.
 // O modelo é o "Vanguard" do Mixamo (Adobe), o mesmo usado nos exemplos do Three.js.
 import * as THREE from 'three';
@@ -81,7 +83,11 @@ export function carregarModelo(url, urlMovimentos) {
 // s = { vel, angMov (direção do movimento em relação à frente do corpo, rad), noChao, agachado (0..1),
 //       correndo, mirando, olharCima, arremesso (0..1), giro (rad/s) }
 // "st" guarda valores que mudam aos poucos, para nada dar tranco.
-const st = { fase: 0, faseAg: 0, ar: 0, incl: 0, costas: 0, quadril: 0, noChao: true, tAr: 0, pouso: 9, forcaPouso: 0 };
+const st = { fase: 0, faseAg: 0, ar: 0, incl: 0, costas: 0, quadril: 0, noChao: true, tAr: 0, pouso: 9, forcaPouso: 0, queda: 0, faseEsc: 0, mexendoEsc: 0 };
+// estes movimentos recebem o peso na hora (os outros chegam ao peso aos poucos)
+const DIRETOS = /^(Pulo|Escada|Queda|Aterrissagem|Dano)/;
+// quantos segundos do movimento de subir escada correspondem a 1 metro subido (3 passos de ~0,76 m no arquivo)
+const ESCADA_S_POR_M = 1.57;
 const chegar = (atual, alvo, rapidez, dt) => atual + (alvo - atual) * (1 - Math.exp(-rapidez * dt));
 const PASSO_AGACHADO = 1.5; // metros de um ciclo do andar agachado
 const UP = new THREE.Vector3(0, 1, 0);
@@ -151,12 +157,50 @@ function atualizar(dt, s, mixer, acoes, ossos) {
       alvo.PuloChao = w;
     }
   }
+  // ---- queda alta: troca o "no ar" pelo movimento de queda (braços para cima)
+  st.queda = chegar(st.queda, s.caindo && !s.noChao ? 1 : 0, 5, dt);
+  if (A.Queda && st.queda > 0.001) {
+    A.Queda.time = (A.Queda.time + dt) % A.Queda.getClip().duration;
+    const w = st.queda * st.ar;
+    for (const k of Object.keys(alvo)) alvo[k] *= 1 - w;
+    alvo.Queda = w;
+  }
+  // ---- aterrissagem forte (cair de mais de 3 m): agacha com a mão no chão e levanta
+  if (A.AterrissagemForte && s.pousoForte >= 0) {
+    const d = A.AterrissagemForte.getClip().duration, t = s.pousoForte;
+    A.AterrissagemForte.time = Math.min(t, d - 0.001);
+    const w = Math.max(0, Math.min(1, t / 0.06) * (1 - Math.max(0, (t - (d - 0.35)) / 0.35)));
+    for (const k of Object.keys(alvo)) alvo[k] *= 1 - w;
+    alvo.AterrissagemForte = w;
+  }
+  // ---- escada de mão: subindo (o passo acompanha a velocidade) ou parado segurando
+  if (A.EscadaSubir && s.escada && s.escada.peso > 0.001) {
+    const w = s.escada.peso, vy = s.escada.vel || 0, d = A.EscadaSubir.getClip().duration;
+    st.faseEsc = (((st.faseEsc + vy * dt * ESCADA_S_POR_M / d) % 1) + 1) % 1; // descendo, toca ao contrário
+    A.EscadaSubir.time = st.faseEsc * d;
+    st.mexendoEsc = chegar(st.mexendoEsc, Math.abs(vy) > 0.05 ? 1 : 0, 8, dt);
+    for (const k of Object.keys(alvo)) alvo[k] *= 1 - w;
+    if (A.EscadaParado) {
+      A.EscadaParado.time = (A.EscadaParado.time + dt) % A.EscadaParado.getClip().duration;
+      alvo.EscadaSubir = w * st.mexendoEsc; alvo.EscadaParado = w * (1 - st.mexendoEsc);
+    } else alvo.EscadaSubir = w;
+  }
+  // ---- levar dano (tiro, pancada): um tranco rápido por cima do que estiver fazendo
+  if (A.Dano && s.dano >= 0) {
+    const d = A.Dano.getClip().duration, t = s.dano * 0.6; // um pouco mais devagar que o original
+    if (t < d) {
+      A.Dano.time = t;
+      const w = Math.sin(Math.PI * t / d) * 0.75;
+      for (const k of Object.keys(alvo)) alvo[k] *= 1 - w;
+      alvo.Dano = w;
+    }
+  }
   // aplica os pesos (sempre somando 1, para nunca aparecer a pose "T")
   let soma = 0; for (const k of Object.keys(alvo)) if (A[k]) soma += alvo[k];
   for (const [k, a] of Object.entries(A)) {
     if (k === 'TPose') continue;
     const w = soma > 0 && alvo[k] ? alvo[k] / soma : 0;
-    a.setEffectiveWeight(k.startsWith('Pulo') ? w : chegar(a.getEffectiveWeight(), w, 10, dt));
+    a.setEffectiveWeight(DIRETOS.test(k) ? w : chegar(a.getEffectiveWeight(), w, 10, dt));
   }
 
   // ---- passos sincronizados: andar, correr e andar de costas usam a mesma "fase" do passo

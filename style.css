@@ -39,6 +39,10 @@ body.toque #municao { bottom: auto; top: 54px; }
 .barra { height: 10px; border: 2px solid #ffb547; padding: 1px; }
 .barra > div { height: 100%; width: 100%; background: #ffb547; transition: width .1s; }
 .direita .barra > div { margin-left: auto; }
+#barra-vida.baixa { background: #ff5a3c; }
+#dano-tela { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(200, 20, 10, .55)); }
+#dano-tela.pisca { animation: dano .6s ease-out; }
+@keyframes dano { from { opacity: 1; } to { opacity: 0; } }
 #estado-controle { position: absolute; bottom: 60px; right: 22px; font-size: 12px; opacity: .8; }
 #btn-pausar { position: absolute; top: 10px; right: 12px; pointer-events: auto; font-weight: 800; }
 

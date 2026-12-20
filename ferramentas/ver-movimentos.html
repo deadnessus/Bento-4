@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Ver movimentos do personagem</title>
+<!-- Mostra o personagem num movimento de modelos/movimentos.json (ou do personagem.glb), parado num instante.
+     Endereço: ver-movimentos.html?mov=EscadaSubir&t=0.5&lado=1  (lado: 0 de frente, 1 de lado, 2 de costas).
+     Usada para conferir os movimentos adaptados em fotos (não vai para o jogo). -->
+<style>html,body{margin:0;background:#9ab}canvas{display:block}</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.min.js" } }</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from '../vendor/three-extras.min.js';
+const p = new URLSearchParams(location.search);
+const ren = new THREE.WebGLRenderer({ antialias: true }); ren.setSize(innerWidth, innerHeight); document.body.appendChild(ren.domElement);
+const cena = new THREE.Scene(); cena.background = new THREE.Color(0x9ab0bb);
+cena.add(new THREE.HemisphereLight(0xffffff, 0x445544, 2.2));
+const sol = new THREE.DirectionalLight(0xffffff, 2); sol.position.set(3, 5, 4); cena.add(sol);
+const chao = new THREE.GridHelper(6, 12, 0x333333, 0x666666); cena.add(chao);
+const cam = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.01, 100);
+const lado = +(p.get('lado') || 0), ang = [0, Math.PI / 2, Math.PI][lado] ?? 0;
+cam.position.set(Math.sin(ang) * 4.2, 1.1, Math.cos(ang) * 4.2); cam.lookAt(0, 0.95, 0);
+const arquivo = p.get('arquivo'); // para comparar: mostra o personagem de outro .glb, com os movimentos dele
+let meshopt = null;
+if (arquivo) try { meshopt = (await import(new URL('meshopt_decoder.module.js', new URL(arquivo, location.href)).href)).MeshoptDecoder; await meshopt.ready; } catch (e) { meshopt = null; }
+const ld = new GLTFLoader(); if (meshopt) ld.setMeshoptDecoder(meshopt);
+ld.load(arquivo || '../modelos/personagem.glb', async (g) => {
+  const m = g.scene; const caixa = new THREE.Box3().setFromObject(m); const e = 1.8 / (caixa.max.y - caixa.min.y);
+  m.scale.setScalar(e); m.position.y = -caixa.min.y * e; if (!arquivo) m.rotation.y = Math.PI; cena.add(m);
+  m.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+  const extras = arquivo ? [] : await (await fetch('../modelos/movimentos.json')).json();
+  const clips = g.animations.concat(extras.map((j) => THREE.AnimationClip.parse(j)));
+  const clip = clips.find((c) => c.name === (p.get('mov') || 'Idle'));
+  const mix = new THREE.AnimationMixer(m);
+  if (clip) { const a = mix.clipAction(clip); a.play(); mix.setTime(Math.min(clip.duration - 0.001, +(p.get('t') || 0))); }
+  ren.render(cena, cam);
+  window.pronto = !!clip;
+});
+</script>
