@@ -2,7 +2,9 @@
 // parado, andar e correr (do Mixamo) e agachado e pulo (modelos/movimentos.json, da Universal Animation
 // Library do Quaternius, domínio público CC0, adaptados ao esqueleto do Mixamo).
 // Escada (subir e parado), queda e aterrissagem forte vêm do Mesh2Motion e da UAL 2; levar dano, da UAL 1;
-// planar no ar e pendurado no paraquedas, do Mesh2Motion (todos CC0, adaptados por ferramentas/adaptar-movimentos.mjs).
+// planar no ar, pendurado no paraquedas e subir para o andar no alto da escada (levantando), do Mesh2Motion
+// (todos CC0, adaptados por ferramentas/adaptar-movimentos.mjs). Atirar no paraquedas: a mão esquerda continua
+// segurando a corda (movimento do paraquedas) e o braço direito desce e mira sozinho (IK de um braço).
 // Andar de costas usa o andar ao contrário; andar de lado gira o quadril para o lado e o tronco de volta.
 // O modelo é o "Vanguard" do Mixamo (Adobe), o mesmo usado nos exemplos do Three.js.
 import * as THREE from 'three';
@@ -40,7 +42,8 @@ export function carregarModelo(url, urlMovimentos) {
       const acoes = {};
       for (const clip of gltf.animations) acoes[clip.name] = mixer.clipAction(clip);
       // movimentos extras (agachado e pulo)
-      for (const j of await extras) { const c = THREE.AnimationClip.parse(j); acoes[c.name] = mixer.clipAction(c); }
+      const raizes = {}; // movimentos que tiram o corpo do lugar: quanto ele já subiu e andou (0 a 1) a cada instante
+      for (const j of await extras) { const c = THREE.AnimationClip.parse(j); acoes[c.name] = mixer.clipAction(c); if (j.raiz) raizes[c.name] = j.raiz; }
       // andar e correr de costas: o mesmo movimento, tocado ao contrário
       const walk = gltf.animations.find((c) => c.name === 'Walk');
       if (walk) { const c = walk.clone(); c.name = 'WalkCostas'; acoes.WalkCostas = mixer.clipAction(c); }
@@ -74,6 +77,13 @@ export function carregarModelo(url, urlMovimentos) {
         atualizar: (dt, s) => { atualizar(dt, s, mixer, acoes, ossos); poseArma(s, ossos, comp, suporte); },
         // onde está a mão direita (e para onde ela aponta), no mundo
         maoD: () => wp(ossos.maoD),
+        // quanto o corpo já subiu e já andou para a frente (0 a 1) no instante t do movimento
+        avanco: (nome, t) => {
+          const r = raizes[nome]; if (!r) return null;
+          const T = r.tempos; let i = 0; while (i < T.length - 2 && T[i + 1] < t) i++;
+          const k = Math.max(0, Math.min(1, (t - T[i]) / ((T[i + 1] - T[i]) || 1)));
+          return { sobe: r.sobe[i] + (r.sobe[i + 1] - r.sobe[i]) * k, frente: r.frente[i] + (r.frente[i + 1] - r.frente[i]) * k };
+        },
         costas: () => {
           peito.getWorldQuaternion(_qc); peito.getWorldPosition(_pc);
           costas.quat.copy(_qc).multiply(qRest);
@@ -95,7 +105,7 @@ export function carregarModelo(url, urlMovimentos) {
 // "st" guarda valores que mudam aos poucos, para nada dar tranco.
 const st = { fase: 0, faseAg: 0, ar: 0, incl: 0, costas: 0, quadril: 0, noChao: true, tAr: 0, pouso: 9, forcaPouso: 0, queda: 0, faseEsc: 0, mexendoEsc: 0, planar: 0, pq: 0 };
 // estes movimentos recebem o peso na hora (os outros chegam ao peso aos poucos)
-const DIRETOS = /^(Pulo|Escada|Queda|Aterrissagem|Dano|Planar|Paraquedas)/;
+const DIRETOS = /^(Pulo|Escada|Queda|Aterrissagem|Dano|Planar|Paraquedas)/; // EscadaSair também começa com Escada
 // quantos segundos do movimento de subir escada correspondem a 1 metro subido (3 passos de ~0,76 m no arquivo)
 const ESCADA_S_POR_M = 1.57;
 const chegar = (atual, alvo, rapidez, dt) => atual + (alvo - atual) * (1 - Math.exp(-rapidez * dt));
@@ -211,6 +221,13 @@ function atualizar(dt, s, mixer, acoes, ossos) {
       alvo.EscadaSubir = w * st.mexendoEsc; alvo.EscadaParado = w * (1 - st.mexendoEsc);
     } else alvo.EscadaSubir = w;
   }
+  // ---- no alto da escada: sobe para o andar, apoia o joelho e se levanta (o jogo move o corpo junto)
+  if (A.EscadaSair && s.saindo && s.saindo.peso > 0.001) {
+    A.EscadaSair.time = Math.min(s.saindo.t, A.EscadaSair.getClip().duration - 0.001);
+    const w = s.saindo.peso;
+    for (const k of Object.keys(alvo)) alvo[k] *= 1 - w;
+    alvo.EscadaSair = w;
+  }
   // ---- levar dano (tiro, pancada): um tranco rápido por cima do que estiver fazendo
   if (A.Dano && s.dano >= 0) {
     const d = A.Dano.getClip().duration, t = s.dano * 0.6; // um pouco mais devagar que o original
@@ -312,10 +329,13 @@ function ik(ombro, cotovelo, mao, alvo, polo, a, b, peso) {
   apontar(cotovelo, mao, fim.sub(wpos(cotovelo)).normalize(), peso);
 }
 
+let pesoUmaMao = 0;
 function poseArma(s, ossos, comp, suporte) {
   pesoArma += ((s.segurarArma || 0) - pesoArma) * (1 - Math.exp(-12 * (s.dt || 0.016)));
+  pesoUmaMao += ((s.umaMao ? 1 : 0) - pesoUmaMao) * (1 - Math.exp(-10 * (s.dt || 0.016)));
   if (pesoArma < 0.01 || !s.alvoMira || !ossos.maoD) { if (ossos.maoD) fecharDireita(ossos); return; }
   suporte.updateMatrixWorld(true);
+  if (pesoUmaMao > 0.5) { poseUmaMao(s, ossos, comp); return; }
   const peito = wpos(ossos.pescoco).lerp(wpos(ossos.coluna2), 0.6);
   const dir = s.alvoMira.clone().sub(peito).normalize();
   const direita = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
@@ -329,6 +349,18 @@ function poseArma(s, ossos, comp, suporte) {
   const apoio = maos.clone().addScaledVector(direita, -0.05).addScaledVector(dir, 0.01); apoio.y -= 0.025; // mão esquerda segura por baixo
   ik(ossos.bracoE, ossos.antebracoE, ossos.maoE, apoio, poloE, comp.a, comp.b, pesoArma);
   fecharDedos(ossos, pesoArma);
+}
+
+// no paraquedas: a mão esquerda continua na corda; o braço direito desce e estica na direção da mira
+function poseUmaMao(s, ossos, comp) {
+  const ombro = wpos(ossos.bracoD);
+  const dir = s.alvoMira.clone().sub(ombro).normalize();
+  const mao = ombro.clone().addScaledVector(dir, (comp.a + comp.b) * 0.93);
+  mao.y += (s.coice || 0) * 0.06;                       // o tiro joga a mão um pouco para cima
+  const direita = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
+  const polo = ombro.clone().addScaledVector(direita, 0.3); polo.y -= 0.45;
+  ik(ossos.bracoD, ossos.antebracoD, ossos.maoD, mao, polo, comp.a, comp.b, pesoArma);
+  fecharDireita(ossos);
 }
 
 // fecha os dedos (para segurar a arma)

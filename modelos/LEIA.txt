@@ -17,4 +17,9 @@ ferramentas/adaptar-movimentos.mjs (o passo a passo está no começo do arquivo)
   A versão grátis da Universal Animation Library (1 e 2) não tem subir escada nem queda.
 - Planar (no ar, deitado, antes de abrir o paraquedas) e Paraquedas (pendurado, braços para cima):
   "Flying Forward" e "Glide" do Mesh2Motion. A versão grátis da UAL também não tem planar nem paraquedas.
+- EscadaSair (no alto da escada: sobe para o andar, apoia o joelho e se levanta): "Ledge Climb Up" do Mesh2Motion.
+  A UAL 2 tem o "ClimbUp_1m", mas ele é curto demais (0,7 s) e quase não sobe.
+- Atirar no paraquedas: não há movimento grátis de soltar uma mão do paraquedas e atirar (os tiros de pistola
+  da UAL e do Mesh2Motion são com as duas mãos). A mão esquerda fica na corda (movimento Paraquedas) e o jogo
+  dobra o braço direito na direção da mira (src/modelo.js, poseUmaMao).
 Para conferir um movimento em foto: ferramentas/ver-movimentos.html?mov=EscadaSubir&t=0.5&lado=1

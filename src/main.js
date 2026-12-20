@@ -559,6 +559,9 @@ function aterrissou(altura) {
 // ---------------------------------------------------------------- Escadas de mão
 const PERTO_ESCADA = 0.4;    // distância do corpo até a escada
 const PES_NO_TOPO = 1.3;     // com os pés a esta distância da beirada, sobe para o andar de cima
+// sair da escada no alto com o movimento "Ledge Climb Up": começa já puxando o corpo (pula o pendurado),
+// vai um pouco mais rápido que o original e termina em pé; o corpo vai para a frente quando o joelho sobe
+const SAIR = { inicio: 0.55, fim: 3.0, rapidez: 1.25, frente: [0.75, 1.8] };
 function pegarEscada(e, de) {
   if (jog.escada || estado !== 'jogando') return;
   const C = new THREE.Vector3(e.x + e.nx * PERTO_ESCADA, 0, e.z + e.nz * PERTO_ESCADA);
@@ -581,8 +584,20 @@ function fisicaEscada(dt) {
     if (k >= 1) { E.modo = 'subindo'; E.t = 0; }
     return;
   }
+  if (E.modo === 'saindo' && modelo && modelo.avanco('EscadaSair', SAIR.inicio)) {
+    // chegou no alto: sobe para o andar, apoia o joelho e se levanta, seguindo o movimento gravado
+    const t = SAIR.inicio + E.t * SAIR.rapidez;
+    const s0 = modelo.avanco('EscadaSair', SAIR.inicio).sobe, r = modelo.avanco('EscadaSair', t);
+    const ky = Math.max(0, Math.min(1, (r.sobe - s0) / (1 - s0)));
+    const kh = liso(Math.max(0, Math.min(1, (t - SAIR.frente[0]) / (SAIR.frente[1] - SAIR.frente[0]))));
+    jog.pos.set(E.de.x + (E.para.x - E.de.x) * kh, E.de.y + (E.para.y - E.de.y) * ky, E.de.z + (E.para.z - E.de.z) * kh);
+    const entra = Math.min(1, E.t / 0.15), sai = 1 - Math.max(0, Math.min(1, (t - (SAIR.fim - 0.35)) / 0.35));
+    E.clip = { t, peso: entra * sai };
+    if (t >= SAIR.fim) { jog.pos.copy(E.para); jog.escada = null; }
+    return;
+  }
   if (E.modo === 'saindo') {
-    // chegou no alto: o corpo sobe primeiro e depois anda para cima do andar
+    // (sem o personagem 3D) chegou no alto: o corpo sobe primeiro e depois anda para cima do andar
     const k = Math.min(1, E.t / 0.7), ky = 1 - (1 - Math.min(1, k / 0.6)) ** 2, kh = liso(Math.max(0, (k - 0.3) / 0.7));
     jog.pos.set(E.de.x + (E.para.x - E.de.x) * kh, E.de.y + (E.para.y - E.de.y) * ky, E.de.z + (E.para.z - E.de.z) * kh);
     if (k >= 1) { jog.pos.copy(E.para); jog.escada = null; }
@@ -734,7 +749,9 @@ function animarBoneco(dt) {
     const pe = jog.pesoEscada;
     modelo.atualizar(dt, {
       vel: v, angMov: Math.atan2(jog.vel.x, jog.vel.z) - jog.angCorpo, noChao: jog.noChao, correndo: jog.correndo, mirando: jog.mirando, dt,
-      segurarArma: (jog.mirando || arma.pronta) && !jog.escada && !pq.aberto ? 1 : 0, alvoMira: pontoDaMira(),
+      segurarArma: (jog.mirando || arma.pronta) && !jog.escada ? 1 : 0, alvoMira: pontoDaMira(),
+      umaMao: pq.aberto, coice: arma.estado.coice, // no paraquedas, atira com uma mão só
+      saindo: jog.escada && jog.escada.modo === 'saindo' && jog.escada.clip ? jog.escada.clip : null,
       agachado: (FIS.altura - jog.alturaAtual) / (FIS.altura - FIS.alturaAgachado),
       olharCima: cam.pitch * (1 - pe), arremesso: Math.max(0, arr), giro: jog.escada ? 0 : jog.giro,
       escada: { peso: pe, vel: jog.escada ? jog.escada.vy : 0 },

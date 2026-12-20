@@ -6,7 +6,8 @@
 // A pasta precisa ter os arquivos da lista LISTA abaixo:
 //   UAL1.glb e UAL2.glb: "Unreal-Godot/UAL1_Standard.glb" e "UAL2_Standard.glb" da Universal Animation Library
 //     1 e 2, versão grátis (https://quaternius.com).
-//   climb-ladder.glb, ladder-idle.glb e freefall.glb: de static/assets/human/animations/ do Mesh2Motion
+//   climb-ladder.glb, ladder-idle.glb, freefall.glb, flying-forward.glb, glide.glb e ledge-climb-up.glb:
+//     de static/assets/human/animations/ do Mesh2Motion
 //     (https://github.com/Mesh2Motion/mesh2motion-app), que usa o mesmo esqueleto da UAL.
 //   meshopt_decoder.module.js: de examples/jsm/libs/ do pacote three (os arquivos do Mesh2Motion vêm comprimidos).
 // Precisa do Playwright (já vem no ambiente do Claude). Movimento com o mesmo nome é trocado.
@@ -31,6 +32,7 @@ const LISTA = [
   { arquivo: 'UAL1.glb', clip: 'Hit_Chest', nome: 'Dano', quadril: false },                     // UAL 1
   { arquivo: 'flying-forward.glb', clip: 'Flying Forward', nome: 'Planar', quadril: false },     // Mesh2Motion (planar no ar, deitado)
   { arquivo: 'glide.glb', clip: 'Glide', nome: 'Paraquedas', quadril: false },                  // Mesh2Motion (pendurado, braços para cima)
+  { arquivo: 'ledge-climb-up.glb', clip: 'Ledge Climb Up', nome: 'EscadaSair', raiz: true },       // Mesh2Motion (subir para o andar no alto da escada)
 ];
 
 const tipos = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.glb': 'model/gltf-binary' };

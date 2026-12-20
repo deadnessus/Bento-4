@@ -99,12 +99,12 @@ async function adaptar(lista) {
     mixF.clipAction(clip).play();
     const fps = item.fps || 30, n = Math.max(2, Math.round(clip.duration * fps) + 1);
     const tempos = [], valores = {}; for (const na of nomesA) valores[na] = [];
-    const posQ = [];
+    const posQ = [], raiz = { y: [], z: [] };
     // ordem dos ossos do Mixamo: pais antes dos filhos
     const ordem = []; alvo.traverse((o) => { if (o.isBone) ordem.push(o); });
     for (let i = 0; i < n; i++) {
       const t = Math.min(clip.duration, i / fps);
-      mixF.setTime(t); fonte.updateMatrixWorld(true);
+      mixF.setTime(Math.min(t, clip.duration - 0.001)); fonte.updateMatrixWorld(true); // no fim exato, o movimento voltaria ao começo
       // volta o Mixamo à pose de descanso e monta osso por osso
       for (const o of ordem) o.quaternion.copy(locaisDesc[o.name]);
       ossoA('Hips').position.copy(posQuadrilDesc);
@@ -122,6 +122,11 @@ async function adaptar(lista) {
           // o quadril sobe e desce (e vai para os lados) como na fonte, na escala do Mixamo
           const desl = agora.p.clone().sub(descF[nf].p).applyQuaternion(G).multiplyScalar(escala);
           if (item.soAltura) { desl.x = 0; desl.z = 0; }
+          if (item.raiz) {
+            // o corpo sai do lugar (sobe e vai para a frente): isso fica separado, e o jogo move o personagem
+            raiz.y.push(desl.y); raiz.z.push(desl.z);
+            desl.y = 0; desl.z = 0;
+          }
           const pPai = new THREE.Matrix4().copy(alvo.matrixWorld).invert().multiply(o.parent.matrixWorld).invert();
           const pos = descA.Hips.p.clone().add(desl).applyMatrix4(pPai);
           o.position.copy(pos);
@@ -139,6 +144,11 @@ async function adaptar(lista) {
     const json = THREE.AnimationClip.toJSON(novo);
     // números com menos casas, para o arquivo ficar menor
     for (const tr of json.tracks) { tr.times = tr.times.map((x) => +x.toFixed(4)); tr.values = tr.values.map((x) => +x.toFixed(tr.type === 'vector' ? 3 : 5)); }
+    if (item.raiz) {
+      // quanto o corpo já subiu e já andou para a frente, de 0 (começo) a 1 (fim), a cada quadro
+      const fy = raiz.y[raiz.y.length - 1] || 1, fz = raiz.z[raiz.z.length - 1] || 1;
+      json.raiz = { tempos: tempos.map((x) => +x.toFixed(4)), sobe: raiz.y.map((v) => +(v / fy).toFixed(3)), frente: raiz.z.map((v) => +(v / fz).toFixed(3)), total: [+fy.toFixed(2), +fz.toFixed(2)] };
+    }
     resultado.push(json);
   }
   return resultado;
