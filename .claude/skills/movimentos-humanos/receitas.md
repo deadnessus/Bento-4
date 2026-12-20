@@ -41,7 +41,7 @@ Comece no instante certo: no ERMO o "Ledge Climb Up" começa pendurado; como o p
 começa em `t` = 0,55 s e normaliza a subida a partir dali (`SAIR` e `modo === 'saindo'` em `src/main.js`).
 
 ## 5. Juntar dois: pernas de um movimento, braço pelo IK
-Não existem movimentos grátis de "atirar com uma mão" em cima de outro. Faça assim (arquivo `para-o-jogo/ik-braco.js`):
+Quando a posição do braço depende do jogo na hora (mira, objeto que se move) ou não existe pronta. Faça assim (arquivo `para-o-jogo/ik-braco.js`):
 ```js
 mixer.update(dt);                                   // primeiro o movimento (paraquedas, deslizar, dirigir...)
 const ombro = pos(bracoD), dir = mira.clone().sub(ombro).normalize();
