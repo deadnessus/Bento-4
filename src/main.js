@@ -399,7 +399,10 @@ function fazerMortal() {
   jog.folego -= FIS.gastoMortal; jog.descanso = 1;
   jog.mortal = { fase: 'prep', t: MORTAL.prep, solta: 0 };
 }
-function trocarCamera() { cam.primeira = !cam.primeira; }
+function trocarCamera() {
+  if (jog.carro) { mensagem('No carro a câmera não muda.', 1500); return; } // dentro do carro, a câmera fica sempre de fora
+  cam.primeira = !cam.primeira;
+}
 
 // ---------------------------------------------------------------- Paraquedas
 // Equipado nas costas (pela mochila), abre no ar: com o botão "Paraquedas", a tecla P,
@@ -464,6 +467,7 @@ function atirar() {
   if (estado !== 'jogando' || jog.escada || jog.morto >= 0 || jog.mortal) return;
   const ok = arma.atirar({ mirando: jog.mirando, velocidade: jog.carro ? Math.min(6, Math.abs(carro.velocidade) * 0.3) : Math.hypot(jog.vel.x, jog.vel.z) });
   if (!ok) return;
+  if (jog.carro) carro.abrirJanelas(); // atirando de dentro do carro, os vidros descem
   const forca = jog.mirando ? 0.022 : 0.035;
   cam.pitch += forca; cam.yaw += (Math.random() - 0.5) * forca * 0.6;
   cam.recuoVolta = (cam.recuoVolta || 0) + forca * 0.75; // volta quase tudo, devagar
@@ -747,6 +751,7 @@ function aterrissou(altura) {
 function entrarNoCarro(c = carroPerto()) {
   if (!c || jog.carro || jog.morto >= 0 || jog.escada || jog.mortal || pq.aberto || !jog.noChao) return;
   carro = c; jog.carro = true; carro.estado.motorista = true;
+  cam.primeiraAntes = cam.primeira; cam.primeira = false; // no carro, a câmera fica de fora
   Object.assign(jog, { agachado: false, alturaAtual: FIS.altura, correndo: false, deslize: null, tCarro: 0, semOlhar: 0 });
   jog.vel.set(0, 0, 0);
   cam.yaw = carro.estado.ang + Math.PI; cam.pitch = -0.15; // câmera atrás do carro
@@ -768,6 +773,7 @@ function sairDoCarro() {
     p.x + r > s.min.x && p.x - r < s.max.x && p.z + r > s.min.z && p.z - r < s.max.z);
   const p = carro.lugarDeSaida(livre);
   jog.carro = false; carro.estado.motorista = false;
+  if (cam.primeiraAntes) { cam.primeira = true; cam.primeiraAntes = false; }
   jog.pos.copy(p); jog.vel.set(0, 0, 0); jog.noChao = true; jog.topoQueda = p.y;
   boneco.raiz.rotation.x = 0; boneco.raiz.rotation.z = 0;
   ent.acelerar = false;

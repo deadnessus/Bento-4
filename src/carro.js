@@ -171,12 +171,13 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
     }
     rodas.push({ vira, gira, frente: z > 0, nome: 'Wheel' + (z > 0 ? 'Front' : 'Rear') + (x > 0 ? 'L' : 'R') });
   }
-  if (C.modelo) carregarCarroReal(C, grupo, rodas);
+  const janelas = []; // vidros das portas (só no carro realista): descem quando o motorista atira
+  if (C.modelo) carregarCarroReal(C, grupo, rodas, janelas);
 
   // ---- estado
   const c = {
     grupo, pos: new THREE.Vector3(inicio.x, 0, inicio.z), ang: inicio.ang || 0,
-    vel: 0, vy: 0, curva: 0, noChao: true, motorista: false, giroRodas: 0, topoQueda: 0,
+    vel: 0, vy: 0, curva: 0, noChao: true, motorista: false, giroRodas: 0, topoQueda: 0, janelaAberta: false, janela: 0,
     // o carro também é uma caixa sólida para quem anda (o jogador e o inimigo esbarram nele)
     solido: { min: new THREE.Vector3(), max: new THREE.Vector3() },
   };
@@ -274,6 +275,10 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
     c.giroRodas += c.vel * dt / C.roda;
     for (const w of rodas) { w.gira.rotation.x = c.giroRodas; if (w.frente) w.vira.rotation.y = c.curva; }
     volante.rotation.z = -c.curva * 4;
+    // vidros: descem quando o motorista atira e sobem quando ele sai do carro
+    if (!c.motorista) c.janelaAberta = false;
+    c.janela += ((c.janelaAberta ? 1 : 0) - c.janela) * Math.min(1, dt * 6);
+    for (const j of janelas) j.o.position.copy(j.p0).addScaledVector(j.d, c.janela);
     atualizarSolido();
     return r;
   }
@@ -288,6 +293,7 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
       grupo.rotation.set(0, c.ang, 0); atualizar(0, { acel: 0, virar: 0 });
     },
     get velocidade() { return c.vel; },
+    abrirJanelas() { c.janelaAberta = true; },
     // onde o personagem fica sentado (no mundo) e para onde ele olha
     assento: () => grupo.localToWorld(_v.copy(ASSENTO)),
     pegaVolante: () => grupo.localToWorld(PEGA_ESQUERDA.clone()),
@@ -307,7 +313,7 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
 }
 
 // ---- carro feito por artista: carrega o arquivo e põe cada roda no lugar das rodas do jogo (para girar e virar)
-function carregarCarroReal(C, grupo, rodas) {
+function carregarCarroReal(C, grupo, rodas, janelas) {
   new GLTFLoader().load(C.modelo, (gltf) => {
     const m = gltf.scene;
     m.position.z = C.deslocZ;
@@ -325,6 +331,15 @@ function carregarCarroReal(C, grupo, rodas) {
     for (const n of ['License_Plate', 'InteriorSteeringEmblem']) { const o = m.getObjectByName(n); if (o) o.visible = false; }
     grupo.add(m);
     grupo.updateMatrixWorld(true);
+    for (const n of ['BodyDoorLWindow', 'BodyDoorRWindow']) {
+      const o = m.getObjectByName(n);
+      if (!o) continue;
+      // quanto o vidro desce, no espaço do pai dele (o arquivo pode ter escala nas peças)
+      const alto = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()).y;
+      const w = o.getWorldPosition(new THREE.Vector3());
+      const a1 = o.parent.worldToLocal(w.clone()), a2 = o.parent.worldToLocal(w.clone().add(new THREE.Vector3(0, -alto * 0.95, 0)));
+      janelas.push({ o, p0: o.position.clone(), d: a2.sub(a1) });
+    }
     for (const w of rodas) {
       const r = m.getObjectByName(w.nome); if (!r) continue;
       // o centro da roda (no carro) vira o eixo onde ela gira; as pinças do freio não giram
