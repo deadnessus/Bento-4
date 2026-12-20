@@ -836,6 +836,9 @@ function fisicaCarro(dt) {
   const acel = ent.acelerar ? 1 : -ent.mz;
   const freioMao = teclas.has('Space') || !!ent.freioPad;
   const r = carro.atualizar(dt, { acel, virar: -ent.mx, freioMao });
+  if (r.batida) jog.tranco = { t: 0, forca: Math.min(1, r.batida / 14) };
+  if (r.queda > 1) jog.tranco = { t: 0, forca: Math.min(1, r.queda / 6) };
+  if (jog.tranco) { jog.tranco.t += dt; if (jog.tranco.t > 0.6) jog.tranco = null; }
   if (r.batida > 9) tomarDano((r.batida - 9) * 3 + 4, 'pancada', 'Bateu o carro');
   if (r.queda > 4) tomarDano((r.queda - 4) * 5, 'queda', 'O carro caiu de ' + r.queda.toFixed(1).replace('.', ',') + ' m');
   if (!jog.carro) return; // morreu na batida
@@ -1120,9 +1123,12 @@ function animarBoneco(dt) {
       agachado: (FIS.altura - jog.alturaAtual) / (FIS.altura - FIS.alturaAgachado),
       olharCima: jog.carro ? 0 : cam.pitch * (1 - pe), arremesso: Math.max(0, arr), giro: jog.escada || jog.carro ? 0 : jog.giro,
       escada: { peso: pe, vel: jog.escada ? jog.escada.vy : 0 },
-      caindo: !jog.escada && !pq.aberto && (jog.vel.y < -8 || jog.topoQueda - jog.pos.y > FIS.quedaSemDano),
+      caindo: !jog.carro && !jog.escada && !pq.aberto && (jog.vel.y < -8 || jog.topoQueda - jog.pos.y > FIS.quedaSemDano),
       planar: equip.costas === 'Paraquedas' && !jog.carro, paraquedas: pq.aberto ? 1 : 0,
-      pousoForte: jog.pousoForte, dano: jog.tDano,
+      // no carro, os movimentos de levar dano e de aterrissar (feitos para quem está em pé) tirariam o corpo do banco:
+      // no lugar deles, só um tranco do tronco e da cabeça
+      pousoForte: jog.carro ? -1 : jog.pousoForte, dano: jog.carro ? -1 : jog.tDano,
+      trancoCarro: jog.carro && jog.tranco ? jog.tranco : null,
     });
     return;
   }

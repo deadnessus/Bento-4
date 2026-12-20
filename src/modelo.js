@@ -87,7 +87,7 @@ export function carregarModelo(url, urlMovimentos, opcoes = {}) {
       };
       const api = {
         raiz: suporte, mixer, acoes, ossos, escala: esc, clipsBase: gltf.animations, quadrilRest,
-        atualizar: (dt, s) => { atualizar(dt, s, mixer, acoes, ossos, st); poseArma(s, ossos, comp, suporte, st); morteNoCarro(s, ossos, comp, suporte); },
+        atualizar: (dt, s) => { atualizar(dt, s, mixer, acoes, ossos, st); poseArma(s, ossos, comp, suporte, st); trancoNoCarro(s, ossos); morteNoCarro(s, ossos, comp, suporte); },
         // onde está a mão direita (e para onde ela aponta), no mundo
         maoD: () => wp(ossos.maoD),
         maoE: () => wp(ossos.maoE),
@@ -457,4 +457,12 @@ function morteNoCarro(s, ossos, comp, suporte) {
     const polo = wpos(braco).addScaledVector(esq, 0.3 * lado).addScaledVector(frente, -0.2); polo.y -= 0.3;
     ik(braco, antebraco, mao, alvo, polo, comp.a, comp.b, w);
   }
+}
+
+// ---------- batida no carro: o tronco e a cabeça vão para a frente e voltam (sem sair do banco)
+function trancoNoCarro(s, ossos) {
+  const T = s.trancoCarro; if (!T) return;
+  const w = Math.sin(Math.PI * Math.min(1, T.t / 0.6)) * T.forca;
+  if (ossos.coluna2) ossos.coluna2.rotation.x += 0.3 * w;
+  if (ossos.cabeca) ossos.cabeca.rotation.x += 0.35 * w;
 }
