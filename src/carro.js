@@ -4,7 +4,11 @@
 // - hatch: um carro compacto com medidas de um carro de verdade (4,3 m x 1,8 m x 1,58 m, 2,6 m entre os eixos).
 // - super: um superesportivo de motor central, inspirado nos carros esportivos (4,8 m x 2,0 m x 1,22 m), bem baixo,
 //   em cunha e com aerofólio, sem marca nem logotipo. É mais rápido e o motorista vai quase deitado.
+// - real: um carro esportivo realista feito por artista (modelos/carro-esportivo.glb, o "Car Concept" dos exemplos
+//   do glTF, de Eric Chadwick / Darmstadt Graphics Group, licença CC-BY 4.0), sem marca de fábrica. O motorista
+//   senta no meio, como nos carros de corrida.
 import * as THREE from 'three';
+import { GLTFLoader } from '../vendor/three-extras.min.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const TIPOS = {
@@ -20,6 +24,13 @@ export const TIPOS = {
     velMax: 42, velRe: 7, acel: 14, freio: 24, re: 6, arrasto: 1.4, curvaMax: 0.5,    // 42 m/s = 151 km/h
     assento: V(0.42, -0.22, -0.4), volante: V(0.42, 0.76, -0.16), pega: V(0.61, 0.77, -0.18),
     circulos: [-1.65, 0, 1.65], raio: 1.0, saida: 1.55, portaY: 0.7,
+  },
+  real: {
+    nome: 'carro esportivo', comp: 4.36, larg: 2.05, alto: 1.15, eixos: 2.8, roda: 0.384, rodaX: 0.98, larguraRoda: 0.28,
+    velMax: 46, velRe: 7, acel: 15, freio: 26, re: 6, arrasto: 1.3, curvaMax: 0.5,     // 46 m/s = 166 km/h
+    assento: V(0, -0.3, 0.6), volante: V(0, 0.655, 0.85), pega: V(0.19, 0.665, 0.83),
+    circulos: [-1.45, 0, 1.5], raio: 1.0, saida: 1.6, portaY: 0.7,
+    modelo: 'modelos/carro-esportivo.glb', deslocZ: -0.086, // o meio entre os eixos do modelo fica em z = 0,086
   },
 };
 const GRAVIDADE = 22;
@@ -133,10 +144,11 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
     b.position.set(x, y, z); b.castShadow = true; b.receiveShadow = true; grupo.add(b); return b;
   };
   const corpo = { hatch: corpoHatch, super: corpoSuper }[tipo];
-  corpo(C, caixa, mat, pintura, escuro, banco, grupo);
+  if (corpo) corpo(C, caixa, mat, pintura, escuro, banco, grupo);
   // volante (virado para o motorista) e a barra que vai até o painel
   const volante = new THREE.Group();
   volante.position.copy(VOLANTE); volante.rotation.x = -0.5; grupo.add(volante);
+  if (C.modelo) volante.visible = false; // o modelo já tem volante
   const aro = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.022, 8, 24), escuro); volante.add(aro);
   const raio1 = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.03, 0.02), escuro); volante.add(raio1);
   const miolo = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.06, 12), escuro);
@@ -144,6 +156,7 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
   // a coluna do volante desce até o painel
   const coluna1 = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.42, 8), escuro);
   coluna1.position.set(VOLANTE.x, VOLANTE.y - 0.09, VOLANTE.z + 0.18); coluna1.rotation.x = 2.04; grupo.add(coluna1);
+  if (C.modelo) coluna1.visible = false;
   // rodas: as da frente viram
   const rodas = [];
   const geoRoda = new THREE.CylinderGeometry(C.roda, C.roda, C.larguraRoda, 18); geoRoda.rotateZ(Math.PI / 2);
@@ -152,10 +165,13 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
   for (const [x, z] of [[C.rodaX, C.eixos / 2], [-C.rodaX, C.eixos / 2], [C.rodaX, -C.eixos / 2], [-C.rodaX, -C.eixos / 2]]) {
     const vira = new THREE.Group(); vira.position.set(x, C.roda, z); grupo.add(vira);
     const gira = new THREE.Group(); vira.add(gira);
-    const p = new THREE.Mesh(geoRoda, pneu); p.castShadow = true; gira.add(p);
-    gira.add(new THREE.Mesh(geoCalota, calota));
-    rodas.push({ vira, gira, frente: z > 0 });
+    if (!C.modelo) {
+      const p = new THREE.Mesh(geoRoda, pneu); p.castShadow = true; gira.add(p);
+      gira.add(new THREE.Mesh(geoCalota, calota));
+    }
+    rodas.push({ vira, gira, frente: z > 0, nome: 'Wheel' + (z > 0 ? 'Front' : 'Rear') + (x > 0 ? 'L' : 'R') });
   }
+  if (C.modelo) carregarCarroReal(C, grupo, rodas);
 
   // ---- estado
   const c = {
@@ -288,4 +304,36 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
     porta: () => grupo.localToWorld(new THREE.Vector3(C.larg / 2 + 0.05, C.portaY, ASSENTO.z)),
     centro: () => c.pos,
   };
+}
+
+// ---- carro feito por artista: carrega o arquivo e põe cada roda no lugar das rodas do jogo (para girar e virar)
+function carregarCarroReal(C, grupo, rodas) {
+  new GLTFLoader().load(C.modelo, (gltf) => {
+    const m = gltf.scene;
+    m.position.z = C.deslocZ;
+    m.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = true; o.receiveShadow = true;
+      const mt = o.material;
+      if (!mt) return;
+      // vidro: transparente simples (o vidro "de verdade" do arquivo pesa muito no celular)
+      if (mt.transmission > 0) { mt.transmission = 0; mt.transparent = true; mt.opacity = 0.28; mt.roughness = 0.05; mt.metalness = 0; mt.depthWrite = false; }
+      // lateral do pneu: sem as letras do arquivo
+      if (mt.name === 'Tireside') { mt.map = null; mt.color.set(0x1a1a1c); mt.needsUpdate = true; }
+    });
+    // tira os logotipos que vêm no arquivo (placa e emblema do volante)
+    for (const n of ['License_Plate', 'InteriorSteeringEmblem']) { const o = m.getObjectByName(n); if (o) o.visible = false; }
+    grupo.add(m);
+    grupo.updateMatrixWorld(true);
+    for (const w of rodas) {
+      const r = m.getObjectByName(w.nome); if (!r) continue;
+      // o centro da roda (no carro) vira o eixo onde ela gira; as pinças do freio não giram
+      const centro = new THREE.Box3().setFromObject(r.children.find((c) => /Rim$/.test(c.name)) || r).getCenter(new THREE.Vector3());
+      grupo.worldToLocal(centro);
+      w.vira.position.copy(centro);
+      w.vira.updateMatrixWorld(true);
+      // "attach" muda a peça de pai sem tirar ela do lugar
+      for (const c of [...r.children]) (/BrakePad$/.test(c.name) ? w.vira : w.gira).attach(c);
+    }
+  }, undefined, () => { /* sem o arquivo, o carro fica invisível: não acontece no jogo publicado */ });
 }

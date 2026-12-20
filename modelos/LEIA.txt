@@ -35,3 +35,10 @@ ferramentas/adaptar-movimentos.mjs (o passo a passo está no começo do arquivo)
 - O superesportivo (verde, ao lado do carro laranja) também é feito pelo próprio jogo (src/carro.js, tipo 'super'),
   inspirado nos carros esportivos de motor central, sem marca nem logotipo.
 Para conferir um movimento em foto: ferramentas/ver-movimentos.html?mov=EscadaSubir&t=0.5&lado=1
+
+carro-esportivo.glb: "Car Concept", dos exemplos oficiais do glTF (Khronos glTF-Sample-Assets),
+modelo e texturas de Eric Chadwick / Darmstadt Graphics Group GmbH, 2024, licença Creative Commons
+Atribuição 4.0 (CC-BY 4.0): https://creativecommons.org/licenses/by/4.0/
+Feito a partir de um carro em domínio público de "Unity Fan". Sem marca de fábrica; os logotipos do
+arquivo (placa e emblema do volante) ficam escondidos pelo jogo. O arquivo foi diminuído (texturas
+menores e malha simplificada) para carregar mais rápido.

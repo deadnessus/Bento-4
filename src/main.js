@@ -85,6 +85,7 @@ const chaoCarros = (x, z) => colina.altura(x, z);
 const carros = [
   criarCarro(cena, solidos, chaoCarros, { x: -6, z: 3, ang: 0 }, 'hatch'),
   criarCarro(cena, solidos, chaoCarros, { x: -6, z: -4.5, ang: 0 }, 'super'),
+  criarCarro(cena, solidos, chaoCarros, { x: -6, z: -12, ang: 0 }, 'real'),
 ];
 let carro = carros[0];   // o carro que está sendo dirigido (ou o último)
 const inimigo = criarInimigo(cena, { solidos, malhasSolidas, arena, som: (...a) => som(...a), mensagem: (...a) => mensagem(...a) });
