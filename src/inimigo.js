@@ -246,7 +246,7 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
     const Rl = n.rolar; // rolamento ao pousar de paraquedas (o mesmo do jogador)
     if (Rl) {
       Rl.t += dt;
-      if (Rl.t < 1.15) { preso = true; const v = 3.2 * Math.max(0.15, 1 - Rl.t / 1.15); n.vel.x = Math.sin(n.ang) * v; n.vel.z = Math.cos(n.ang) * v; }
+      if (Rl.t < 1.15) { preso = true; const v = Rl.v0 ? Rl.v0 * (1 - 0.55 * Rl.t / 1.15) : 3.2 * Math.max(0.15, 1 - Rl.t / 1.15); n.vel.x = Math.sin(n.ang) * v; n.vel.z = Math.cos(n.ang) * v; }
       if (Rl.t >= 1.75) n.rolar = null;
     }
     return preso;
@@ -319,11 +319,12 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
         if (dist > 20) { quer.copy(para).addScaledVector(lado, 0.4); correr = true; }
         else if (dist < 8) quer.copy(para).multiplyScalar(-1).addScaledVector(lado, 0.5);
         else quer.copy(lado);
-        // de vez em quando: correndo, desliza de joelhos; perto do jogador, dá um mortal para trás
+        // de vez em quando: correndo, desliza de joelhos ou dá uma cambalhota; perto do jogador, dá um mortal para trás
         n.tTruque -= dt;
-        if (n.tTruque <= 0 && n.noChao && !n.deslize && !n.mortal && n.recarga <= 0) {
+        if (n.tTruque <= 0 && n.noChao && !n.deslize && !n.mortal && !n.rolar && n.recarga <= 0) {
           const v = Math.hypot(n.vel.x, n.vel.z);
-          if (v > 5) { comecarDeslize(); n.tTruque = 3 + Math.random() * 4; }
+          if (v > 5 && Math.random() < 0.5) { comecarDeslize(); n.tTruque = 3 + Math.random() * 4; }
+          else if (v > 5) { n.rolar = { t: 0.1, v0: v }; n.deslize = null; som('pulo', 0.4); n.tTruque = 3 + Math.random() * 4; } // cambalhota para a frente
           else if (dist < 22 && Math.random() < 0.6) { comecarMortal(); n.tTruque = 3 + Math.random() * 4; }
           else { correr = true; n.tTruque = 0.5; }               // corre um pouco para poder deslizar
         }

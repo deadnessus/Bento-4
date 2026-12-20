@@ -56,6 +56,69 @@ function texturaRipstop() {
 
 const mat = (cor, extra = {}) => new THREE.MeshStandardMaterial({ color: cor, roughness: 0.85, ...extra });
 
+// tecido cordura: a trama grossa com a costura em volta (cada face da caixa recebe a textura inteira)
+function texturaCordura(cor, debrum) {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = cor; g.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y += 2) for (let x = (y / 2) % 2 ? 0 : 2; x < 256; x += 4) {
+    g.fillStyle = `rgba(255,255,255,${0.025 + Math.random() * 0.035})`; g.fillRect(x, y, 2, 1);
+  }
+  for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.12})`; g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); }
+  if (debrum) { g.strokeStyle = debrum; g.lineWidth = 14; g.strokeRect(0, 0, 256, 256); }
+  g.strokeStyle = 'rgba(210,210,200,0.55)'; g.lineWidth = 1.5; g.setLineDash([5, 4]); // costura
+  g.strokeRect(debrum ? 16 : 9, debrum ? 16 : 9, 256 - (debrum ? 32 : 18), 256 - (debrum ? 32 : 18));
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+function criarMochila() {
+  const m = new THREE.Group();
+  const corpoTex = texturaCordura('#1b1c1f', '#1d2f5e'), abaTex = texturaCordura('#202226', '#1d2f5e'), lisoTex = texturaCordura('#18191c', null);
+  const corpoM = mat(0xffffff, { map: corpoTex, roughness: 0.9 }), abaM = mat(0xffffff, { map: abaTex, roughness: 0.9 }), lisoM = mat(0xffffff, { map: lisoTex, roughness: 0.92 });
+  const fita = mat(0x121315, { roughness: 0.8 }), metal = mat(0xc4c8cc, { metalness: 0.9, roughness: 0.3 });
+  const caixa = (lx, ly, lz, r, material, x, y, z) => {
+    const o = new THREE.Mesh(redondo(new THREE.BoxGeometry(lx, ly, lz, 4, 4, 3), r), material);
+    o.position.set(x, y, z); o.castShadow = true; m.add(o); return o;
+  };
+  // o corpo: um pouco mais largo em cima (o reserva) e afinando para baixo (o principal)
+  const corpo = caixa(0.37, 0.52, 0.17, 0.06, corpoM, 0, 0, -0.09);
+  const p = corpo.geometry.attributes.position;
+  for (let i = 0; i < p.count; i++) { const k = 1 - Math.max(0, -p.getY(i)) * 0.25; p.setX(i, p.getX(i) * k); }
+  corpo.geometry.computeVertexNormals();
+  // as abas do reserva (em cima), com a aba do pino
+  caixa(0.35, 0.17, 0.035, 0.03, abaM, 0, 0.165, -0.185);
+  caixa(0.11, 0.07, 0.018, 0.012, lisoM, 0, 0.13, -0.206);
+  // as 4 abas do principal, fechando no meio, e a aba do pino do principal
+  caixa(0.17, 0.25, 0.03, 0.025, abaM, -0.085, -0.1, -0.183).rotation.y = 0.06;
+  caixa(0.17, 0.25, 0.03, 0.025, abaM, 0.085, -0.1, -0.183).rotation.y = -0.06;
+  caixa(0.33, 0.06, 0.03, 0.02, abaM, 0, 0.03, -0.19);
+  caixa(0.3, 0.06, 0.03, 0.02, abaM, 0, -0.225, -0.188);
+  caixa(0.09, 0.09, 0.016, 0.012, lisoM, 0, -0.08, -0.205);
+  const ilhos = new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.0035, 6, 14), metal); ilhos.position.set(0, -0.06, -0.214); m.add(ilhos);
+  // a "bridle" (a fita que liga o piloto ao pino) descendo até a bolsinha do fundo
+  const curva = new THREE.CatmullRomCurve3([new THREE.Vector3(0, -0.07, -0.214), new THREE.Vector3(0.05, -0.15, -0.21), new THREE.Vector3(0.1, -0.24, -0.2), new THREE.Vector3(0.12, -0.27, -0.16)]);
+  m.add(new THREE.Mesh(new THREE.TubeGeometry(curva, 12, 0.004, 5), mat(0xd9d2bd, { roughness: 0.8 })));
+  // a bolsinha do piloto no fundo (de elástico) e o puxador ("hacky") para fora, à direita
+  caixa(0.2, 0.045, 0.09, 0.02, lisoM, 0.04, -0.285, -0.11);
+  const cabo = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.06, 6), fita); cabo.rotation.z = Math.PI / 2; cabo.position.set(0.17, -0.29, -0.11); m.add(cabo);
+  const puxador = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.03, 4, 10), mat(0xd8a21c, { roughness: 0.5 }));
+  puxador.rotation.z = Math.PI / 2; puxador.position.set(0.215, -0.29, -0.11); m.add(puxador);
+  // o arnês: as fitas dos ombros (a "canga") e as capas dos tirantes, por cima dos ombros
+  for (const s of [-1, 1]) {
+    caixa(0.075, 0.035, 0.2, 0.015, corpoM, s * 0.135, 0.275, 0.0).rotation.x = -0.25;   // capa do tirante
+    caixa(0.045, 0.012, 0.16, 0.004, fita, s * 0.13, 0.255, 0.1).rotation.x = 0.55;       // fita descendo na frente
+    caixa(0.045, 0.5, 0.012, 0.004, fita, s * 0.12, -0.02, 0.003);                        // fita encostada nas costas
+    const argola = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.004, 6, 14), metal);
+    argola.position.set(s * 0.13, 0.2, 0.15); argola.rotation.y = Math.PI / 2; m.add(argola); // anéis na frente dos ombros
+  }
+  caixa(0.3, 0.05, 0.02, 0.006, fita, 0, -0.27, 0.0);                                    // a fita da cintura
+  // uma etiqueta com o desenho do paraquedas, costurada na aba do reserva
+  const tex = new THREE.CanvasTexture(desenharParaquedas(128)); tex.colorSpace = THREE.SRGBColorSpace;
+  const emblema = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.09), mat(0xffffff, { map: tex }));
+  emblema.position.set(0.11, 0.18, -0.204); emblema.rotation.y = Math.PI; m.add(emblema);
+  return m;
+}
+
 // medidas do pano (em metros): parecidas com um paraquedas de 190 pés quadrados
 const CELULAS = 9, ENV = 7.4, CORDA = 2.7, ESPESSURA = 0.16, RAIO_ARCO = 7.5;
 const SUB = 6, NC = 18;          // divisões em cada célula e ao longo da corda do perfil
@@ -130,28 +193,10 @@ function geometriaNervuras() {
 }
 
 export function criarParaquedas(cena) {
-  // ---- mochila (o "container" do paraquedista, presa às costas)
-  const mochila = new THREE.Group();
-  const preto = mat(0x1f2124, { roughness: 0.75 }), cinza = mat(0x3a3e42, { roughness: 0.7 });
-  const corpo = new THREE.Mesh(redondo(new THREE.BoxGeometry(0.36, 0.5, 0.17, 3, 4, 2), 0.05), preto);
-  corpo.position.z = -0.085; corpo.castShadow = true; mochila.add(corpo);
-  const tampa = new THREE.Mesh(redondo(new THREE.BoxGeometry(0.34, 0.16, 0.06, 2, 2, 1), 0.02), cinza); // aba do reserva, em cima
-  tampa.position.set(0, 0.17, -0.175); mochila.add(tampa);
-  const aba = new THREE.Mesh(redondo(new THREE.BoxGeometry(0.32, 0.26, 0.04, 2, 2, 1), 0.02), cinza); // aba do principal, embaixo
-  aba.position.set(0, -0.1, -0.175); mochila.add(aba);
-  const tex = new THREE.CanvasTexture(desenharParaquedas(128)); tex.colorSpace = THREE.SRGBColorSpace;
-  const emblema = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.16), mat(0xffffff, { map: tex }));
-  emblema.position.set(0, -0.1, -0.197); emblema.rotation.y = Math.PI; mochila.add(emblema);
-  for (const x of [-0.11, 0.11]) { // alças e tirantes dobrados nos ombros
-    const alca = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.52, 0.018), mat(0x15171a));
-    alca.position.set(x, 0, 0.004); mochila.add(alca);
-    const ombro = new THREE.Mesh(redondo(new THREE.BoxGeometry(0.06, 0.05, 0.1), 0.015), cinza);
-    ombro.position.set(x * 1.3, 0.25, -0.03); mochila.add(ombro);
-  }
-  const puxador = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), mat(0xd8a21c, { roughness: 0.5 })); // o "hacky" do piloto, embaixo
-  puxador.position.set(0.12, -0.27, -0.12); mochila.add(puxador);
-  const pino = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.005, 6, 12), mat(0xb8bcc0, { metalness: 0.8, roughness: 0.3 }));
-  pino.position.set(0.0, 0.03, -0.2); mochila.add(pino);
+  // ---- mochila: o "container" do paraquedista (como os de verdade: reserva em cima, principal
+  // embaixo fechado por 4 abas com o pino, a bolsinha do piloto com o puxador no fundo, as capas
+  // dos tirantes nos ombros e o arnês). Tecido cordura preto com debrum azul.
+  const mochila = criarMochila();
   mochila.visible = false;
   cena.add(mochila);
 

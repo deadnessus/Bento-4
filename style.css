@@ -118,3 +118,7 @@ select { font: inherit; color: #1b1712; background: #ffe9c2; border: 2px solid #
 #aviso-morte[hidden] { display: none; }
 #aviso-morte small { font-size: 18px; color: #ffe9c2; }
 @keyframes escurece { 0% { background: rgba(20, 0, 0, 0); } 60% { background: rgba(20, 0, 0, .45); } 100% { background: rgba(0, 0, 0, .95); } }
+
+/* a dica da cambalhota, embaixo da mira, enquanto corre */
+#dica-cambalhota { position: absolute; left: 50%; top: calc(50% + 46px); transform: translateX(-50%); padding: 4px 10px; border-radius: 6px; background: rgba(20, 16, 12, 0.6); color: #ffd58a; font-size: 13px; pointer-events: none; }
+body.toque #dica-cambalhota { display: none; }
