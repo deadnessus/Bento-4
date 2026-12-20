@@ -1,35 +1,31 @@
-// Carro para dirigir: um carro compacto (tipo hatch), feito de caixas, sempre com as janelas abertas
-// (sem vidro dos lados: dá para atirar para fora). Medidas de um carro de verdade:
-// 4,3 m de comprimento, 1,8 m de largura, 1,58 m de altura, 2,6 m entre os eixos e rodas de 0,33 m.
-// O motorista senta do lado esquerdo. No carro, +z é a frente e +x é a esquerda.
+// Carros para dirigir, feitos de caixas pelo próprio jogo, sempre com as janelas abertas
+// (sem vidro dos lados: dá para atirar para fora). No carro, +z é a frente e +x é a esquerda;
+// o motorista senta do lado esquerdo.
+// - hatch: um carro compacto com medidas de um carro de verdade (4,3 m x 1,8 m x 1,58 m, 2,6 m entre os eixos).
+// - super: um superesportivo de motor central, inspirado nos carros esportivos (4,8 m x 2,0 m x 1,22 m), bem baixo,
+//   em cunha e com aerofólio, sem marca nem logotipo. É mais rápido e o motorista vai quase deitado.
 import * as THREE from 'three';
 
-export const CARRO = {
-  comp: 4.3, larg: 1.8, alto: 1.58, eixos: 2.6, roda: 0.33,
-  velMax: 24, velRe: 6,          // m/s (24 m/s = 86 km/h)
-  acel: 8, freio: 16, re: 5,     // m/s²
-  arrasto: 1.6, curvaMax: 0.55,  // freio do ar e do chão; quanto as rodas viram (rad)
-  gravidade: 22,
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+export const TIPOS = {
+  hatch: {
+    nome: 'carro', comp: 4.3, larg: 1.8, alto: 1.58, eixos: 2.6, roda: 0.33, rodaX: 0.84, larguraRoda: 0.24,
+    velMax: 24, velRe: 6, acel: 8, freio: 16, re: 5, arrasto: 1.6, curvaMax: 0.55, // m/s e m/s² (24 m/s = 86 km/h)
+    // onde fica o personagem sentado (a origem dele, perto do chão do carro), o volante e a mão esquerda no volante
+    assento: V(0.38, 0.1, -0.15), volante: V(0.38, 1.08, 0.09), pega: V(0.57, 1.09, 0.07),
+    circulos: [-1.45, 0, 1.45], raio: 0.9, saida: 1.45, portaY: 1,
+  },
+  super: {
+    nome: 'superesportivo', comp: 4.8, larg: 2.0, alto: 1.22, eixos: 2.7, roda: 0.36, rodaX: 0.9, larguraRoda: 0.32,
+    velMax: 42, velRe: 7, acel: 14, freio: 24, re: 6, arrasto: 1.4, curvaMax: 0.5,    // 42 m/s = 151 km/h
+    assento: V(0.42, -0.22, -0.4), volante: V(0.42, 0.76, -0.16), pega: V(0.61, 0.77, -0.18),
+    circulos: [-1.65, 0, 1.65], raio: 1.0, saida: 1.55, portaY: 0.7,
+  },
 };
-// onde fica o personagem sentado (a origem do personagem, perto do chão do carro) e o volante
-const ASSENTO = new THREE.Vector3(0.38, 0.1, -0.15);
-const VOLANTE = new THREE.Vector3(0.38, 1.08, 0.09);
-const PEGA_ESQUERDA = new THREE.Vector3(0.57, 1.09, 0.07); // onde a mão esquerda segura o volante
-// círculos que batem nas coisas (ao longo do comprimento)
-const CIRCULOS = [-1.45, 0, 1.45], RAIO = 0.9;
+const GRAVIDADE = 22;
 
-export function criarCarro(cena, solidos, chao, inicio) {
-  const C = CARRO;
-  const grupo = new THREE.Group(); grupo.rotation.order = 'YXZ';
-  cena.add(grupo);
-  const mat = (cor, extra = {}) => new THREE.MeshStandardMaterial({ color: cor, roughness: 0.55, metalness: 0.1, ...extra });
-  const pintura = mat(0xe8a020, { roughness: 0.35, metalness: 0.35 });
-  const escuro = mat(0x24262b, { roughness: 0.8 });
-  const banco = mat(0x3a3f4a, { roughness: 0.9 });
-  const caixa = (lx, ly, lz, x, y, z, m = pintura) => {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(lx, ly, lz), m);
-    b.position.set(x, y, z); b.castShadow = true; b.receiveShadow = true; grupo.add(b); return b;
-  };
+// ---- a carroceria de cada tipo
+function corpoHatch(C, caixa, mat, pintura, escuro, banco, grupo) {
   const meia = C.larg / 2;
   // embaixo: o chão do carro e as saias
   caixa(C.larg - 0.1, 0.1, 2.5, 0, 0.17, -0.2, escuro);
@@ -67,6 +63,77 @@ export function criarCarro(cena, solidos, chao, inicio) {
   }
   caixa(C.larg - 0.2, 0.14, 0.5, 0, 0.6, -1.2, banco);
   caixa(C.larg - 0.2, 0.55, 0.12, 0, 0.92, -1.48, banco);
+  // faróis e lanternas
+  const farol = mat(0xfff4cc, { emissive: 0xfff0b0, emissiveIntensity: 0.8 });
+  const lanterna = mat(0x8a1010, { emissive: 0xff2010, emissiveIntensity: 0.3 });
+  for (const s of [1, -1]) {
+    caixa(0.32, 0.12, 0.04, s * 0.62, 0.82, 2.16, farol);
+    caixa(0.3, 0.14, 0.04, s * 0.65, 0.86, -2.16, lanterna);
+  }
+}
+
+function corpoSuper(C, caixa, mat, pintura, escuro, banco, grupo) {
+  const meia = C.larg / 2;
+  // peça em cunha: um perfil de lado (z, y) esticado na largura
+  const cunha = (pontos, largura, x, m = pintura) => {
+    const forma = new THREE.Shape(pontos.map(([z, y]) => new THREE.Vector2(z, y)));
+    const geo = new THREE.ExtrudeGeometry(forma, { depth: largura, bevelEnabled: false });
+    geo.rotateY(-Math.PI / 2); geo.translate(x + largura / 2, 0, 0); // o perfil vira o lado do carro
+    const malha = new THREE.Mesh(geo, m); malha.castShadow = malha.receiveShadow = true; grupo.add(malha); return malha;
+  };
+  // frente baixa e comprida (o bico quase no chão) e a traseira com o motor
+  cunha([[0.7, 0.1], [2.3, 0.1], [2.42, 0.22], [2.36, 0.4], [0.7, 0.72]], C.larg, 0);
+  cunha([[-2.42, 0.12], [-0.95, 0.12], [-0.95, C.alto], [-1.35, C.alto - 0.02], [-2.38, 0.9], [-2.45, 0.55]], C.larg, 0);
+  // o chão bem baixo e as portas, com a janela grande
+  caixa(C.larg - 0.08, 0.1, 1.7, 0, 0.08, -0.12, escuro);
+  for (const s of [1, -1]) {
+    cunha([[-0.95, 0.1], [0.7, 0.1], [0.7, 0.7], [-0.95, 0.62]], 0.08, s * (meia - 0.04));
+    caixa(0.06, 0.3, 0.42, s * (meia + 0.005), 0.55, -1.2, escuro);   // entrada de ar atrás da porta
+  }
+  // painel, vidro da frente bem deitado, colunas e teto
+  caixa(C.larg - 0.2, 0.18, 0.4, 0, 0.6, 0.5, escuro);
+  const vidro = new THREE.MeshStandardMaterial({ color: 0x9fc7e0, transparent: true, opacity: 0.25, roughness: 0.05, metalness: 0.2, depthWrite: false, side: THREE.DoubleSide });
+  const z0 = 0.72, y0 = 0.72, z1 = -0.2, y1 = C.alto - 0.03, len = Math.hypot(z0 - z1, y1 - y0);
+  const parabrisa = new THREE.Mesh(new THREE.PlaneGeometry(C.larg - 0.24, len), vidro);
+  parabrisa.position.set(0, (y0 + y1) / 2, (z0 + z1) / 2); parabrisa.rotation.x = -Math.atan2(z0 - z1, y1 - y0); grupo.add(parabrisa);
+  for (const s of [1, -1]) {
+    const b = caixa(0.07, len, 0.08, s * (meia - 0.12), (y0 + y1) / 2, (z0 + z1) / 2);
+    b.rotation.x = -Math.atan2(z0 - z1, y1 - y0);
+  }
+  caixa(C.larg - 0.22, 0.05, 0.78, 0, C.alto - 0.025, -0.58);         // teto
+  // bancos baixos, quase deitados
+  for (const x of [0.42, -0.42]) {
+    caixa(0.5, 0.1, 0.5, x, 0.3, -0.45, banco);
+    const encosto = caixa(0.5, 0.62, 0.1, x, 0.62, -0.78, banco); encosto.rotation.x = -0.35;
+  }
+  // aerofólio atrás
+  caixa(C.larg - 0.1, 0.05, 0.32, 0, 1.08, -2.2, escuro);
+  for (const s of [1, -1]) caixa(0.05, 0.22, 0.12, s * 0.55, 0.96, -2.12, escuro);
+  // faróis finos e lanternas
+  const farol = mat(0xfff4cc, { emissive: 0xfff0b0, emissiveIntensity: 0.9 });
+  const lanterna = mat(0x8a1010, { emissive: 0xff2010, emissiveIntensity: 0.4 });
+  for (const s of [1, -1]) {
+    const f = caixa(0.42, 0.05, 0.25, s * 0.66, 0.4, 2.2, farol); f.rotation.x = 0.35;
+    caixa(0.5, 0.06, 0.04, s * 0.6, 0.78, -2.41, lanterna);
+  }
+  caixa(C.larg - 0.3, 0.12, 0.05, 0, 0.32, -2.43, escuro);         // saída de ar de trás
+}
+
+export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
+  const C = TIPOS[tipo];
+  const ASSENTO = C.assento, VOLANTE = C.volante, PEGA_ESQUERDA = C.pega, CIRCULOS = C.circulos, RAIO = C.raio;
+  const grupo = new THREE.Group(); grupo.rotation.order = 'YXZ';
+  cena.add(grupo);
+  const mat = (cor, extra = {}) => new THREE.MeshStandardMaterial({ color: cor, roughness: 0.55, metalness: 0.1, ...extra });
+  const pintura = tipo === 'super' ? mat(0x8ad615, { roughness: 0.25, metalness: 0.45 }) : mat(0xe8a020, { roughness: 0.35, metalness: 0.35 });
+  const escuro = mat(0x24262b, { roughness: 0.8 });
+  const banco = mat(0x3a3f4a, { roughness: 0.9 });
+  const caixa = (lx, ly, lz, x, y, z, m = pintura) => {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(lx, ly, lz), m);
+    b.position.set(x, y, z); b.castShadow = true; b.receiveShadow = true; grupo.add(b); return b;
+  };
+  const corpo = { hatch: corpoHatch, super: corpoSuper }[tipo];
+  corpo(C, caixa, mat, pintura, escuro, banco, grupo);
   // volante (virado para o motorista) e a barra que vai até o painel
   const volante = new THREE.Group();
   volante.position.copy(VOLANTE); volante.rotation.x = -0.5; grupo.add(volante);
@@ -77,19 +144,12 @@ export function criarCarro(cena, solidos, chao, inicio) {
   // a coluna do volante desce até o painel
   const coluna1 = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.42, 8), escuro);
   coluna1.position.set(VOLANTE.x, VOLANTE.y - 0.09, VOLANTE.z + 0.18); coluna1.rotation.x = 2.04; grupo.add(coluna1);
-  // faróis e lanternas
-  const farol = mat(0xfff4cc, { emissive: 0xfff0b0, emissiveIntensity: 0.8 });
-  const lanterna = mat(0x8a1010, { emissive: 0xff2010, emissiveIntensity: 0.3 });
-  for (const s of [1, -1]) {
-    caixa(0.32, 0.12, 0.04, s * 0.62, 0.82, 2.16, farol);
-    caixa(0.3, 0.14, 0.04, s * 0.65, 0.86, -2.16, lanterna);
-  }
   // rodas: as da frente viram
   const rodas = [];
-  const geoRoda = new THREE.CylinderGeometry(C.roda, C.roda, 0.24, 18); geoRoda.rotateZ(Math.PI / 2);
-  const geoCalota = new THREE.CylinderGeometry(C.roda * 0.55, C.roda * 0.55, 0.25, 6); geoCalota.rotateZ(Math.PI / 2);
-  const pneu = mat(0x15161a, { roughness: 0.95 }), calota = mat(0xb8bcc4, { metalness: 0.7, roughness: 0.3 });
-  for (const [x, z] of [[0.84, C.eixos / 2], [-0.84, C.eixos / 2], [0.84, -C.eixos / 2], [-0.84, -C.eixos / 2]]) {
+  const geoRoda = new THREE.CylinderGeometry(C.roda, C.roda, C.larguraRoda, 18); geoRoda.rotateZ(Math.PI / 2);
+  const geoCalota = new THREE.CylinderGeometry(C.roda * 0.6, C.roda * 0.6, C.larguraRoda + 0.01, tipo === 'super' ? 5 : 6); geoCalota.rotateZ(Math.PI / 2);
+  const pneu = mat(0x15161a, { roughness: 0.95 }), calota = tipo === 'super' ? mat(0x2a2c30, { metalness: 0.8, roughness: 0.3 }) : mat(0xb8bcc4, { metalness: 0.7, roughness: 0.3 });
+  for (const [x, z] of [[C.rodaX, C.eixos / 2], [-C.rodaX, C.eixos / 2], [C.rodaX, -C.eixos / 2], [-C.rodaX, -C.eixos / 2]]) {
     const vira = new THREE.Group(); vira.position.set(x, C.roda, z); grupo.add(vira);
     const gira = new THREE.Group(); vira.add(gira);
     const p = new THREE.Mesh(geoRoda, pneu); p.castShadow = true; gira.add(p);
@@ -181,7 +241,7 @@ export function criarCarro(cena, solidos, chao, inicio) {
     const hC = Math.max((hF + hT) / 2, chaoEm(c.pos.x, c.pos.z, c.pos.y));
     if (c.noChao && hC < c.pos.y - 0.5) { c.noChao = false; c.vy = 0; c.topoQueda = c.pos.y; }
     if (!c.noChao) {
-      c.vy -= C.gravidade * dt; c.pos.y += c.vy * dt;
+      c.vy -= GRAVIDADE * dt; c.pos.y += c.vy * dt;
       if (c.pos.y <= hC) {
         const altura = c.topoQueda - hC;
         c.pos.y = hC; c.vy = 0; c.noChao = true;
@@ -205,7 +265,7 @@ export function criarCarro(cena, solidos, chao, inicio) {
 
   const _v = new THREE.Vector3();
   return {
-    estado: c, grupo,
+    estado: c, grupo, nome: C.nome, inicio,
     atualizar,
     reiniciar(p) {
       c.pos.set(p.x, 0, p.z); c.ang = p.ang || 0; c.vel = 0; c.vy = 0; c.curva = 0; c.noChao = true; c.motorista = false;
@@ -217,15 +277,15 @@ export function criarCarro(cena, solidos, chao, inicio) {
     pegaVolante: () => grupo.localToWorld(PEGA_ESQUERDA.clone()),
     // onde o personagem sai: pela porta do motorista; se tiver parede, pelo outro lado ou por cima
     lugarDeSaida(livre) {
-      for (const lado of [1.45, -1.45]) {
-        const p = grupo.localToWorld(new THREE.Vector3(lado, 0, -0.15));
+      for (const lado of [C.saida, -C.saida]) {
+        const p = grupo.localToWorld(new THREE.Vector3(lado, 0, ASSENTO.z));
         p.y = chaoEm(p.x, p.z, c.pos.y + 0.5);
         if (livre(p)) return p;
       }
-      return c.pos.clone().setY(c.pos.y + C.alto + 0.05);
+      return c.pos.clone().setY(c.pos.y + C.alto + 0.05); // sem lugar dos lados: sai por cima
     },
     // ponto perto da porta do motorista (para o botão de entrar)
-    porta: () => grupo.localToWorld(new THREE.Vector3(0.95, 1, -0.15)),
+    porta: () => grupo.localToWorld(new THREE.Vector3(C.larg / 2 + 0.05, C.portaY, ASSENTO.z)),
     centro: () => c.pos,
   };
 }

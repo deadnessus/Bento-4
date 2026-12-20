@@ -32,4 +32,6 @@ ferramentas/adaptar-movimentos.mjs (o passo a passo está no começo do arquivo)
   presa no volante, o corpo inclina para a janela e o jogo estica o braço direito na direção da mira
   (src/modelo.js, poseUmaMao). O carro é feito pelo próprio jogo (src/carro.js), com medidas de um carro
   compacto de verdade.
+- O superesportivo (verde, ao lado do carro laranja) também é feito pelo próprio jogo (src/carro.js, tipo 'super'),
+  inspirado nos carros esportivos de motor central, sem marca nem logotipo.
 Para conferir um movimento em foto: ferramentas/ver-movimentos.html?mov=EscadaSubir&t=0.5&lado=1

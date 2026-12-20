@@ -80,9 +80,13 @@ const arena = criarArena(cena, solidos, malhasSolidas);
 // colina torta e escorregador, para deslizar ganhando velocidade na descida
 const colina = criarColina(cena, solidos, malhasSolidas);
 const escadas = torre.escadas.concat(arena.escadas, colina.escadas);
-// o carro: perto do começo, com a porta do motorista virada para quem chega
-const INICIO_CARRO = { x: -6, z: 3, ang: 0 };
-const carro = criarCarro(cena, solidos, (x, z) => colina.altura(x, z), INICIO_CARRO);
+// os carros: perto do começo, com a porta do motorista virada para quem chega
+const chaoCarros = (x, z) => colina.altura(x, z);
+const carros = [
+  criarCarro(cena, solidos, chaoCarros, { x: -6, z: 3, ang: 0 }, 'hatch'),
+  criarCarro(cena, solidos, chaoCarros, { x: -6, z: -4.5, ang: 0 }, 'super'),
+];
+let carro = carros[0];   // o carro que está sendo dirigido (ou o último)
 const inimigo = criarInimigo(cena, { solidos, malhasSolidas, arena, som: (...a) => som(...a), mensagem: (...a) => mensagem(...a) });
 const placar = { voce: 0, inimigo: 0 };
 inimigo.aoMorrer = () => { placar.voce++; mensagem('Você derrubou o inimigo! Ele volta em alguns segundos.', 3500); };
@@ -90,7 +94,7 @@ inimigo.aoMorrer = () => { placar.voce++; mensagem('Você derrubou o inimigo! El
 const acertaveis = alvos.acertaveis.concat(torre.malhas, arena.malhas, colina.malhas, canhao.acertaveis, inimigo.acertaveis);
 const arma = criarArma(cena, camera, { acertaveis, acertar: (h, d) => inimigo.acertar(h) || canhao.acertar(h) || alvos.acertar(h, d), som: (...a) => som(...a), aoAcertar: (r) => mostrarAcerto(r) });
 const interativos = [];    // caixas, placas
-interativos.push({ tipo: 'carro', get pos() { return carro.porta(); }, texto: () => 'Entrar no carro', agir: () => entrarNoCarro() });
+for (const c of carros) interativos.push({ tipo: 'carro', get pos() { return c.porta(); }, texto: () => 'Entrar no ' + c.nome, agir: () => entrarNoCarro(c) });
 const mat = (cor, rough = 0.9, metal = 0) => new THREE.MeshStandardMaterial({ color: cor, roughness: rough, metalness: metal });
 
 // ---------------------------------------------------------------- Coisas para interagir
@@ -725,7 +729,7 @@ function reiniciarJogo() {
   for (const it of interativos) if (it.tipo === 'caixa') { it.aberta = false; it.abrir = 0; it.dobra.rotation.x = 0; }
   inimigo.reiniciar();
   if (jog.carro) sairDoCarro();
-  carro.reiniciar(INICIO_CARRO);
+  for (const c of carros) c.reiniciar(c.inicio);
   boneco.raiz.rotation.x = 0; boneco.raiz.rotation.z = 0;
   $('aviso-morte').hidden = true;
   mensagem('Você voltou para o começo. O jogo recomeçou!', 3500);
@@ -739,16 +743,22 @@ function aterrissou(altura) {
 }
 
 // ---------------------------------------------------------------- Carro
-function entrarNoCarro() {
-  if (jog.carro || jog.morto >= 0 || jog.escada || jog.mortal || pq.aberto || !jog.noChao) return;
-  jog.carro = true; carro.estado.motorista = true;
+function entrarNoCarro(c = carroPerto()) {
+  if (!c || jog.carro || jog.morto >= 0 || jog.escada || jog.mortal || pq.aberto || !jog.noChao) return;
+  carro = c; jog.carro = true; carro.estado.motorista = true;
   Object.assign(jog, { agachado: false, alturaAtual: FIS.altura, correndo: false, deslize: null, tCarro: 0, semOlhar: 0 });
   jog.vel.set(0, 0, 0);
   cam.yaw = carro.estado.ang + Math.PI; cam.pitch = -0.15; // câmera atrás do carro
   if (cam.pivo) cam.pivo.copy(carro.centro()).setY(carro.centro().y + 1.9);
   som('abrir', 0.5);
-  mensagem(ehToque ? 'No carro! Acelerar anda, o círculo vira e, puxado para trás, freia e dá ré. Atirar: atira pela janela.'
-    : 'No carro! W ou Acelerar anda · S freia e dá ré · A e D viram · Espaço: freio de mão · E: sair', 5000);
+  mensagem(ehToque ? 'No ' + carro.nome + '! Acelerar anda, o círculo vira e, puxado para trás, freia e dá ré. Atirar: atira pela janela.'
+    : 'No ' + carro.nome + '! W ou Acelerar anda · S freia e dá ré · A e D viram · Espaço: freio de mão · E: sair', 5000);
+}
+// o carro com a porta do motorista mais perto (até 2,6 m)
+function carroPerto() {
+  let melhor = null, d = 2.6;
+  for (const c of carros) { const dc = jog.pos.distanceTo(c.porta()); if (dc < d) { d = dc; melhor = c; } }
+  return melhor;
 }
 function sairDoCarro() {
   if (!jog.carro) return;
@@ -1120,8 +1130,9 @@ function atualizarHUD() {
     $('placar').textContent = 'Você ' + placar.voce + ' × ' + placar.inimigo + ' Inimigo';
   }
   // carro: o botão de entrar aparece quando encosta nele; dentro, os botões de sair e de acelerar e a velocidade
-  const pertoCarro = !jog.carro && jog.morto < 0 && !jog.escada && jog.pos.distanceTo(carro.porta()) < 2.6;
+  const perto = !jog.carro && jog.morto < 0 && !jog.escada ? carroPerto() : null, pertoCarro = !!perto;
   const be = $('btn-carro');
+  if (perto) be.firstChild.textContent = 'Entrar no ' + perto.nome;
   if (be.hidden === pertoCarro) be.hidden = !pertoCarro;
   for (const id of ['btn-sair-carro', 'btn-acelerar', 'velocimetro']) if ($(id).hidden === jog.carro) $(id).hidden = !jog.carro;
   $('toque').classList.toggle('no-carro', jog.carro);
@@ -1252,7 +1263,7 @@ $('btn-sair').onclick = sair;
 $('btn-pausar').onclick = pausar;
 $('btn-fechar-mochila').onclick = fecharMochila;
 $('btn-paraquedas').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); abrirParaquedas(true); });
-$('btn-carro').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); entrarNoCarro(); });
+$('btn-carro').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); entrarNoCarro(carroPerto()); });
 $('btn-sair-carro').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); sairDoCarro(); });
 { // acelerar: enquanto o dedo (ou o mouse) estiver apertando
   const ba = $('btn-acelerar');
@@ -1306,7 +1317,7 @@ function quadro(agora) {
   if (estado === 'jogando') {
     lerTeclado();
     fisica(dt);
-    if (!jog.carro) carro.atualizar(dt, { acel: 0, virar: 0 }); // sem motorista, o carro freia sozinho
+    for (const c of carros) if (!(jog.carro && c === carro)) c.atualizar(dt, { acel: 0, virar: 0 }); // sem motorista, o carro freia sozinho
     procurarInterativo();
     sonsDePasso();
   }
@@ -1341,4 +1352,4 @@ function quadro(agora) {
 requestAnimationFrame(quadro);
 
 // para testes automáticos
-window.__ermo = { jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, torre, tomarDano, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, placar, colina, carro, entrarNoCarro, sairDoCarro };
+window.__ermo = { jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, torre, tomarDano, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, placar, colina, carros, get carro() { return carro; }, entrarNoCarro, sairDoCarro };
