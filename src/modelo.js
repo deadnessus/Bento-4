@@ -87,7 +87,7 @@ export function carregarModelo(url, urlMovimentos, opcoes = {}) {
       };
       const api = {
         raiz: suporte, mixer, acoes, ossos, escala: esc, clipsBase: gltf.animations, quadrilRest,
-        atualizar: (dt, s) => { atualizar(dt, s, mixer, acoes, ossos, st); poseArma(s, ossos, comp, suporte, st); },
+        atualizar: (dt, s) => { atualizar(dt, s, mixer, acoes, ossos, st); poseArma(s, ossos, comp, suporte, st); morteNoCarro(s, ossos, comp, suporte); },
         // onde está a mão direita (e para onde ela aponta), no mundo
         maoD: () => wp(ossos.maoD),
         maoE: () => wp(ossos.maoE),
@@ -124,7 +124,7 @@ export function carregarModelo(url, urlMovimentos, opcoes = {}) {
 // (um "st" para cada personagem: o jogador e o inimigo)
 const novoEstado = () => ({ fase: 0, faseAg: 0, ar: 0, incl: 0, costas: 0, quadril: 0, noChao: true, tAr: 0, pouso: 9, forcaPouso: 0, queda: 0, faseEsc: 0, mexendoEsc: 0, planar: 0, pq: 0, sair: 0, pesoArma: 0, pesoUmaMao: 0 });
 // estes movimentos recebem o peso na hora (os outros chegam ao peso aos poucos)
-const DIRETOS = /^(Pulo|Escada|Queda|Aterrissagem|Dano|Planar|Paraquedas|Morte|Deslizar|Mortal|Dirigir)/; // EscadaSair também começa com Escada
+const DIRETOS = /^(Pulo|Escada|Queda|Aterrissagem|Dano|Planar|Paraquedas|Morte|Deslizar|Mortal|Dirigir|AbrirPorta|FecharPorta)/; // EscadaSair também começa com Escada
 // quantos segundos do movimento de subir escada correspondem a 1 metro subido (3 passos de ~0,76 m no arquivo)
 const ESCADA_S_POR_M = 1.57;
 const chegar = (atual, alvo, rapidez, dt) => atual + (alvo - atual) * (1 - Math.exp(-rapidez * dt));
@@ -436,4 +436,25 @@ function fecharDedos(ossos, peso) {
 function fecharDireita(ossos) {
   if (!ossos.dedosD) { ossos.dedosD = []; ossos.maoD.traverse((o) => { if (/Hand(Index|Middle|Ring|Pinky|Thumb)[123]$/.test(o.name)) ossos.dedosD.push(o); }); }
   for (const d of ossos.dedosD) d.rotation.z += /Thumb/.test(d.name) ? 0.35 : 1.2;
+}
+
+// ---------- morreu dentro do carro: solta o volante, as mãos caem no colo e o corpo tomba para a frente
+function morteNoCarro(s, ossos, comp, suporte) {
+  if (!(s.morteCarro >= 0) || !ossos.quadril) return;
+  const t = Math.min(1, s.morteCarro / 0.7), w = t * t * (3 - 2 * t); // começa devagar e para devagar
+  // o tronco e a cabeça caem para a frente e um pouco para o lado
+  if (ossos.coluna) ossos.coluna.rotation.x += 0.35 * w;
+  if (ossos.coluna2) { ossos.coluna2.rotation.x += 0.3 * w; ossos.coluna2.rotation.z += 0.12 * w; }
+  if (ossos.pescoco) ossos.pescoco.rotation.x += 0.25 * w;
+  if (ossos.cabeca) { ossos.cabeca.rotation.x += 0.5 * w; ossos.cabeca.rotation.z += 0.35 * w; }
+  suporte.updateMatrixWorld(true);
+  // as mãos largam o volante e caem sobre as coxas
+  const frente = new THREE.Vector3(0, 0, 1).applyQuaternion(suporte.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize();
+  const esq = new THREE.Vector3(frente.z, 0, -frente.x);
+  const quadril = wpos(ossos.quadril);
+  for (const [lado, braco, antebraco, mao] of [[1, ossos.bracoE, ossos.antebracoE, ossos.maoE], [-1, ossos.bracoD, ossos.antebracoD, ossos.maoD]]) {
+    const alvo = quadril.clone().addScaledVector(frente, 0.3).addScaledVector(esq, 0.17 * lado); alvo.y += 0.08;
+    const polo = wpos(braco).addScaledVector(esq, 0.3 * lado).addScaledVector(frente, -0.2); polo.y -= 0.3;
+    ik(braco, antebraco, mao, alvo, polo, comp.a, comp.b, w);
+  }
 }

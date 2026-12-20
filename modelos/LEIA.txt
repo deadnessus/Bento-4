@@ -42,3 +42,6 @@ Atribuição 4.0 (CC-BY 4.0): https://creativecommons.org/licenses/by/4.0/
 Feito a partir de um carro em domínio público de "Unity Fan". Sem marca de fábrica; os logotipos do
 arquivo (placa e emblema do volante) ficam escondidos pelo jogo. O arquivo foi diminuído (texturas
 menores e malha simplificada) para carregar mais rápido.
+
+AbrirPorta e FecharPorta (em movimentos.json): "Open Door" e "Interact" do Mesh2Motion
+(https://github.com/Mesh2Motion/mesh2motion-app), licença CC0 (domínio público), adaptados ao esqueleto do Mixamo.

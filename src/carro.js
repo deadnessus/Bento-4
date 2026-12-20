@@ -172,12 +172,13 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
     rodas.push({ vira, gira, frente: z > 0, nome: 'Wheel' + (z > 0 ? 'Front' : 'Rear') + (x > 0 ? 'L' : 'R') });
   }
   const janelas = []; // vidros das portas (só no carro realista): descem quando o motorista atira
-  if (C.modelo) carregarCarroReal(C, grupo, rodas, janelas);
+  if (C.modelo) carregarCarroReal(C, grupo, rodas, janelas, () => marcarMalhas());
 
   // ---- estado
   const c = {
     grupo, pos: new THREE.Vector3(inicio.x, 0, inicio.z), ang: inicio.ang || 0,
     vel: 0, vy: 0, curva: 0, noChao: true, motorista: false, giroRodas: 0, topoQueda: 0, janelaAberta: false, janela: 0,
+    vida: 100, quebrado: false, acertavel: true, // levando tiros, o carro perde força; com a vida em 0, quebra
     // o carro também é uma caixa sólida para quem anda (o jogador e o inimigo esbarram nele)
     solido: { min: new THREE.Vector3(), max: new THREE.Vector3() },
   };
@@ -227,12 +228,15 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
   // devolve { batida: velocidade da batida, queda: altura da queda } quando acontece
   function atualizar(dt, controle) {
     const r = {};
-    const a = c.motorista ? controle.acel : 0;
+    const a = c.motorista && !c.quebrado ? controle.acel : 0; // quebrado, o motor não funciona
+    const velMax = C.velMax * (0.35 + 0.65 * c.vida / 100);    // amassado, anda menos
     const v = c.vel;
     if (!c.motorista || controle.freioMao) c.vel -= Math.sign(v) * Math.min(Math.abs(v), C.freio * dt * (c.motorista ? 1 : 0.5));
-    else if (a > 0) c.vel = v < -0.3 ? v + C.freio * dt : Math.min(C.velMax, v + C.acel * a * dt * (1 - Math.max(0, v) / (C.velMax * 1.15)));
+    else if (a > 0) c.vel = v < -0.3 ? v + C.freio * dt : Math.min(velMax, v + C.acel * (0.5 + 0.5 * c.vida / 100) * a * dt * (1 - Math.max(0, v) / (velMax * 1.15)));
     else if (a < 0) c.vel = v > 0.3 ? v - C.freio * dt : Math.max(-C.velRe, v - C.re * -a * dt);
     else c.vel -= Math.sign(v) * Math.min(Math.abs(v), (C.arrasto + 0.01 * v * v) * dt);
+    if (c.vel > velMax) c.vel = Math.max(velMax, c.vel - 6 * dt);   // levou tiro correndo: perde velocidade
+    if (c.quebrado && c.noChao) c.vel -= Math.sign(c.vel) * Math.min(Math.abs(c.vel), 3 * dt);
     if (!c.noChao) c.vel *= 1 - 0.1 * dt;
     else c.vel -= 9.8 * Math.sin(-grupo.rotation.x) * dt; // na ladeira, a subida freia e a descida empurra
     // volante: vira menos quando está rápido
@@ -284,16 +288,68 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
   }
   atualizar(0, { acel: 0, virar: 0 });
 
+  // ---- tiros no carro
+  const malhas = []; let lista = null;
+  function marcarMalhas() {
+    grupo.traverse((o) => {
+      if (!o.isMesh || o.userData.carro) return;
+      o.userData.carro = c; malhas.push(o);
+      if (lista && c.acertavel) lista.push(o);
+    });
+  }
+  marcarMalhas();
+  function levarTiro(dano) {
+    if (c.quebrado) return;
+    c.vida = Math.max(0, c.vida - dano);
+    c.vel *= 0.93;
+    if (c.vida <= 0) { c.quebrado = true; c.acabouDeQuebrar = true; }
+  }
+  // fumaça saindo do motor: clara quando está amassado, preta quando quebrou
+  const fumacas = [];
+  const geoFumaca = new THREE.SphereGeometry(0.22, 8, 6);
+  const pontoFumaca = new THREE.Vector3(0, C.alto * 0.75, C.comp / 2 - 0.7);
+  let proxFumaca = 0;
+  function atualizarFumaca(dt) {
+    proxFumaca -= dt;
+    if (c.vida < 50 && proxFumaca <= 0) {
+      proxFumaca = c.quebrado ? 0.07 : 0.25 * (0.4 + c.vida / 50);
+      const m = new THREE.Mesh(geoFumaca, new THREE.MeshBasicMaterial({ color: c.quebrado ? 0x2a2624 : 0x9a948e, transparent: true, opacity: 0.55, depthWrite: false }));
+      m.position.copy(grupo.localToWorld(pontoFumaca.clone())).add(new THREE.Vector3((Math.random() - 0.5) * 0.4, 0, (Math.random() - 0.5) * 0.4));
+      grupo.parent.add(m);
+      fumacas.push({ m, t: 0, v: new THREE.Vector3((Math.random() - 0.5) * 0.4, 1.2 + Math.random() * 0.6, (Math.random() - 0.5) * 0.4) });
+    }
+    for (let i = fumacas.length - 1; i >= 0; i--) {
+      const f = fumacas[i]; f.t += dt;
+      f.m.position.addScaledVector(f.v, dt); f.m.scale.setScalar(1 + f.t * 2.2); f.m.material.opacity = Math.max(0, 0.55 * (1 - f.t / 2));
+      if (f.t > 2) { f.m.parent.remove(f.m); f.m.material.dispose(); fumacas.splice(i, 1); }
+    }
+  }
+
   const _v = new THREE.Vector3();
   return {
     estado: c, grupo, nome: C.nome, inicio, tipo, motoristaNoMeio: !!C.modelo,
     atualizar,
     reiniciar(p) {
+      c.vida = 100; c.quebrado = false; c.acabouDeQuebrar = false;
+      for (const f of fumacas) { f.m.parent.remove(f.m); f.m.material.dispose(); } fumacas.length = 0;
       c.pos.set(p.x, 0, p.z); c.ang = p.ang || 0; c.vel = 0; c.vy = 0; c.curva = 0; c.noChao = true; c.motorista = false;
       grupo.rotation.set(0, c.ang, 0); atualizar(0, { acel: 0, virar: 0 });
     },
     get velocidade() { return c.vel; },
     abrirJanelas() { c.janelaAberta = true; },
+    atualizarFumaca, levarTiro,
+    get vida() { return c.vida; }, get quebrado() { return c.quebrado; },
+    // a bala do jogador pode acertar o carro (menos o carro em que ele está)
+    registrarAcertaveis(arr) { lista = arr; if (c.acertavel) for (const m of malhas) if (!arr.includes(m)) arr.push(m); },
+    acertavel(sim) {
+      c.acertavel = sim; if (!lista) return;
+      for (const m of malhas) { const i = lista.indexOf(m); if (sim && i < 0) lista.push(m); if (!sim && i >= 0) lista.splice(i, 1); }
+    },
+    acertar(hit) {
+      if (hit.object.userData.carro !== c) return null;
+      const antes = c.quebrado; levarTiro(8);
+      return { texto: c.quebrado ? (antes ? 'Carro já quebrado' : 'Carro quebrou!') : 'Carro ' + Math.ceil(c.vida) + '%' };
+    },
     // onde o personagem fica sentado (no mundo) e para onde ele olha
     assento: () => grupo.localToWorld(_v.copy(ASSENTO)),
     pegaVolante: () => grupo.localToWorld(PEGA_ESQUERDA.clone()),
@@ -315,7 +371,7 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
 }
 
 // ---- carro feito por artista: carrega o arquivo e põe cada roda no lugar das rodas do jogo (para girar e virar)
-function carregarCarroReal(C, grupo, rodas, janelas) {
+function carregarCarroReal(C, grupo, rodas, janelas, pronto) {
   new GLTFLoader().load(C.modelo, (gltf) => {
     const m = gltf.scene;
     m.position.z = C.deslocZ;
@@ -352,5 +408,6 @@ function carregarCarroReal(C, grupo, rodas, janelas) {
       // "attach" muda a peça de pai sem tirar ela do lugar
       for (const c of [...r.children]) (/BrakePad$/.test(c.name) ? w.vira : w.gira).attach(c);
     }
+    pronto();
   }, undefined, () => { /* sem o arquivo, o carro fica invisível: não acontece no jogo publicado */ });
 }
