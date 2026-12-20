@@ -476,6 +476,8 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
     get vida() { return n.vida; }, get morto() { return n.morto >= 0; }, get batalha() { return batalha; }, get carregado() { return !!modelo; }, get modelo() { return modelo; },
     set aoMorrer(f) { aoMorrer = f; },
     reiniciar: () => nascer(null),
+    // granada: quem está a menos de `raio` metros do ponto da explosão cai na hora
+    explosao(p, raio) { if (modelo && n.morto < 0 && n.pos.distanceTo(p) < raio) { tomarDano(n.vida); return true; } return false; },
     estado: n,
   };
 }

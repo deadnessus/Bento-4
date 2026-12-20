@@ -54,7 +54,7 @@ body.toque #municao { bottom: auto; top: 54px; }
 #mao-quadros button b { position: absolute; left: 4px; top: 2px; font-size: 10px; opacity: .7; }
 #mao-quadros button.escolhido { border-color: #ffb547; background: rgba(255, 181, 71, .3); box-shadow: 0 0 8px rgba(255, 181, 71, .6); }
 #mao-quadros button.vazio { opacity: .55; }
-body.toque #mao { bottom: auto; top: 48px; }
+body.toque #mao { bottom: 4px; }
 body.toque #mao-quadros button { width: 40px; height: 40px; font-size: 8px; padding-top: 12px; }
 body.toque #mao .barra-rotulo { display: none; }
 
@@ -65,7 +65,7 @@ body.toque #mao .barra-rotulo { display: none; }
 #toque-botoes { position: absolute; right: 16px; bottom: 60px; display: grid; grid-template-columns: repeat(3, 64px); gap: 8px; pointer-events: auto; }
 #toque-botoes button { font-size: 11px; padding: 4px; height: 56px; }
 #toque-botoes button.ativo { background: #ffb547; color: #1b1712; }
-body.toque .barras { bottom: 10px; }
+body.toque .barras { bottom: auto; top: 50px; width: min(170px, 30vw); } /* no celular, a vida vai para cima: embaixo fica a barrinha da mão */
 body.toque .barras.direita { display: none; }
 body.toque #estado-controle { display: none; }
 

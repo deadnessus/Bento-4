@@ -122,7 +122,7 @@ const MAO_TAM = 7;
 const COMIDAS = { 'Maçã': { vida: 15 }, 'Lata de feijão': { vida: 25 }, 'Garrafa de água': { folego: 100 } };
 const mao = { sel: 0, chave: '' };
 function itensDaMao() {
-  const l = ['Pistola', 'Bola'];
+  const l = ['Pistola', 'Granada'];
   for (const n of Object.keys(mochila)) if (mochila[n] > 0 && n !== 'Paraquedas' && l.length < MAO_TAM) l.push(n);
   while (l.length < MAO_TAM) l.push(null);
   return l;
@@ -394,6 +394,24 @@ function lerTeclado() {
   ent.mz = (teclas.has('KeyS') || teclas.has('ArrowDown') ? 1 : 0) - (teclas.has('KeyW') || teclas.has('ArrowUp') ? 1 : 0);
 }
 
+// ---------------------------------------------------------------- Mirar gasta fôlego (como correr)
+// Mirando, o fôlego cai como correndo. Quando acaba, não dá para mirar até ele voltar um pouco (25).
+function folegoDaMira(dt) {
+  if (jog.semFolegoMira && jog.folego >= 25) jog.semFolegoMira = false;
+  if (jog.semFolegoMira) jog.mirando = false;
+  if (!jog.mirando) return false;
+  jog.folego -= FIS.gastoCorrer * dt; jog.descanso = 1;
+  if (jog.folego <= 0) {
+    jog.folego = 0; jog.descanso = 1.5; jog.semFolegoMira = true; jog.mirando = false;
+    mensagem('Sem fôlego para mirar. Espere o fôlego voltar.', 1800);
+  }
+  return true;
+}
+function recuperarFolego(dt) {
+  jog.descanso -= dt;
+  if (jog.descanso <= 0) jog.folego = Math.min(FIS.folegoMax, jog.folego + FIS.recupera * dt);
+}
+
 // ---------------------------------------------------------------- Mão (escolher e usar o que está na mão)
 function escolherMao(i) {
   if (estado !== 'jogando') return;
@@ -409,7 +427,7 @@ function usarDaMao() {
   if (estado !== 'jogando') return;
   const n = naMao();
   if (n === 'Pistola') { atirar(); return; }
-  if (n === 'Bola') { jogarBola(); return; }
+  if (n === 'Granada') { jogarBola(); return; }
   if (!n || jog.morto >= 0) return;
   const c = COMIDAS[n];
   if (!c) { mensagem(n + ': por enquanto, só dá para segurar.', 1600); return; }
@@ -464,7 +482,7 @@ function fazerMortal() {
 // no carro esportivo, atirando pela janela da esquerda, a arma vai para a mão esquerda
 // ponto para a mão com a arma, do lado de fora da janela (no carro esportivo), um pouco na direção da mira
 function maoForaDaJanela() {
-  const p = carro.grupo.localToWorld(new THREE.Vector3(jog.ladoJanela * 1.12, 1.0, 0.3));
+  const p = carro.grupo.localToWorld(new THREE.Vector3(jog.ladoJanela * 1.1, 0.92, 0.35));
   const m = pontoDaMira().sub(p); m.y = 0; m.normalize();
   return p.addScaledVector(m, 0.12);
 }
@@ -561,9 +579,41 @@ function agir() {
 }
 
 // Bolas (física de quique)
+// granadas: são jogadas como a bola de antes (mesma física de quicar) e explodem 3 segundos depois de sair da mão.
+// Quem estiver a menos de 7 metros da explosão (o jogador ou o inimigo) morre.
+const GRANADA = { tempo: 3, raio: 7 };
 const bolas = [];
-const geoBola = new THREE.SphereGeometry(0.12, 12, 8);
-const corBolas = [0xff6b4a, 0x4ad0ff, 0xffd23f, 0x7dff6b];
+const geoBola = new THREE.SphereGeometry(0.1, 12, 8);
+geoBola.scale(1, 1.25, 1); // um pouco comprida, como uma granada
+const matGranada = new THREE.MeshStandardMaterial({ color: 0x3d4a2a, roughness: 0.7, metalness: 0.2 });
+const geoAlavanca = new THREE.BoxGeometry(0.03, 0.1, 0.02);
+const matAlavanca = new THREE.MeshStandardMaterial({ color: 0x8a8a80, roughness: 0.4, metalness: 0.8 });
+const explosoes = [];
+const geoExplosao = new THREE.SphereGeometry(1, 20, 14);
+function explodir(p) {
+  // a bola de fogo cresce e some; uma luz forte pisca
+  const m = new THREE.Mesh(geoExplosao, new THREE.MeshBasicMaterial({ color: 0xffa23a, transparent: true, opacity: 0.9, depthWrite: false }));
+  m.position.copy(p); m.scale.setScalar(0.3); cena.add(m);
+  const luz = new THREE.PointLight(0xffa040, 80, 25, 2); luz.position.copy(p); cena.add(luz);
+  explosoes.push({ m, luz, t: 0 });
+  somRuido(1.2, 300, 0.9, 0.4); somRuido(0.3, 2500, 0.5, 0.7);
+  // quem está a menos de 7 metros morre
+  const eu = jog.carro ? carro.centro() : jog.pos.clone().setY(jog.pos.y + 0.9);
+  const dist = eu.distanceTo(p);
+  if (dist < GRANADA.raio && jog.morto < 0) tomarDano(jog.vida, 'explosao', 'A granada explodiu a ' + dist.toFixed(1).replace('.', ',') + ' m de você');
+  if (inimigo.explosao(p, GRANADA.raio)) mensagem('A granada derrubou o inimigo!', 2500);
+  else if (dist >= GRANADA.raio && dist < 14) mensagem('A granada explodiu a ' + dist.toFixed(1).replace('.', ',') + ' m de você (perigo: menos de 7 m)', 2200);
+}
+function atualizarExplosoes(dt) {
+  for (let i = explosoes.length - 1; i >= 0; i--) {
+    const e = explosoes[i]; e.t += dt;
+    const k = e.t / 0.6;
+    e.m.scale.setScalar(0.3 + Math.min(1, k * 1.6) * 3.2);
+    e.m.material.opacity = Math.max(0, 0.9 * (1 - k));
+    e.luz.intensity = Math.max(0, 80 * (1 - e.t / 0.35));
+    if (k >= 1) { cena.remove(e.m); cena.remove(e.luz); e.m.material.dispose(); e.luz.dispose(); explosoes.splice(i, 1); }
+  }
+}
 // tiro: a arma cuida da bala; aqui vem o coice na câmera
 function atirar() {
   if (estado !== 'jogando' || !armaNaMao() || jog.escada || jog.morto >= 0 || jog.mortal) return;
@@ -595,15 +645,16 @@ function jogarBola() {
 }
 function soltarBola() {
   const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
-  const m = new THREE.Mesh(geoBola, mat(corBolas[bolas.length % 4], 0.4));
+  const m = new THREE.Mesh(geoBola, matGranada);
+  const alavanca = new THREE.Mesh(geoAlavanca, matAlavanca); alavanca.position.set(0.06, 0.06, 0); m.add(alavanca);
   m.castShadow = true;
   const ini = jog.pos.clone(); ini.y += jog.alturaAtual * 0.8;
   const lado = new THREE.Vector3(-dir.z, 0, dir.x).normalize().multiplyScalar(cam.primeira ? 0.15 : 0.3);
   ini.add(lado).addScaledVector(dir, 0.5);
   m.position.copy(ini); cena.add(m);
   const forca = jog.mirando ? 22 : 15;
-  bolas.push({ m, v: dir.multiplyScalar(forca).add(new THREE.Vector3(0, 2, 0)).add(jog.vel.clone().multiplyScalar(0.5)), vida: 20 });
-  if (bolas.length > 40) { const b = bolas.shift(); cena.remove(b.m); b.m.material.dispose(); }
+  bolas.push({ m, v: dir.multiplyScalar(forca).add(new THREE.Vector3(0, 2, 0)).add(jog.vel.clone().multiplyScalar(0.5)), vida: 20, explode: GRANADA.tempo });
+  if (bolas.length > 40) { const b = bolas.shift(); cena.remove(b.m); }
   if (!jog.arremesso) boneco.bracoD.userData.arremesso = 0.3;
   som('jogar');
 }
@@ -617,8 +668,9 @@ function atualizarBolas(dt) {
   const r = 0.12;
   for (let i = bolas.length - 1; i >= 0; i--) {
     const b = bolas[i];
-    b.vida -= dt;
-    if (b.vida <= 0) { cena.remove(b.m); b.m.material.dispose(); bolas.splice(i, 1); continue; }
+    b.vida -= dt; b.explode -= dt;
+    if (b.explode <= 0) { cena.remove(b.m); bolas.splice(i, 1); explodir(b.m.position.clone()); continue; }
+    if (b.vida <= 0) { cena.remove(b.m); bolas.splice(i, 1); continue; }
     b.v.y += FIS.gravidade * dt;
     const p = b.m.position;
     p.addScaledVector(b.v, dt);
@@ -672,6 +724,7 @@ function fisica(dt) {
   const dirX = mx * cos + mz * sin, dirZ = -mx * sin + mz * cos;
 
   jog.mirando = !!(ent.mirarMouse || ent.mirarPad) && jog.morto < 0 && armaNaMao();
+  const mirouGastou = folegoDaMira(dt);
   const querCorrer = (teclas.has('ShiftLeft') || teclas.has('ShiftRight') || ent.correrPad || toque.correr) && mag > 0.3 && !jog.mirando;
   if (querCorrer && jog.agachado && cabeTeto(FIS.altura)) jog.agachado = false; // correr levanta
   jog.correndo = querCorrer && jog.folego > 0 && !jog.agachado && mz < 0.3;
@@ -745,7 +798,7 @@ function fisica(dt) {
 
   // fôlego
   if (jog.correndo && jog.noChao) { jog.folego -= FIS.gastoCorrer * dt; jog.descanso = 1; if (jog.folego <= 0) { jog.folego = 0; jog.descanso = 1.5; } }
-  else { jog.descanso -= dt; if (jog.descanso <= 0) jog.folego = Math.min(FIS.folegoMax, jog.folego + FIS.recupera * dt); }
+  else if (!mirouGastou) recuperarFolego(dt);
 
   // pulo (com "tempo de coiote" e pedido guardado por um instante)
   jog.pularPedido -= dt;
@@ -828,6 +881,7 @@ function entrarNaAgua() {
 function fisicaNado(dt) {
   jog.tNado += dt;
   jog.mirando = !!(ent.mirarMouse || ent.mirarPad) && jog.morto < 0 && armaNaMao(); jog.correndo = false; jog.pularPedido = 0;
+  if (!folegoDaMira(dt)) recuperarFolego(dt);
   jog.alturaAtual += (FIS.altura - jog.alturaAtual) * (1 - Math.exp(-12 * dt));
   let mx = ent.mx, mz = ent.mz;
   if (jog.morto >= 0) { mx = 0; mz = 0; }
@@ -887,7 +941,7 @@ function tomarDano(valor, tipo, texto) {
   if (tipo !== 'queda') jog.tDano = 0; // na queda o movimento é o da aterrissagem
   som('dor');
   const el = $('dano-tela'); el.classList.remove('pisca'); void el.offsetWidth; el.classList.add('pisca');
-  const nomes = { queda: 'Queda', tiro: 'Tiro', pancada: 'Pancada' };
+  const nomes = { queda: 'Queda', tiro: 'Tiro', pancada: 'Pancada', explosao: 'Explosão' };
   mensagem((texto || nomes[tipo] || 'Dano') + ': −' + valor + ' de vida');
   if (jog.vida <= 0) morrer();
 }
@@ -906,6 +960,7 @@ function reiniciarJogo() {
     semCura: 0, morto: -1, angCorpo: Math.PI, deslize: null, mortal: null, nadando: false, arremesso: null,
   });
   mao.sel = 0;
+  for (const b of bolas) cena.remove(b.m); bolas.length = 0; // granadas que ainda não explodiram somem
   jog.pos.set(0, 0, 10); jog.vel.set(0, 0, 0); jog.topoQueda = 0;
   cam.yaw = 0; cam.pitch = -0.12;
   for (const k of Object.keys(mochila)) delete mochila[k];
@@ -967,6 +1022,7 @@ function sairDoCarro() {
 function fisicaCarro(dt) {
   jog.tCarro += dt;
   jog.mirando = !!(ent.mirarMouse || ent.mirarPad) && jog.morto < 0 && armaNaMao();
+  if (!folegoDaMira(dt)) recuperarFolego(dt);
   // frente: W, o círculo para a frente ou o botão Acelerar; para trás: freia e depois dá ré
   const acel = ent.acelerar ? 1 : -ent.mz;
   const freioMao = teclas.has('Space') || !!ent.freioPad;
@@ -1247,9 +1303,10 @@ function animarBoneco(dt) {
       const alvoJanela = jog.ladoJanela ? Math.min(1, Math.abs(lado) * 1.6) : 0;
       jog.janela = (jog.janela || 0) + (alvoJanela - (jog.janela || 0)) * (1 - Math.exp(-7 * dt));
       jog.ladoSuave = (jog.ladoSuave || 0) + ((jog.ladoJanela || 0) - (jog.ladoSuave || 0)) * (1 - Math.exp(-7 * dt));
-      b.raiz.position.addScaledVector(esq, 0.5 * jog.janela * jog.ladoSuave);
-      b.raiz.position.y += 0.2 * jog.janela * Math.abs(jog.ladoSuave); // levanta um pouco do banco baixo
-      b.raiz.rotation.z += 0.12 * jog.janela * jog.ladoSuave; // inclina o tronco para a janela
+      // o corpo só chega um pouco para o lado, sem subir: o teto desse carro é baixo e a cabeça passava por ele.
+      // Quem sai pela janela é só o braço com a arma.
+      b.raiz.position.addScaledVector(esq, 0.3 * jog.janela * jog.ladoSuave);
+      b.raiz.rotation.z += 0.05 * jog.janela * jog.ladoSuave; // inclina um pouco o tronco para a janela
     } else {
       jog.ladoJanela = 0;
       const alvoJanela = mirandoArma ? Math.max(0, lado) : 0;
@@ -1346,11 +1403,11 @@ function atualizarMao() {
     });
   }
   // sem a pistola na mão, a mira, as balas e os botões de atirar somem; com outra coisa, aparece o "Usar"
-  const comArma = armaNaMao(), n = naMao(), usa = !!n && !comArma && (n === 'Bola' || !!COMIDAS[n]);
+  const comArma = armaNaMao(), n = naMao(), usa = !!n && !comArma && (n === 'Granada' || !!COMIDAS[n]);
   for (const id of ['mira', 'municao', 'btn-toque-atirar', 'btn-toque-recarregar']) if ($(id).hidden === comArma) $(id).hidden = !comArma;
   const bu = $('btn-toque-usar');
   if (bu.hidden === usa) bu.hidden = !usa;
-  if (usa) bu.textContent = n === 'Bola' ? 'Jogar' : n === 'Garrafa de água' ? 'Beber' : 'Comer';
+  if (usa) bu.textContent = n === 'Granada' ? 'Jogar' : n === 'Garrafa de água' ? 'Beber' : 'Comer';
 }
 function atualizarHUD() {
   const larg = $('bussola').clientWidth;
@@ -1586,6 +1643,7 @@ function quadro(agora) {
   // tampas das caixas abrindo
   for (const it of interativos) if (it.aberta && it.abrir < 1) { it.abrir = Math.min(1, it.abrir + dt * 3); it.dobra.rotation.x = -it.abrir * 1.9; }
   atualizarBolas(estado === 'jogando' ? dt : 0);
+  atualizarExplosoes(dt);
   if (estado === 'inicio') { cam.yaw += dt * 0.1; } // tela inicial gira devagar
   animarBoneco(dt);
   pq.atualizar(dt, {
@@ -1620,4 +1678,4 @@ function quadro(agora) {
 requestAnimationFrame(quadro);
 
 // para testes automáticos
-window.__ermo = { jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, torre, tomarDano, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, placar, colina, lago, carros, usar: () => usarDaMao(), mao, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };
+window.__ermo = { jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, torre, tomarDano, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, placar, colina, lago, carros, usar: () => usarDaMao(), mao, bolas, explodir, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };
