@@ -14,7 +14,12 @@ const CFG = {
   quedaSemDano: 3, danoPorMetro: 7, descidaParaquedas: -2.6,
   pente: 12, recarga: 1.6, cadencia: 0.3, alcance: 55, danoTiro: 8,
   danoCorpo: 14, danoCabeca: 34,         // quanto o tiro do jogador tira dele
+  // deslizar e mortal (os mesmos números do jogador)
+  deslizeVel: 9.5, deslizeAtrito: 5.5, deslizeFim: 3.2, deslizeMax: 1.8,
+  mortalVel: 8.5, mortalTras: 2.6,
 };
+// mortal para trás: os mesmos instantes do movimento que o jogador usa
+const MORTAL = { prep: 0.3, sai: 0.55, gira: 1.65, volta: 2.35, rapidezPrep: 1.5, rapidezAr: 1.43, rapidezVolta: 1.4 };
 // sair da escada se levantando (o mesmo movimento do jogador)
 const SAIR = { inicio: 0.55, fim: 3.0, rapidez: 1.25, frente: [0.75, 1.8] };
 const liso = (k) => k * k * (3 - 2 * k);
@@ -41,6 +46,7 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
     vida: CFG.vida, morto: -1, tDano: -1, pousoForte: -1, travado: 0, agachado: 0,
     escada: null, pesoEscada: 0, balas: CFG.pente, recarga: 0, espera: 1.2, rajada: 0, pronta: 0, coice: 0,
     lado: 1, tLado: 2, tPulo: 4, preso: 0, desvio: 0, tDesvio: 0, ve: false, tVer: 0, saltando: null,
+    deslize: null, mortal: null, tTruque: 3,   // deslizar de joelhos e mortal para trás (de vez em quando, na briga)
   };
   let modelo = null, batalha = false;
   const ray = new THREE.Raycaster();
@@ -52,6 +58,7 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
     n.pos.copy(cantos[0]); n.vel.set(0, 0, 0); n.noChao = true; n.topoQueda = 0;
     n.vida = CFG.vida; n.morto = -1; n.tDano = -1; n.pousoForte = -1; n.travado = 0; n.escada = null; n.pesoEscada = 0;
     n.balas = CFG.pente; n.recarga = 0; n.espera = 1.5; n.saltando = null; n.agachado = 0;
+    n.deslize = null; n.mortal = null; n.tTruque = 3;
     if (pq.aberto) pq.fecharPano();
     n.ang = Math.atan2(AX - n.pos.x, AZ - n.pos.z);
   }
@@ -132,7 +139,7 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
   }
   let aoMorrer = null;
   function morrer() {
-    n.morto = 0; n.escada = null; n.vel.x = n.vel.z = 0;
+    n.morto = 0; n.escada = null; n.vel.x = n.vel.z = 0; n.deslize = null; n.mortal = null;
     if (pq.aberto) pq.fecharPano();
     if (aoMorrer) aoMorrer();
   }
@@ -192,6 +199,75 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
 
   // ---------------------------------------------------------------- a cabeça do inimigo: o que fazer agora
   // jog = { pos, vel, alturaAtual, agachado, vida, morto, tomarDano }
+  function comecarDeslize() {
+    const v = Math.hypot(n.vel.x, n.vel.z); if (v < 0.5) return;
+    const k = Math.max(v, CFG.deslizeVel) / v; n.vel.x *= k; n.vel.z *= k;
+    n.deslize = { t: 0, sai: -1, caiu: false }; n.agachado = 0;
+    som('deslize', 0.5);
+  }
+  function comecarMortal() { n.mortal = { fase: 'prep', t: MORTAL.prep, solta: 0 }; n.deslize = null; }
+  // deslizando ou no mortal: o corpo se move sozinho (devolve true quando o andar normal não vale)
+  function truques(dt) {
+    let preso = false;
+    const D = n.deslize;
+    if (D) {
+      D.t += dt;
+      if (D.sai < 0) {
+        preso = true;
+        const v = Math.hypot(n.vel.x, n.vel.z), nv = Math.max(0, v - CFG.deslizeAtrito * dt);
+        if (v > 0.01) { n.vel.x *= nv / v; n.vel.z *= nv / v; }
+        if (nv < CFG.deslizeFim || D.t > CFG.deslizeMax) D.sai = 0;
+        if (!n.noChao && n.tempoFora > 0.12) { D.sai = 0; D.caiu = true; }
+      } else {
+        D.sai += dt; if (D.sai < 0.2 && n.noChao) preso = true;
+        if (D.sai > 0.5) n.deslize = null;
+      }
+    }
+    const Mo = n.mortal;
+    if (Mo) {
+      if (Mo.fase === 'prep') {
+        preso = true; Mo.t += dt * MORTAL.rapidezPrep;
+        const f = Math.exp(-10 * dt); n.vel.x *= f; n.vel.z *= f;
+        if (Mo.t >= MORTAL.sai) {
+          Mo.fase = 'ar'; Mo.t = MORTAL.sai; n.vel.y = CFG.mortalVel;
+          n.vel.x = -Math.sin(n.ang) * CFG.mortalTras; n.vel.z = -Math.cos(n.ang) * CFG.mortalTras;
+          n.noChao = false; n.tempoFora = 1; som('pulo', 0.4);
+        }
+      } else if (Mo.fase === 'ar') {
+        preso = true; Mo.t += dt * MORTAL.rapidezAr;
+        if (Mo.t >= MORTAL.gira) { Mo.fase = 'solta'; Mo.t = MORTAL.gira; Mo.solta = 0; }
+      } else if (Mo.fase === 'solta') {
+        Mo.solta += dt; if (Mo.solta > 0.2 || n.noChao) n.mortal = null;
+      } else {
+        Mo.t += dt * MORTAL.rapidezVolta; if (Mo.t < 1.9) preso = true;
+        if (Mo.t >= MORTAL.volta) n.mortal = null;
+      }
+    }
+    return preso;
+  }
+  // os movimentos de deslizar e do mortal, com o instante e o peso (como os do jogador)
+  function especiais() {
+    const r = [], D = n.deslize, Mo = n.mortal;
+    if (D) {
+      const ent = Math.min(1, D.t / 0.08);
+      if (D.sai < 0) {
+        const tc = 0.15 + D.t * 1.6, mix = Math.max(0, Math.min(1, (tc - 0.6) / 0.2));
+        r.push({ nome: 'DeslizarComeco', t: tc, peso: ent * (1 - mix) }, { nome: 'Deslizar', t: D.t, repetir: true, peso: ent * mix });
+      } else {
+        const w = (D.caiu ? 1 - Math.min(1, D.sai / 0.45) : 1 - Math.max(0, (D.sai - 0.3) / 0.2)) * ent;
+        r.push({ nome: 'DeslizarFim', t: D.sai * (D.caiu ? 1.1 : 1), peso: w });
+      }
+    }
+    if (Mo) {
+      let w = 1;
+      if (Mo.fase === 'prep') w = Math.min(1, (Mo.t - MORTAL.prep) / 0.08 + 0.3);
+      if (Mo.fase === 'solta') w = 1 - Mo.solta / 0.2;
+      if (Mo.fase === 'volta') w = 1 - Math.max(0, (Mo.t - (MORTAL.volta - 0.3)) / 0.3);
+      r.push({ nome: 'Mortal', t: Mo.t, peso: Math.max(0, w) });
+    }
+    return r;
+  }
+
   function decidir(dt, jog) {
     const p = n.pos, alvo = V(jog.pos.x, jog.pos.y + jog.alturaAtual * 0.7, jog.pos.z);
     const dist = p.distanceTo(jog.pos);
@@ -233,9 +309,18 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
         const para = V(jog.pos.x - p.x, 0, jog.pos.z - p.z).normalize();
         const lado = V(-para.z, 0, para.x).multiplyScalar(n.lado);
         n.tLado -= dt; if (n.tLado <= 0) { n.lado *= -1; n.tLado = 1.5 + Math.random() * 2; }
-        if (dist > 20) quer.copy(para).addScaledVector(lado, 0.4);
+        if (dist > 20) { quer.copy(para).addScaledVector(lado, 0.4); correr = true; }
         else if (dist < 8) quer.copy(para).multiplyScalar(-1).addScaledVector(lado, 0.5);
         else quer.copy(lado);
+        // de vez em quando: correndo, desliza de joelhos; perto do jogador, dá um mortal para trás
+        n.tTruque -= dt;
+        if (n.tTruque <= 0 && n.noChao && !n.deslize && !n.mortal && n.recarga <= 0) {
+          const v = Math.hypot(n.vel.x, n.vel.z);
+          if (v > 5) { comecarDeslize(); n.tTruque = 3 + Math.random() * 4; }
+          else if (dist < 22 && Math.random() < 0.6) { comecarMortal(); n.tTruque = 3 + Math.random() * 4; }
+          else { correr = true; n.tTruque = 0.5; }               // corre um pouco para poder deslizar
+        }
+        if (n.tTruque < 1.2 && dist > 8) correr = true;
         n.tPulo -= dt;
         if (n.tPulo <= 0 && n.noChao && n.recarga <= 0) { n.tPulo = 4 + Math.random() * 5; n.vel.y = CFG.puloVel; n.noChao = false; som('pulo', 0.4); }
       }
@@ -251,7 +336,7 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
     if (n.recarga > 0) n.recarga -= dt;
     n.espera -= dt;
     const mira = Math.abs(embrulhar(Math.atan2(alvo.x - p.x, alvo.z - p.z) - n.ang));
-    if (n.ve && !n.escada && n.recarga <= 0 && n.espera <= 0 && mira < 0.35 && dist < CFG.alcance && !jog.morto) {
+    if (n.ve && !n.escada && !n.mortal && n.recarga <= 0 && n.espera <= 0 && mira < 0.35 && dist < CFG.alcance && !jog.morto) {
       atirar(jog, alvo, dist);
       n.rajada++; if (n.rajada >= 3) { n.rajada = 0; n.espera = 0.8 + Math.random() * 0.9; }
     }
@@ -279,7 +364,11 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
         n.agachado += ((n.recarga > 0 && n.noChao ? 1 : 0) - n.agachado) * (1 - Math.exp(-10 * dt));
         const acel = n.noChao ? CFG.acel : CFG.acelAr, k = 1 - Math.exp(-acel * dt);
         if (n.travado > 0) { n.travado -= dt; ctx.quer.set(0, 0, 0); }
-        if (pq.aberto) {
+        const sozinho = truques(dt);
+        if (sozinho) {
+          if (n.noChao && !(n.deslize && n.deslize.sai < 0) && !(n.mortal && n.mortal.fase !== 'volta')) { const f = Math.exp(-12 * dt); n.vel.x *= f; n.vel.z *= f; }
+          n.vel.y += CFG.gravidade * dt;
+        } else if (pq.aberto) {
           n.vel.y += (CFG.descidaParaquedas - n.vel.y) * (1 - Math.exp(-2.5 * dt));
           const kp = 1 - Math.exp(-1.2 * dt);
           n.vel.x += (ctx.quer.x * 4 - n.vel.x) * kp; n.vel.z += (ctx.quer.z * 4 - n.vel.z) * kp;
@@ -301,12 +390,13 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
           if (n.preso > 0.4) { n.preso = 0; n.tDesvio = 1 + Math.random(); n.desvio = Math.random() < 0.5 ? 1 : -1; }
         } else n.preso = Math.max(0, n.preso - dt);
         // paraquedas: abre quando cai de um lugar alto
-        if (!n.noChao && !pq.aberto && n.vel.y < -3 && n.topoQueda - n.pos.y > 1.5 && n.pos.y - chaoEmbaixo(n.pos) > 4) { pq.abrirPano(); som('paraquedas', 0.5); }
+        if (!n.noChao && !pq.aberto && (!n.mortal || n.mortal.fase === 'solta') && n.vel.y < -3 && n.topoQueda - n.pos.y > 1.5 && n.pos.y - chaoEmbaixo(n.pos) > 4) { pq.abrirPano(); som('paraquedas', 0.5); }
         if (pq.aberto) n.topoQueda = n.pos.y;
         if (!n.noChao) { n.tempoFora += dt; n.topoQueda = Math.max(n.topoQueda, n.pos.y); }
         else {
           if (!noChaoAntes) {
             if (pq.aberto) pq.fecharPano();
+            if (n.mortal && n.mortal.fase === 'ar' && n.mortal.t > 0.8) { n.mortal.fase = 'volta'; n.mortal.t = Math.max(n.mortal.t, MORTAL.gira); }
             const altura = n.topoQueda - n.pos.y;
             if (altura > CFG.quedaSemDano) { tomarDano((altura - CFG.quedaSemDano) * CFG.danoPorMetro); n.pousoForte = 0; n.travado = Math.min(0.9, 0.3 + altura * 0.05); }
             n.saltando = null;
@@ -323,6 +413,8 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
     const v = Math.hypot(n.vel.x, n.vel.z);
     let alvoAng = n.ang;
     if (n.escada) alvoAng = Math.atan2(-n.escada.e.nx, -n.escada.e.nz);
+    else if (n.mortal) alvoAng = n.ang;                                                  // no mortal, não vira
+    else if (n.deslize && n.deslize.sai < 0 && v > 0.5) alvoAng = Math.atan2(n.vel.x, n.vel.z); // desliza de frente
     else if (n.morto < 0 && (ctx.olharJog || n.pronta > 0) && batalha) alvoAng = Math.atan2(jog.pos.x - n.pos.x, jog.pos.z - n.pos.z);
     else if (v > 0.5) alvoAng = Math.atan2(n.vel.x, n.vel.z);
     const d = embrulhar(alvoAng - n.ang), giro = n.morto >= 0 ? 0 : d * (1 - Math.exp(-8 * dt));
@@ -331,7 +423,7 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
 
     // ---- o corpo (os mesmos movimentos do jogador)
     n.pesoEscada += ((n.escada && n.escada.modo !== 'saindo' ? 1 : 0) - n.pesoEscada) * (1 - Math.exp(-(n.escada ? 9 : 6) * dt));
-    const mirando = batalha && n.morto < 0 && !n.escada && (ctx.olharJog || n.pronta > 0);
+    const mirando = batalha && n.morto < 0 && !n.escada && !n.mortal && (ctx.olharJog || n.pronta > 0);
     const olho = n.pos.y + 1.5, dh = Math.hypot(ctx.alvo.x - n.pos.x, ctx.alvo.z - n.pos.z);
     modelo.atualizar(dt, {
       vel: n.morto >= 0 ? 0 : v, angMov: Math.atan2(n.vel.x, n.vel.z) - n.ang, noChao: n.noChao, correndo: v > 5, mirando, dt,
@@ -342,7 +434,7 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
       caindo: !n.escada && !pq.aberto && (n.vel.y < -8 || n.topoQueda - n.pos.y > CFG.quedaSemDano),
       pousoForte: n.pousoForte, dano: n.tDano, planar: true, paraquedas: pq.aberto ? 1 : 0, umaMao: pq.aberto, coice: n.coice,
       saindo: n.escada && n.escada.modo === 'saindo' && n.escada.clip ? n.escada.clip : null,
-      morte: n.morto,
+      morte: n.morto, especiais: n.morto < 0 ? especiais() : null,
     });
     pq.atualizar(dt, { equipado: n.morto < 0, costas: modelo.costas(), centro: n.pos, ang: n.ang, inclina: pq.aberto ? 1 : 0 });
 
