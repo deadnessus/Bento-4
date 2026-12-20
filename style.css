@@ -45,6 +45,18 @@ body.toque #municao { bottom: auto; top: 54px; }
 @keyframes dano { from { opacity: 1; } to { opacity: 0; } }
 #estado-controle { position: absolute; bottom: 60px; right: 22px; font-size: 12px; opacity: .8; }
 #btn-pausar { position: absolute; top: 10px; right: 12px; pointer-events: auto; font-weight: 800; }
+/* Mão: barrinha de 7 quadradinhos embaixo, no meio */
+#mao { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); text-align: center; pointer-events: none; }
+#mao .barra-rotulo { margin-bottom: 3px; letter-spacing: 1px; }
+#mao-quadros { display: flex; gap: 4px; }
+#mao-quadros button { pointer-events: auto; position: relative; width: 50px; height: 50px; padding: 14px 2px 2px; font-size: 9px; line-height: 1.1;
+  font-weight: 700; background: rgba(27, 23, 18, .6); border: 2px solid rgba(255, 181, 71, .45); border-radius: 6px; color: #ffe9c2; overflow: hidden; }
+#mao-quadros button b { position: absolute; left: 4px; top: 2px; font-size: 10px; opacity: .7; }
+#mao-quadros button.escolhido { border-color: #ffb547; background: rgba(255, 181, 71, .3); box-shadow: 0 0 8px rgba(255, 181, 71, .6); }
+#mao-quadros button.vazio { opacity: .55; }
+body.toque #mao { bottom: auto; top: 48px; }
+body.toque #mao-quadros button { width: 40px; height: 40px; font-size: 8px; padding-top: 12px; }
+body.toque #mao .barra-rotulo { display: none; }
 
 /* Toque */
 #toque { position: absolute; inset: 0; z-index: 2; pointer-events: none; }

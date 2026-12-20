@@ -30,6 +30,8 @@ ferramentas/adaptar-movimentos.mjs (o passo a passo está no começo do arquivo)
 - Dirigir (sentado no carro, com as mãos no volante): "Driving_Loop" da Universal Animation Library 1 (Quaternius).
 - Nadar (de crawl) e NadarParado (boiando em pé, pernas batendo): "Swim_Fwd_Loop" e "Swim_Idle_Loop" da Universal Animation Library 1 (Quaternius).
   Sair do lago: o mesmo "Ledge Climb Up" (Mesh2Motion) do alto da escada.
+- JogarBola (com a bola na mão): "Throw Object" do Mesh2Motion (https://github.com/Mesh2Motion/mesh2motion-app), licença CC0.
+  Atirar na água: o corpo boia em pé ("Swim_Idle_Loop") e o braço com a pistola é levado pelo jogo até a mira (não há movimento pronto).
 - Atirar do carro: não há movimento grátis de tirar uma mão do volante e atirar pela janela. A mão esquerda fica
   presa no volante, o corpo inclina para a janela e o jogo estica o braço direito na direção da mira
   (src/modelo.js, poseUmaMao). O carro é feito pelo próprio jogo (src/carro.js), com medidas de um carro

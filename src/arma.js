@@ -59,6 +59,7 @@ export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar })
   const raycaster = new THREE.Raycaster();
 
   const estado = { balas: PENTE, espera: 0, recarregando: 0, coice: 0, pronta: 0, abertura: 0 };
+  let visivel = true; // sem a pistola na mão (outra coisa escolhida na barrinha), ela some
 
   // ---- atirar: o tiro sai do centro da tela, com um pouco de espalhamento
   function atirar(ctx) {
@@ -150,6 +151,7 @@ export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar })
       if (estado.recarregando > 0) modelo.g.rotateZ(Math.sin((1 - estado.recarregando / TEMPO_RECARGA) * Math.PI) * 0.9);
     }
     modelo.ferrolho.position.z = 0.06 - estado.coice * 0.03;
+    modelo.g.visible = visivel;
 
     // efeitos
     if (clarao.visible) { clarao.userData.t -= dt; if (clarao.userData.t <= 0) clarao.visible = false; }
@@ -181,5 +183,7 @@ export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar })
     estado, atirar, recarregar, atualizar,
     get pronta() { return estado.pronta > 0 || estado.recarregando > 0; },
     get abertura() { return estado.abertura; },
+    get visivel() { return visivel; },
+    set visivel(v) { visivel = !!v; },
   };
 }

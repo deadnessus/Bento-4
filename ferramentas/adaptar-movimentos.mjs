@@ -46,6 +46,7 @@ const LISTA = [
   { arquivo: 'interact.glb', clip: 'Interact', nome: 'FecharPorta', soAltura: true },               // Mesh2Motion (puxar a porta para fechar)
   { arquivo: 'UAL1.glb', clip: 'Swim_Fwd_Loop', nome: 'Nadar', quadril: false },                 // UAL 1 (nadando para a frente, crawl)
   { arquivo: 'UAL1.glb', clip: 'Swim_Idle_Loop', nome: 'NadarParado', quadril: false },          // UAL 1 (boiando parado, pernas batendo)
+  { arquivo: 'throw-ball.glb', clip: 'Throw Object', nome: 'JogarBola', soAltura: true },        // Mesh2Motion (jogar a bola)
 ];
 const iSo = process.argv.indexOf('--so');
 const SO = iSo > 0 ? new Set(process.argv[iSo + 1].split(',')) : null;

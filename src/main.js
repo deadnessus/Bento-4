@@ -115,6 +115,20 @@ const mat = (cor, rough = 0.9, metal = 0) => new THREE.MeshStandardMaterial({ co
 // ---------------------------------------------------------------- Coisas para interagir
 const ITENS = ['Garrafa de água', 'Lata de feijão', 'Parafusos', 'Pilha', 'Fita adesiva', 'Bússola velha', 'Maçã', 'Corda'];
 const mochila = { Paraquedas: 1 }; // o paraquedas já vem na mochila desde o começo
+// ---- Mão: a barrinha de 7 quadradinhos embaixo da tela. O que está no quadradinho escolhido fica na mão.
+// A pistola e a bola estão sempre lá; depois vêm as coisas da mochila (menos o paraquedas, que vai nas costas).
+// Só com a pistola na mão dá para mirar e atirar (a mira, as balas e os botões de atirar somem sem ela).
+const MAO_TAM = 7;
+const COMIDAS = { 'Maçã': { vida: 15 }, 'Lata de feijão': { vida: 25 }, 'Garrafa de água': { folego: 100 } };
+const mao = { sel: 0, chave: '' };
+function itensDaMao() {
+  const l = ['Pistola', 'Bola'];
+  for (const n of Object.keys(mochila)) if (mochila[n] > 0 && n !== 'Paraquedas' && l.length < MAO_TAM) l.push(n);
+  while (l.length < MAO_TAM) l.push(null);
+  return l;
+}
+const naMao = () => itensDaMao()[mao.sel];
+const armaNaMao = () => naMao() === 'Pistola';
 // o que o personagem está vestindo (as roupas clássicas de guerreiro) e o que vai nas costas
 const EQUIP = [
   { slot: 'capacete', rotulo: 'Cabeça' }, { slot: 'peitoral', rotulo: 'Peito' },
@@ -226,7 +240,8 @@ addEventListener('keydown', (e) => {
     if (e.code === 'KeyC' || e.code === 'ControlLeft') alternarAgachar();
     if (e.code === 'KeyV') trocarCamera();
     if (e.code === 'KeyF') alternarLanterna();
-    if (e.code === 'KeyR') arma.recarregar();
+    if (e.code === 'KeyR' && armaNaMao()) arma.recarregar();
+    if (/^Digit[1-7]$/.test(e.code)) escolherMao(+e.code.slice(5) - 1);
     if (e.code === 'KeyG') jogarBola();
     if (e.code === 'Tab' || e.code === 'KeyI') { e.preventDefault(); abrirMochila(); }
     if (e.code === 'Escape' && !document.pointerLockElement) pausar();
@@ -240,11 +255,13 @@ addEventListener('blur', () => teclas.clear());
 canvas.addEventListener('mousedown', (e) => {
   if (estado !== 'jogando' || ultimoDispositivo === 'toque') return;
   if (!document.pointerLockElement) { canvas.requestPointerLock?.(); return; }
-  if (e.button === 0) atirar();
+  if (e.button === 0) usarDaMao();
   if (e.button === 2) ent.mirarMouse = true;
 });
 addEventListener('mouseup', (e) => { if (e.button === 2) ent.mirarMouse = false; });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+// rodinha do mouse: passa para o quadradinho de cima ou de baixo da barrinha da mão
+addEventListener('wheel', (e) => { if (estado === 'jogando' && Math.abs(e.deltaY) > 2) escolherMao(mao.sel + Math.sign(e.deltaY)); }, { passive: true });
 addEventListener('mousemove', (e) => {
   if (document.pointerLockElement !== canvas || estado !== 'jogando') return;
   ultimoDispositivo = 'teclado';
@@ -296,9 +313,11 @@ function lerControle(dt) {
     if (apertou(BOT.L3)) alternarAgachar();
     if (apertou(BOT.BAIXO)) fazerMortal();
     if (apertou(BOT.R3)) trocarCamera();
-    if (apertou(BOT.RT)) atirar();
+    if (apertou(BOT.RT)) usarDaMao();
+    if (apertou(BOT.ESQ)) escolherMao(mao.sel - 1);
+    if (apertou(BOT.DIR)) escolherMao(mao.sel + 1);
     if (apertou(BOT.RB)) jogarBola();
-    if (apertou(BOT.B)) arma.recarregar();
+    if (apertou(BOT.B) && armaNaMao()) arma.recarregar();
     if (apertou(BOT.CIMA)) alternarLanterna();
     if (apertou(BOT.Y)) abrirMochila();
     if (apertou(BOT.START) || apertou(BOT.SELECT)) pausar();
@@ -363,6 +382,7 @@ if (ehToque) {
   tb('btn-toque-mortal', fazerMortal);
   tb('btn-toque-atirar', atirar);
   tb('btn-toque-recarregar', () => arma.recarregar());
+  tb('btn-toque-usar', usarDaMao);
   tb('btn-toque-camera', trocarCamera);
   tb('btn-toque-mochila', abrirMochila);
   document.body.classList.add('toque');
@@ -372,6 +392,32 @@ function lerTeclado() {
   if (ultimoDispositivo !== 'teclado') return;
   ent.mx = (teclas.has('KeyD') || teclas.has('ArrowRight') ? 1 : 0) - (teclas.has('KeyA') || teclas.has('ArrowLeft') ? 1 : 0);
   ent.mz = (teclas.has('KeyS') || teclas.has('ArrowDown') ? 1 : 0) - (teclas.has('KeyW') || teclas.has('ArrowUp') ? 1 : 0);
+}
+
+// ---------------------------------------------------------------- Mão (escolher e usar o que está na mão)
+function escolherMao(i) {
+  if (estado !== 'jogando') return;
+  i = ((i % MAO_TAM) + MAO_TAM) % MAO_TAM;
+  if (i === mao.sel) return;
+  mao.sel = i; arma.estado.pronta = 0;
+  const n = naMao();
+  mensagem(n ? 'Na mão: ' + n : 'Mãos livres', 1200);
+  som('clique');
+}
+// clique do mouse, RT/R2 do controle ou o botão "Usar": cada coisa faz o seu
+function usarDaMao() {
+  if (estado !== 'jogando') return;
+  const n = naMao();
+  if (n === 'Pistola') { atirar(); return; }
+  if (n === 'Bola') { jogarBola(); return; }
+  if (!n || jog.morto >= 0) return;
+  const c = COMIDAS[n];
+  if (!c) { mensagem(n + ': por enquanto, só dá para segurar.', 1600); return; }
+  mochila[n]--; if (!mochila[n]) delete mochila[n];
+  if (c.vida) jog.vida = Math.min(FIS.vidaMax, jog.vida + c.vida);
+  if (c.folego) { jog.folego = FIS.folegoMax; jog.descanso = 0; }
+  mensagem(n === 'Garrafa de água' ? 'Bebeu a água: fôlego cheio!' : 'Comeu: +' + c.vida + ' de vida.', 1800);
+  som('clique');
 }
 
 // ---------------------------------------------------------------- Ações
@@ -520,7 +566,7 @@ const geoBola = new THREE.SphereGeometry(0.12, 12, 8);
 const corBolas = [0xff6b4a, 0x4ad0ff, 0xffd23f, 0x7dff6b];
 // tiro: a arma cuida da bala; aqui vem o coice na câmera
 function atirar() {
-  if (estado !== 'jogando' || jog.escada || jog.nadando || jog.morto >= 0 || jog.mortal) return;
+  if (estado !== 'jogando' || !armaNaMao() || jog.escada || jog.morto >= 0 || jog.mortal) return;
   const ok = arma.atirar({ mirando: jog.mirando, velocidade: jog.carro ? Math.min(6, Math.abs(carro.velocidade) * 0.3) : Math.hypot(jog.vel.x, jog.vel.z) });
   if (!ok) return;
   if (jog.carro) carro.abrirJanelas(); // atirando de dentro do carro, os vidros descem
@@ -535,9 +581,19 @@ function mostrarAcerto(r) {
   clearTimeout(tAcerto); tAcerto = setTimeout(() => { el.hidden = true; }, 700);
 }
 
+// jogar a bola: em pé no chão, com o movimento "Throw Object" (Mesh2Motion): prepara o braço, dá um passo e
+// arremessa; a bola sai da mão no meio do movimento. Correndo, no ar ou na água, só o braço joga (na hora).
+const ARREMESSO = { rapidez: 1.3, solta: 0.62, fim: 1.75 };
 function jogarBola() {
   if (jog.carro) return;
-  if (estado !== 'jogando' || jog.escada) return;
+  if (estado !== 'jogando' || jog.escada || jog.arremesso || jog.morto >= 0) return;
+  if (modelo && modelo.acoes.JogarBola && jog.noChao && !jog.nadando && !jog.deslize && !jog.mortal && Math.hypot(jog.vel.x, jog.vel.z) < 2.5) {
+    jog.arremesso = { t: 0, solto: false };
+    return;
+  }
+  soltarBola();
+}
+function soltarBola() {
   const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
   const m = new THREE.Mesh(geoBola, mat(corBolas[bolas.length % 4], 0.4));
   m.castShadow = true;
@@ -548,10 +604,16 @@ function jogarBola() {
   const forca = jog.mirando ? 22 : 15;
   bolas.push({ m, v: dir.multiplyScalar(forca).add(new THREE.Vector3(0, 2, 0)).add(jog.vel.clone().multiplyScalar(0.5)), vida: 20 });
   if (bolas.length > 40) { const b = bolas.shift(); cena.remove(b.m); b.m.material.dispose(); }
-  boneco.bracoD.userData.arremesso = 0.3;
+  if (!jog.arremesso) boneco.bracoD.userData.arremesso = 0.3;
   som('jogar');
 }
 function atualizarBolas(dt) {
+  const A = jog.arremesso;
+  if (A) {
+    A.t += dt * ARREMESSO.rapidez;
+    if (!A.solto && A.t >= ARREMESSO.solta) { A.solto = true; soltarBola(); }
+    if (A.t >= ARREMESSO.fim || jog.morto >= 0 || jog.nadando || jog.carro) jog.arremesso = null;
+  }
   const r = 0.12;
   for (let i = bolas.length - 1; i >= 0; i--) {
     const b = bolas[i];
@@ -602,13 +664,14 @@ function fisica(dt) {
   // direção pedida, relativa à câmera (parado um instante depois de uma aterrissagem forte)
   let mx = ent.mx, mz = ent.mz;
   if (jog.travado > 0) { jog.travado -= dt; mx = 0; mz = 0; jog.pularPedido = 0; }
+  if (jog.arremesso && jog.arremesso.t < 1.3) { mx = 0; mz = 0; jog.pularPedido = 0; } // arremessando, fica no lugar
   if (jog.morto >= 0) { mx = 0; mz = 0; jog.pularPedido = 0; }
   const mag = Math.min(1, Math.hypot(mx, mz));
   if (mag > 0) { const n = Math.hypot(mx, mz); mx /= n; mz /= n; }
   const sin = Math.sin(cam.yaw), cos = Math.cos(cam.yaw);
   const dirX = mx * cos + mz * sin, dirZ = -mx * sin + mz * cos;
 
-  jog.mirando = !!(ent.mirarMouse || ent.mirarPad) && jog.morto < 0;
+  jog.mirando = !!(ent.mirarMouse || ent.mirarPad) && jog.morto < 0 && armaNaMao();
   const querCorrer = (teclas.has('ShiftLeft') || teclas.has('ShiftRight') || ent.correrPad || toque.correr) && mag > 0.3 && !jog.mirando;
   if (querCorrer && jog.agachado && cabeTeto(FIS.altura)) jog.agachado = false; // correr levanta
   jog.correndo = querCorrer && jog.folego > 0 && !jog.agachado && mz < 0.3;
@@ -764,7 +827,7 @@ function entrarNaAgua() {
 }
 function fisicaNado(dt) {
   jog.tNado += dt;
-  jog.mirando = false; jog.correndo = false; jog.pularPedido = 0;
+  jog.mirando = !!(ent.mirarMouse || ent.mirarPad) && jog.morto < 0 && armaNaMao(); jog.correndo = false; jog.pularPedido = 0;
   jog.alturaAtual += (FIS.altura - jog.alturaAtual) * (1 - Math.exp(-12 * dt));
   let mx = ent.mx, mz = ent.mz;
   if (jog.morto >= 0) { mx = 0; mz = 0; }
@@ -773,8 +836,10 @@ function fisicaNado(dt) {
   const sin = Math.sin(cam.yaw), cos = Math.cos(cam.yaw);
   const dirX = mx * cos + mz * sin, dirZ = -mx * sin + mz * cos;
   const rapido = teclas.has('ShiftLeft') || teclas.has('ShiftRight') || ent.correrPad || toque.correr;
-  const vmax = (rapido ? FIS.nadarRapido : FIS.nadar) * mag;
-  const t = 1 - Math.exp(-2.5 * dt);                       // na água tudo é mais lento para começar e para parar
+  // mirando ou atirando: para de nadar, boia em pé e tira uma mão da água para atirar
+  const atirando = jog.mirando || arma.pronta;
+  const vmax = atirando ? 0 : (rapido ? FIS.nadarRapido : FIS.nadar) * mag;
+  const t = 1 - Math.exp(-(atirando ? 4 : 2.5) * dt);                       // na água tudo é mais lento para começar e para parar
   jog.vel.x += (dirX * vmax - jog.vel.x) * t;
   jog.vel.z += (dirZ * vmax - jog.vel.z) * t;
   // a água segura a queda e empurra o corpo de volta para a superfície
@@ -838,8 +903,9 @@ function reiniciarJogo() {
   Object.assign(jog, {
     vida: FIS.vidaMax, folego: FIS.folegoMax, descanso: 0, agachado: false, alturaAtual: FIS.altura, correndo: false, mirando: false,
     noChao: true, tempoFora: 0, pularPedido: 0, escada: null, pesoEscada: 0, semEscada: 0, pousoForte: -1, travado: 0, tDano: -1,
-    semCura: 0, morto: -1, angCorpo: Math.PI, deslize: null, mortal: null, nadando: false,
+    semCura: 0, morto: -1, angCorpo: Math.PI, deslize: null, mortal: null, nadando: false, arremesso: null,
   });
+  mao.sel = 0;
   jog.pos.set(0, 0, 10); jog.vel.set(0, 0, 0); jog.topoQueda = 0;
   cam.yaw = 0; cam.pitch = -0.12;
   for (const k of Object.keys(mochila)) delete mochila[k];
@@ -900,7 +966,7 @@ function sairDoCarro() {
 }
 function fisicaCarro(dt) {
   jog.tCarro += dt;
-  jog.mirando = !!(ent.mirarMouse || ent.mirarPad) && jog.morto < 0;
+  jog.mirando = !!(ent.mirarMouse || ent.mirarPad) && jog.morto < 0 && armaNaMao();
   // frente: W, o círculo para a frente ou o botão Acelerar; para trás: freia e depois dá ré
   const acel = ent.acelerar ? 1 : -ent.mz;
   const freioMao = teclas.has('Space') || !!ent.freioPad;
@@ -1129,6 +1195,8 @@ function especiais() {
     if (M.fase === 'volta') w = 1 - Math.max(0, (M.t - (MORTAL.volta - 0.3)) / 0.3);
     r.push({ nome: 'Mortal', t: M.t, peso: Math.max(0, w) });
   }
+  const J = jog.arremesso;
+  if (J) r.push({ nome: 'JogarBola', t: J.t, peso: Math.min(1, J.t / 0.12) * Math.max(0, Math.min(1, (ARREMESSO.fim - J.t) / 0.3)) });
   const P = jog.porta;
   if (P) r.push({ nome: P.clip, t: P.t * P.rapidez, peso: Math.min(1, P.t / 0.15) * Math.max(0, Math.min(1, (P.total - P.t) / 0.3)) });
   const pt = window.__ermo && window.__ermo.poseTeste; // só para testes: um movimento parado num instante
@@ -1149,7 +1217,7 @@ function animarBoneco(dt) {
   else if (ne) alvo = Math.atan2(-ne.nx, -ne.nz);
   else if (jog.porta) alvo = jog.porta.ang;                                       // de frente para a porta
   else if (jog.mortal) alvo = jog.angCorpo;                                       // no mortal, não vira
-  else if (jog.nadando) { if (v > 0.3) alvo = Math.atan2(jog.vel.x, jog.vel.z); } // nada para onde vai
+  else if (jog.nadando) { if (jog.mirando || arma.pronta) alvo = cam.yaw + Math.PI; else if (v > 0.3) alvo = Math.atan2(jog.vel.x, jog.vel.z); } // nada para onde vai; atirando, de frente para a mira
   else if (jog.deslize && jog.deslize.sai < 0 && v > 0.5) alvo = Math.atan2(jog.vel.x, jog.vel.z); // desliza de frente
   else if (deFrente) alvo = cam.yaw + Math.PI;
   else if (v > 0.3) alvo = Math.atan2(jog.vel.x, jog.vel.z);
@@ -1162,7 +1230,9 @@ function animarBoneco(dt) {
   jog.pesoNado += ((jog.nadando ? 1 : 0) - jog.pesoNado) * (1 - Math.exp(-(jog.nadando ? 8 : 12) * dt));
   jog.mixNado += ((jog.nadando && v > 0.5 ? 1 : 0) - jog.mixNado) * (1 - Math.exp(-4 * dt));
   if (jog.nadando) jog.faseNado += dt * Math.max(0.6, Math.min(1.5, v / FIS.nadar));
-  b.raiz.position.y += 0.2 * jog.mixNado * jog.pesoNado;
+  // atirando na água: bate mais as pernas e sobe um pouco, para a mão com a arma sair da água
+  jog.tiroAgua = (jog.tiroAgua || 0) + ((jog.nadando && (jog.mirando || arma.pronta) ? 1 : 0) - (jog.tiroAgua || 0)) * (1 - Math.exp(-6 * dt));
+  b.raiz.position.y += 0.2 * jog.mixNado * jog.pesoNado + 0.18 * jog.tiroAgua;
   if (jog.carro) {
     b.raiz.rotation.x = carro.grupo.rotation.x; b.raiz.rotation.z = carro.grupo.rotation.z;
     // atirando para o lado do motorista: o corpo inclina para a janela e o braço sai por ela
@@ -1194,11 +1264,11 @@ function animarBoneco(dt) {
     const pe = jog.pesoEscada;
     modelo.atualizar(dt, {
       vel: jog.carro ? 0 : v, angMov: Math.atan2(jog.vel.x, jog.vel.z) - jog.angCorpo, noChao: jog.noChao, correndo: jog.correndo, mirando: jog.mirando, dt,
-      segurarArma: (jog.mirando || arma.pronta) && !jog.escada && !jog.nadando && !jog.mortal && jog.morto < 0 ? 1 : 0, alvoMira: pontoDaMira(), morte: jog.carro ? -1 : jog.morto, morteCarro: jog.carro ? jog.morto : -1,
+      segurarArma: (jog.mirando || arma.pronta) && armaNaMao() && !jog.escada && !jog.mortal && jog.morto < 0 ? 1 : 0, alvoMira: pontoDaMira(), morte: jog.carro ? -1 : jog.morto, morteCarro: jog.carro ? jog.morto : -1,
       especiais: especiais(), puloCorrendo: !!jog.puloCorrendo,
       maoEAlvo: jog.carro && jog.morto < 0 ? (armaEsquerda() ? carro.pegaVolanteDireita() : carro.pegaVolante()) : null,
       armaEsquerda: armaEsquerda(), maoFora: jog.carro && carro.motoristaNoMeio && jog.ladoJanela ? maoForaDaJanela() : null,
-      umaMao: pq.aberto || jog.carro, coice: arma.estado.coice, // no paraquedas e no carro, atira com uma mão só (a outra segura a corda ou o volante)
+      umaMao: pq.aberto || jog.carro || jog.nadando, coice: arma.estado.coice, // no paraquedas e no carro, atira com uma mão só (a outra segura a corda ou o volante)
       saindo: jog.escada && jog.escada.modo === 'saindo' && jog.escada.clip ? jog.escada.clip : null,
       agachado: (FIS.altura - jog.alturaAtual) / (FIS.altura - FIS.alturaAgachado),
       olharCima: jog.carro || jog.nadando ? 0 : cam.pitch * (1 - pe), arremesso: Math.max(0, arr), giro: jog.escada || jog.carro ? 0 : jog.giro,
@@ -1254,6 +1324,34 @@ function montarBussola() {
   for (let i = 0; i < 8; i++) { const sp = document.createElement('span'); sp.textContent = pontos[i]; sp.dataset.ang = i * 45; if (i % 2) sp.className = 'peq'; faixa.appendChild(sp); }
   for (const it of interativos) if (it.tipo === 'caixa') { const sp = document.createElement('span'); sp.className = 'alvo'; sp.textContent = '◆'; sp.itRef = it; faixa.appendChild(sp); }
 }
+// barrinha da mão: refaz os quadradinhos quando muda o que tem neles ou o escolhido
+const NOMES_CURTOS = { 'Garrafa de água': 'Garrafa', 'Lata de feijão': 'Feijão', 'Bússola velha': 'Bússola', 'Fita adesiva': 'Fita' };
+function atualizarMao() {
+  const l = itensDaMao(), chave = mao.sel + '|' + l.map((n) => (n ? n + mochila[n] : '')).join(',');
+  if (chave !== mao.chave) {
+    mao.chave = chave;
+    const q = $('mao-quadros');
+    if (!q.children.length) for (let i = 0; i < MAO_TAM; i++) {
+      const b = document.createElement('button'); b.type = 'button'; b.id = 'btn-mao-' + (i + 1);
+      b.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); escolherMao(i); });
+      q.appendChild(b);
+    }
+    l.forEach((n, i) => {
+      const b = q.children[i];
+      b.innerHTML = '<b></b><span></span>';
+      b.firstChild.textContent = i + 1;
+      b.lastChild.textContent = n ? (NOMES_CURTOS[n] || n) + (mochila[n] > 1 ? ' ×' + mochila[n] : '') : '';
+      b.classList.toggle('escolhido', i === mao.sel); b.classList.toggle('vazio', !n);
+      b.title = n || 'vazio';
+    });
+  }
+  // sem a pistola na mão, a mira, as balas e os botões de atirar somem; com outra coisa, aparece o "Usar"
+  const comArma = armaNaMao(), n = naMao(), usa = !!n && !comArma && (n === 'Bola' || !!COMIDAS[n]);
+  for (const id of ['mira', 'municao', 'btn-toque-atirar', 'btn-toque-recarregar']) if ($(id).hidden === comArma) $(id).hidden = !comArma;
+  const bu = $('btn-toque-usar');
+  if (bu.hidden === usa) bu.hidden = !usa;
+  if (usa) bu.textContent = n === 'Bola' ? 'Jogar' : n === 'Garrafa de água' ? 'Beber' : 'Comer';
+}
 function atualizarHUD() {
   const larg = $('bussola').clientWidth;
   const rumo = ((-cam.yaw * 180 / Math.PI) % 360 + 540) % 360; // 0 = norte (-z)
@@ -1273,6 +1371,7 @@ function atualizarHUD() {
   $('barra-folego').style.width = (jog.folego / FIS.folegoMax * 100) + '%';
   $('mira').classList.toggle('mirando', jog.mirando);
   $('mira').style.setProperty('--abre', ((jog.mirando ? 4 : 10) + arma.abertura * 14 + Math.hypot(jog.vel.x, jog.vel.z) * 1.5).toFixed(1) + 'px');
+  atualizarMao();
   const e = arma.estado;
   $('municao').textContent = e.recarregando > 0 ? 'Recarregando…' : e.balas + ' / ' + PENTE;
   $('municao').classList.toggle('pouca', e.balas <= 3 && e.recarregando <= 0);
@@ -1500,6 +1599,7 @@ function quadro(agora) {
   const dirMao = modelo ? (armaEsquerda() ? modelo.direcaoMaoE() : modelo.direcaoMao()) : new THREE.Vector3(Math.sin(jog.angCorpo), -0.6, Math.cos(jog.angCorpo)).normalize();
   const miraArma = (jog.mirando || arma.pronta) ? 1 : 0;
   cam.miraArma = (cam.miraArma || 0) + (miraArma - (cam.miraArma || 0)) * (1 - Math.exp(-12 * dt));
+  arma.visivel = armaNaMao();
   arma.atualizar(estado === 'jogando' ? dt : 0, { maoD, direcaoMao: dirMao, mira: cam.miraArma, primeira: cam.primeira, alvoMira: pontoDaMira() });
   alvos.atualizar(estado === 'jogando' ? dt : 0);
   if (estado === 'jogando') { atualizarPorta(dt); portas.atualizar(dt); }
@@ -1520,4 +1620,4 @@ function quadro(agora) {
 requestAnimationFrame(quadro);
 
 // para testes automáticos
-window.__ermo = { jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, torre, tomarDano, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, placar, colina, lago, carros, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };
+window.__ermo = { jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, torre, tomarDano, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, placar, colina, lago, carros, usar: () => usarDaMao(), mao, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };
