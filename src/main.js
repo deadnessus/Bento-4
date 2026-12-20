@@ -412,6 +412,18 @@ function maoForaDaJanela() {
   return p.addScaledVector(m, 0.12);
 }
 const armaEsquerda = () => !!(jog.carro && carro.motoristaNoMeio && jog.ladoJanela === 1);
+// no carro, a cabeça (com o capacete) não pode passar do teto: se passar, o corpo desce no banco
+const ALTO_CAPACETE = 0.24; // do osso da cabeça até o alto do capacete
+function segurarCabecaNoTeto(dt) {
+  const cab = modelo.ossos.cabeca; if (!cab) return;
+  boneco.raiz.updateMatrixWorld(true);
+  const l = carro.grupo.worldToLocal(cab.getWorldPosition(new THREE.Vector3()));
+  const sobra = l.y + ALTO_CAPACETE - (carro.teto - 0.02);
+  const antes = jog.abaixar || 0, precisa = Math.max(0, antes + sobra);
+  // desce na hora (para nunca atravessar) e volta a subir devagar
+  jog.abaixar = precisa > antes ? precisa : antes + (precisa - antes) * (1 - Math.exp(-4 * dt));
+  if (jog.abaixar !== antes) { boneco.raiz.position.y -= jog.abaixar - antes; boneco.raiz.updateMatrixWorld(true); }
+}
 function trocarCamera() {
   if (jog.carro) { mensagem('No carro a câmera não muda.', 1500); return; } // dentro do carro, a câmera fica sempre de fora
   cam.primeira = !cam.primeira;
@@ -1112,6 +1124,7 @@ function animarBoneco(dt) {
     const arr = b.bracoD.userData.arremesso || 0;
     if (arr > 0) b.bracoD.userData.arremesso = arr - dt;
     const pe = jog.pesoEscada;
+    if (jog.carro) b.raiz.position.y -= jog.abaixar || 0; else jog.abaixar = 0;
     modelo.atualizar(dt, {
       vel: jog.carro ? 0 : v, angMov: Math.atan2(jog.vel.x, jog.vel.z) - jog.angCorpo, noChao: jog.noChao, correndo: jog.correndo, mirando: jog.mirando, dt,
       segurarArma: (jog.mirando || arma.pronta) && !jog.escada && !jog.mortal && jog.morto < 0 ? 1 : 0, alvoMira: pontoDaMira(), morte: jog.carro ? -1 : jog.morto, morteCarro: jog.carro ? jog.morto : -1,
@@ -1130,6 +1143,7 @@ function animarBoneco(dt) {
       pousoForte: jog.carro ? -1 : jog.pousoForte, dano: jog.carro ? -1 : jog.tDano,
       trancoCarro: jog.carro && jog.tranco ? jog.tranco : null,
     });
+    if (jog.carro) segurarCabecaNoTeto(dt);
     return;
   }
 

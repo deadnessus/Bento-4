@@ -13,20 +13,20 @@ import { GLTFLoader } from '../vendor/three-extras.min.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const TIPOS = {
   hatch: {
-    nome: 'carro', comp: 4.3, larg: 1.8, alto: 1.58, eixos: 2.6, roda: 0.33, rodaX: 0.84, larguraRoda: 0.24,
+    nome: 'carro', teto: 1.5, comp: 4.3, larg: 1.8, alto: 1.58, eixos: 2.6, roda: 0.33, rodaX: 0.84, larguraRoda: 0.24,
     velMax: 24, velRe: 6, acel: 8, freio: 16, re: 5, arrasto: 1.6, curvaMax: 0.55, // m/s e m/s² (24 m/s = 86 km/h)
     // onde fica o personagem sentado (a origem dele, perto do chão do carro), o volante e a mão esquerda no volante
     assento: V(0.38, 0.1, -0.15), volante: V(0.38, 1.08, 0.09), pega: V(0.57, 1.09, 0.07),
     circulos: [-1.45, 0, 1.45], raio: 0.9, saida: 1.45, portaY: 1,
   },
   super: {
-    nome: 'superesportivo', comp: 4.8, larg: 2.0, alto: 1.22, eixos: 2.7, roda: 0.36, rodaX: 0.9, larguraRoda: 0.32,
+    nome: 'superesportivo', teto: 1.17, comp: 4.8, larg: 2.0, alto: 1.22, eixos: 2.7, roda: 0.36, rodaX: 0.9, larguraRoda: 0.32,
     velMax: 42, velRe: 7, acel: 14, freio: 24, re: 6, arrasto: 1.4, curvaMax: 0.5,    // 42 m/s = 151 km/h
     assento: V(0.42, -0.22, -0.4), volante: V(0.42, 0.76, -0.16), pega: V(0.61, 0.77, -0.18),
     circulos: [-1.65, 0, 1.65], raio: 1.0, saida: 1.55, portaY: 0.7,
   },
   real: {
-    nome: 'carro esportivo', comp: 4.36, larg: 2.05, alto: 1.15, eixos: 2.8, roda: 0.384, rodaX: 0.98, larguraRoda: 0.28,
+    nome: 'carro esportivo', teto: 1.06, comp: 4.36, larg: 2.05, alto: 1.15, eixos: 2.8, roda: 0.384, rodaX: 0.98, larguraRoda: 0.28,
     velMax: 46, velRe: 7, acel: 15, freio: 26, re: 6, arrasto: 1.3, curvaMax: 0.5,     // 46 m/s = 166 km/h
     assento: V(0, -0.3, 0.6), volante: V(0, 0.655, 0.85), pega: V(0.19, 0.665, 0.83),
     circulos: [-1.45, 0, 1.5], raio: 1.0, saida: 1.6, portaY: 0.7,
@@ -327,7 +327,7 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
 
   const _v = new THREE.Vector3();
   return {
-    estado: c, grupo, nome: C.nome, inicio, tipo, motoristaNoMeio: !!C.modelo,
+    estado: c, grupo, nome: C.nome, inicio, tipo, teto: C.teto, motoristaNoMeio: !!C.modelo,
     atualizar,
     reiniciar(p) {
       c.vida = 100; c.quebrado = false; c.acabouDeQuebrar = false;
