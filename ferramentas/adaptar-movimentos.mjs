@@ -33,6 +33,7 @@ const LISTA = [
   { arquivo: 'flying-forward.glb', clip: 'Flying Forward', nome: 'Planar', quadril: false },     // Mesh2Motion (planar no ar, deitado)
   { arquivo: 'glide.glb', clip: 'Glide', nome: 'Paraquedas', quadril: false },                  // Mesh2Motion (pendurado, braços para cima)
   { arquivo: 'ledge-climb-up.glb', clip: 'Ledge Climb Up', nome: 'EscadaSair', raiz: true },       // Mesh2Motion (subir para o andar no alto da escada)
+  { arquivo: 'UAL1.glb', clip: 'Death01', nome: 'Morte', soAltura: true },                       // UAL 1 (o inimigo cai quando perde a vida)
 ];
 
 const tipos = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.glb': 'model/gltf-binary' };

@@ -11,6 +11,8 @@ import { criarArma, PENTE } from './arma.js';
 import { criarTorre, TORRE } from './torre.js';
 import { criarCanhao } from './canhao.js';
 import { criarParaquedas, desenharParaquedas } from './paraquedas.js';
+import { criarArena } from './arena.js';
+import { criarInimigo } from './inimigo.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -39,7 +41,7 @@ const FIS = {
   // escadas de mão
   subirEscada: 1.3,     // m/s
   subirEscadaRapido: 2.0, // segurando correr
-  // vida e dano (o personagem nunca morre: a vida não passa de 1)
+  // vida e dano (quando a vida acaba, o personagem cai e o jogo recomeça do começo)
   vidaMax: 100,
   quedaSemDano: 3,      // cair até esta altura (m) não machuca
   danoPorMetro: 7,      // vida por metro a mais (4 m: 7; 8 m: 35; 12 m: 63)
@@ -59,9 +61,15 @@ const mundo = criarMundo(cena);
 const alvos = criarAlvos(cena, solidos, malhasSolidas);
 const torre = criarTorre(cena, solidos, malhasSolidas);
 const canhao = criarCanhao(cena, solidos, malhasSolidas, { x: TORRE.x - 8, z: TORRE.z + 14 });
-// a bala para na torre e pode desligar o canhão
-const acertaveis = alvos.acertaveis.concat(torre.malhas, canhao.acertaveis);
-const arma = criarArma(cena, camera, { acertaveis, acertar: (h, d) => canhao.acertar(h) || alvos.acertar(h, d), som: (...a) => som(...a), aoAcertar: (r) => mostrarAcerto(r) });
+// arena de batalha (o quadrado grande ao norte) e o inimigo que fica lá dentro
+const arena = criarArena(cena, solidos, malhasSolidas);
+const escadas = torre.escadas.concat(arena.escadas);
+const inimigo = criarInimigo(cena, { solidos, malhasSolidas, arena, som: (...a) => som(...a), mensagem: (...a) => mensagem(...a) });
+const placar = { voce: 0, inimigo: 0 };
+inimigo.aoMorrer = () => { placar.voce++; mensagem('Você derrubou o inimigo! Ele volta em alguns segundos.', 3500); };
+// a bala para na torre, nos muros e nas torres da arena, pode desligar o canhão e acerta o inimigo
+const acertaveis = alvos.acertaveis.concat(torre.malhas, arena.malhas, canhao.acertaveis, inimigo.acertaveis);
+const arma = criarArma(cena, camera, { acertaveis, acertar: (h, d) => inimigo.acertar(h) || canhao.acertar(h) || alvos.acertar(h, d), som: (...a) => som(...a), aoAcertar: (r) => mostrarAcerto(r) });
 const interativos = [];    // caixas, placas
 const mat = (cor, rough = 0.9, metal = 0) => new THREE.MeshStandardMaterial({ color: cor, roughness: rough, metalness: metal });
 
@@ -102,8 +110,8 @@ function caixaDeItens(x, z, rot, y = 0) {
   });
 }
 for (const l of lugaresCaixas) caixaDeItens(l.x, l.z, l.rot, l.y || 0);
-// escadas da torre: "Subir escada" embaixo e "Descer escada" em cima
-for (const e of torre.escadas) {
+// escadas das torres: "Subir escada" embaixo e "Descer escada" em cima
+for (const e of escadas) {
   interativos.push({ tipo: 'escada', pos: new THREE.Vector3(e.x + e.nx * 0.5, e.y0 + 1, e.z + e.nz * 0.5), texto: () => 'Subir escada', agir: () => pegarEscada(e, 'baixo') });
   interativos.push({ tipo: 'escada', pos: new THREE.Vector3(e.x - e.nx * 0.5, e.y1 + 1, e.z - e.nz * 0.5), texto: () => 'Descer escada', agir: () => pegarEscada(e, 'cima') });
 }
@@ -120,6 +128,7 @@ carregarModelo('modelos/personagem.glb', 'modelos/movimentos.json').then((m) => 
   boneco.corpo.visible = false;
   boneco.raiz.add(m.raiz);
   window.__ermo.modelo = m;
+  inimigo.carregar(m).catch(() => { /* sem o inimigo */ });
 }).catch(() => { /* fica o boneco de código */ });
 
 const pq = criarParaquedas(cena);
@@ -149,6 +158,7 @@ const jog = {
   pousoForte: -1,    // tempo desde uma aterrissagem forte (-1 = nenhuma)
   travado: 0,        // não anda por um instante (depois da aterrissagem forte)
   tDano: -1,         // tempo desde o último dano (para o movimento de levar dano)
+  morto: -1,         // tempo desde que a vida acabou (-1 = vivo)
 };
 const cam = { yaw: 0, pitch: -0.12, primeira: false, dist: 3.2, zoom: 0 };
 const opcoes = { inverter: false, sens: 1 };
@@ -332,7 +342,7 @@ function alturaDoChao() {
   return p.y - chaoY;
 }
 function podeAbrirParaquedas() {
-  return equip.costas === 'Paraquedas' && !pq.aberto && !jog.noChao && !jog.escada && jog.tempoFora > FIS.tempoCoiote + 0.05 && alturaDoChao() > ALTURA_MIN_PARAQUEDAS;
+  return equip.costas === 'Paraquedas' && !pq.aberto && jog.morto < 0 && !jog.noChao && !jog.escada && jog.tempoFora > FIS.tempoCoiote + 0.05 && alturaDoChao() > ALTURA_MIN_PARAQUEDAS;
 }
 function abrirParaquedas(avisar) {
   if (!podeAbrirParaquedas()) {
@@ -369,7 +379,7 @@ function procurarInterativo() {
     melhor = dist; maisPerto = it;
   }
 }
-function agir() { if (maisPerto) maisPerto.agir(maisPerto); }
+function agir() { if (maisPerto && jog.morto < 0) maisPerto.agir(maisPerto); }
 
 // Bolas (física de quique)
 const bolas = [];
@@ -377,7 +387,7 @@ const geoBola = new THREE.SphereGeometry(0.12, 12, 8);
 const corBolas = [0xff6b4a, 0x4ad0ff, 0xffd23f, 0x7dff6b];
 // tiro: a arma cuida da bala; aqui vem o coice na câmera
 function atirar() {
-  if (estado !== 'jogando' || jog.escada) return;
+  if (estado !== 'jogando' || jog.escada || jog.morto >= 0) return;
   const ok = arma.atirar({ mirando: jog.mirando, velocidade: Math.hypot(jog.vel.x, jog.vel.z) });
   if (!ok) return;
   const forca = jog.mirando ? 0.022 : 0.035;
@@ -445,17 +455,23 @@ function cabeTeto(altura) {
 function fisica(dt) {
   if (jog.pousoForte >= 0) { jog.pousoForte += dt; if (jog.pousoForte > 1.4) jog.pousoForte = -1; }
   if (jog.tDano >= 0) { jog.tDano += dt; if (jog.tDano > 1) jog.tDano = -1; }
+  if (jog.morto >= 0) {
+    // a vida acabou: cai no chão e, depois de uns segundos, o jogo recomeça
+    jog.morto += dt; jog.escada = null; jog.mirando = false; jog.correndo = false;
+    if (jog.morto > 4.5) { reiniciarJogo(); return; }
+  }
   if (jog.escada) { fisicaEscada(dt); curar(dt); return; }
   jog.semEscada -= dt;
   // direção pedida, relativa à câmera (parado um instante depois de uma aterrissagem forte)
   let mx = ent.mx, mz = ent.mz;
   if (jog.travado > 0) { jog.travado -= dt; mx = 0; mz = 0; jog.pularPedido = 0; }
+  if (jog.morto >= 0) { mx = 0; mz = 0; jog.pularPedido = 0; }
   const mag = Math.min(1, Math.hypot(mx, mz));
   if (mag > 0) { const n = Math.hypot(mx, mz); mx /= n; mz /= n; }
   const sin = Math.sin(cam.yaw), cos = Math.cos(cam.yaw);
   const dirX = mx * cos + mz * sin, dirZ = -mx * sin + mz * cos;
 
-  jog.mirando = !!(ent.mirarMouse || ent.mirarPad);
+  jog.mirando = !!(ent.mirarMouse || ent.mirarPad) && jog.morto < 0;
   const querCorrer = (teclas.has('ShiftLeft') || teclas.has('ShiftRight') || ent.correrPad || toque.correr) && mag > 0.3 && !jog.mirando;
   if (querCorrer && jog.agachado && cabeTeto(FIS.altura)) jog.agachado = false; // correr levanta
   jog.correndo = querCorrer && jog.folego > 0 && !jog.agachado && mz < 0.3;
@@ -517,7 +533,7 @@ function fisica(dt) {
     jog.topoQueda = jog.pos.y;
   }
   // pegar a escada: andando contra ela, ou pulando nela
-  if (!jog.escada) for (const e of torre.escadas) {
+  if (!jog.escada && jog.morto < 0) for (const e of escadas) {
     const cx = e.x + e.nx * 0.4, cz = e.z + e.nz * 0.4;
     const d = Math.hypot(jog.pos.x - cx, jog.pos.z - cz);
     const contra = mag > 0.3 && dirX * -e.nx + dirZ * -e.nz > 0.7;
@@ -531,22 +547,48 @@ function fisica(dt) {
 }
 
 // ---------------------------------------------------------------- Vida e dano
-// A vida cai com queda, tiro e pancada, mas nunca passa de 1: o personagem não morre.
-// Depois de alguns segundos sem tomar dano, ela volta sozinha.
+// A vida cai com queda, tiro e pancada. Depois de alguns segundos sem tomar dano, ela volta sozinha.
+// Se ela acabar, o personagem cai (o mesmo movimento do inimigo) e o jogo recomeça do começo.
 function curar(dt) {
+  if (jog.morto >= 0) return;
   if (jog.semCura > 0) { jog.semCura -= dt; return; }
   if (jog.vida < FIS.vidaMax) jog.vida = Math.min(FIS.vidaMax, jog.vida + FIS.cura * dt);
 }
 function tomarDano(valor, tipo, texto) {
   valor = Math.round(valor);
-  if (valor <= 0 || estado !== 'jogando') return;
-  jog.vida = Math.max(1, jog.vida - valor);
+  if (valor <= 0 || estado !== 'jogando' || jog.morto >= 0) return;
+  jog.vida = Math.max(0, jog.vida - valor);
   jog.semCura = FIS.esperaCura;
   if (tipo !== 'queda') jog.tDano = 0; // na queda o movimento é o da aterrissagem
   som('dor');
   const el = $('dano-tela'); el.classList.remove('pisca'); void el.offsetWidth; el.classList.add('pisca');
   const nomes = { queda: 'Queda', tiro: 'Tiro', pancada: 'Pancada' };
-  mensagem((texto || nomes[tipo] || 'Dano') + ': −' + valor + ' de vida' + (jog.vida <= 1 ? ' (no mínimo: não morre)' : ''));
+  mensagem((texto || nomes[tipo] || 'Dano') + ': −' + valor + ' de vida');
+  if (jog.vida <= 0) morrer();
+}
+function morrer() {
+  jog.morto = 0; jog.vida = 0; jog.escada = null; jog.agachado = false;
+  if (pq.aberto) pq.fecharPano();
+  if (inimigo.batalha) placar.inimigo++;
+  $('aviso-morte').hidden = false;
+}
+// volta tudo ao começo: o lugar, a vida, a mochila, a arma, as caixas e o inimigo (o placar continua)
+function reiniciarJogo() {
+  Object.assign(jog, {
+    vida: FIS.vidaMax, folego: FIS.folegoMax, descanso: 0, agachado: false, alturaAtual: FIS.altura, correndo: false, mirando: false,
+    noChao: true, tempoFora: 0, pularPedido: 0, escada: null, pesoEscada: 0, semEscada: 0, pousoForte: -1, travado: 0, tDano: -1,
+    semCura: 0, morto: -1, angCorpo: Math.PI,
+  });
+  jog.pos.set(0, 0, 10); jog.vel.set(0, 0, 0); jog.topoQueda = 0;
+  cam.yaw = 0; cam.pitch = -0.12;
+  for (const k of Object.keys(mochila)) delete mochila[k];
+  mochila.Paraquedas = 1; equip.costas = null;
+  if (pq.aberto) pq.fecharPano();
+  arma.estado.balas = PENTE; arma.estado.recarregando = 0;
+  for (const it of interativos) if (it.tipo === 'caixa') { it.aberta = false; it.abrir = 0; it.dobra.rotation.x = 0; }
+  inimigo.reiniciar();
+  $('aviso-morte').hidden = true;
+  mensagem('Você voltou para o começo. O jogo recomeçou!', 3500);
 }
 function aterrissou(altura) {
   if (altura <= FIS.quedaSemDano) return;
@@ -749,7 +791,7 @@ function animarBoneco(dt) {
     const pe = jog.pesoEscada;
     modelo.atualizar(dt, {
       vel: v, angMov: Math.atan2(jog.vel.x, jog.vel.z) - jog.angCorpo, noChao: jog.noChao, correndo: jog.correndo, mirando: jog.mirando, dt,
-      segurarArma: (jog.mirando || arma.pronta) && !jog.escada ? 1 : 0, alvoMira: pontoDaMira(),
+      segurarArma: (jog.mirando || arma.pronta) && !jog.escada && jog.morto < 0 ? 1 : 0, alvoMira: pontoDaMira(), morte: jog.morto,
       umaMao: pq.aberto, coice: arma.estado.coice, // no paraquedas, atira com uma mão só
       saindo: jog.escada && jog.escada.modo === 'saindo' && jog.escada.clip ? jog.escada.clip : null,
       agachado: (FIS.altura - jog.alturaAtual) / (FIS.altura - FIS.alturaAgachado),
@@ -834,6 +876,12 @@ function atualizarHUD() {
   $('estado-controle').textContent = { teclado: 'Teclado e mouse', xbox: 'Controle (Xbox)', ps: 'Controle (PlayStation)', toque: 'Toque' }[ultimoDispositivo]
     + (jog.agachado ? ' · agachado' : '') + (jog.lanterna ? ' · lanterna' : '');
   $('toque').hidden = !(ehToque && ultimoDispositivo === 'toque');
+  const naArena = arena.dentro(jog.pos) && inimigo.carregado;
+  if ($('hud-inimigo').hidden === naArena) $('hud-inimigo').hidden = !naArena;
+  if (naArena) {
+    $('barra-inimigo').style.width = (inimigo.vida / 100 * 100) + '%';
+    $('placar').textContent = 'Você ' + placar.voce + ' × ' + placar.inimigo + ' Inimigo';
+  }
   const bp = $('btn-paraquedas'), mostra = podeAbrirParaquedas();
   if (bp.hidden === mostra) bp.hidden = !mostra;
   if (mostra) bp.lastChild.textContent = { teclado: ' [P]', xbox: ' (A)', ps: ' (✕)', toque: '' }[ultimoDispositivo];
@@ -985,6 +1033,11 @@ function conferirDesempenho(dt) {
 }
 montarBussola();
 
+// o que o inimigo sabe do jogador
+const infoJogador = {
+  pos: jog.pos, vel: jog.vel, tomarDano,
+  get alturaAtual() { return jog.alturaAtual; }, get agachado() { return jog.agachado; }, get morto() { return jog.morto >= 0; },
+};
 let ultimo = performance.now();
 function quadro(agora) {
   requestAnimationFrame(quadro);
@@ -1016,7 +1069,8 @@ function quadro(agora) {
   cam.miraArma = (cam.miraArma || 0) + (miraArma - (cam.miraArma || 0)) * (1 - Math.exp(-12 * dt));
   arma.atualizar(estado === 'jogando' ? dt : 0, { maoD, direcaoMao: dirMao, mira: cam.miraArma, primeira: cam.primeira, alvoMira: pontoDaMira() });
   alvos.atualizar(estado === 'jogando' ? dt : 0);
-  canhao.atualizar(estado === 'jogando' ? dt : 0, jog.pos.clone().setY(jog.pos.y + jog.alturaAtual * 0.7), estado === 'jogando', tomarDano);
+  canhao.atualizar(estado === 'jogando' ? dt : 0, jog.pos.clone().setY(jog.pos.y + jog.alturaAtual * 0.7), estado === 'jogando' && jog.morto < 0, tomarDano);
+  inimigo.atualizar(estado === 'jogando' ? dt : 0, infoJogador, estado === 'jogando');
   // coice: a mira volta para o lugar aos poucos
   if (cam.recuoVolta > 0) { const p = cam.recuoVolta * (1 - Math.exp(-9 * dt)); cam.pitch -= p; cam.recuoVolta -= p; }
   if (estado !== 'inicio') atualizarHUD();
@@ -1028,4 +1082,4 @@ function quadro(agora) {
 requestAnimationFrame(quadro);
 
 // para testes automáticos
-window.__ermo = { jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, torre, tomarDano, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila };
+window.__ermo = { jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, torre, tomarDano, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, placar };

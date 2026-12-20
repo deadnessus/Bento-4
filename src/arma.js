@@ -7,7 +7,7 @@ export const PENTE = 12;          // balas por pente
 const CADENCIA = 0.16;            // segundos entre tiros
 const TEMPO_RECARGA = 1.3;
 
-function criarModelo() {
+export function criarModeloPistola() {
   const g = new THREE.Group();     // a origem é o punho; o cano aponta para +z
   const aco = new THREE.MeshStandardMaterial({ color: 0x2b2c2e, roughness: 0.35, metalness: 0.9 });
   const acoGasto = new THREE.MeshStandardMaterial({ color: 0x55565a, roughness: 0.5, metalness: 0.85 });
@@ -42,7 +42,7 @@ function texturaClarao() {
 }
 
 export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar }) {
-  const modelo = criarModelo();
+  const modelo = criarModeloPistola();
   modelo.g.scale.setScalar(1.35); // as luvas do personagem são grandes
   cena.add(modelo.g);
 

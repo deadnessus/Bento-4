@@ -14,7 +14,9 @@ const ALTURA = 1.8;
 // velocidade (m/s) em que cada movimento gravado fica com os pés "grudados" no chão
 const VEL_ANDAR = 1.55, VEL_CORRER = 5.4;
 
-export function carregarModelo(url, urlMovimentos) {
+// opcoes (para outro personagem do Mixamo usar os mesmos movimentos do jogador):
+//   clipsBase: os movimentos Idle, Walk e Run do jogador; quadrilFonte: o quadril do jogador parado (para a escala)
+export function carregarModelo(url, urlMovimentos, opcoes = {}) {
   const extras = urlMovimentos
     ? fetch(urlMovimentos).then((r) => (r.ok ? r.json() : [])).catch(() => [])
     : Promise.resolve([]);
@@ -39,14 +41,25 @@ export function carregarModelo(url, urlMovimentos) {
       suporte.rotation.y = Math.PI; // o modelo vem olhando para -z; o jogo usa +z como frente
 
       const mixer = new THREE.AnimationMixer(cena);
-      const acoes = {};
-      for (const clip of gltf.animations) acoes[clip.name] = mixer.clipAction(clip);
+      const acoes = {}, st = novoEstado();
+      // o quadril parado: outro personagem pode ter o esqueleto em outra escala, e o "subir e descer" do quadril
+      // nos movimentos precisa acompanhar
+      const quadrilRest = cena.getObjectByName('mixamorigHips').position.clone();
+      const fator = opcoes.quadrilFonte ? quadrilRest.length() / opcoes.quadrilFonte.length() : 1;
+      const ajustar = (c) => {
+        if (Math.abs(fator - 1) < 0.01) return c;
+        c = c.clone();
+        for (const t of c.tracks) if (t.name === 'mixamorigHips.position') { t.values = t.values.slice(); for (let i = 0; i < t.values.length; i++) t.values[i] *= fator; }
+        return c;
+      };
+      const base = opcoes.clipsBase || gltf.animations;
+      for (const clip of base) acoes[clip.name] = mixer.clipAction(ajustar(clip));
       // movimentos extras (agachado e pulo)
       const raizes = {}; // movimentos que tiram o corpo do lugar: quanto ele já subiu e andou (0 a 1) a cada instante
-      for (const j of await extras) { const c = THREE.AnimationClip.parse(j); acoes[c.name] = mixer.clipAction(c); if (j.raiz) raizes[c.name] = j.raiz; }
+      for (const j of await extras) { const c = ajustar(THREE.AnimationClip.parse(j)); acoes[c.name] = mixer.clipAction(c); if (j.raiz) raizes[c.name] = j.raiz; }
       // andar e correr de costas: o mesmo movimento, tocado ao contrário
-      const walk = gltf.animations.find((c) => c.name === 'Walk');
-      if (walk) { const c = walk.clone(); c.name = 'WalkCostas'; acoes.WalkCostas = mixer.clipAction(c); }
+      const walk = base.find((c) => c.name === 'Walk');
+      if (walk) { const c = ajustar(walk).clone(); c.name = 'WalkCostas'; acoes.WalkCostas = mixer.clipAction(c); }
       const agw = acoes.AgachadoAndando;
       if (agw) { const c = agw.getClip().clone(); c.name = 'AgachadoCostas'; acoes.AgachadoCostas = mixer.clipAction(c); }
       for (const [nome, a] of Object.entries(acoes)) {
@@ -73,8 +86,8 @@ export function carregarModelo(url, urlMovimentos) {
         a: wp(ossos.bracoD).distanceTo(wp(ossos.antebracoD)), b: wp(ossos.antebracoD).distanceTo(wp(ossos.maoD)),
       };
       const api = {
-        raiz: suporte, mixer, acoes, ossos, escala: esc,
-        atualizar: (dt, s) => { atualizar(dt, s, mixer, acoes, ossos); poseArma(s, ossos, comp, suporte); },
+        raiz: suporte, mixer, acoes, ossos, escala: esc, clipsBase: gltf.animations, quadrilRest,
+        atualizar: (dt, s) => { atualizar(dt, s, mixer, acoes, ossos, st); poseArma(s, ossos, comp, suporte, st); },
         // onde está a mão direita (e para onde ela aponta), no mundo
         maoD: () => wp(ossos.maoD),
         // quanto o corpo já subiu e já andou para a frente (0 a 1) no instante t do movimento
@@ -103,9 +116,10 @@ export function carregarModelo(url, urlMovimentos) {
 // s = { vel, angMov (direção do movimento em relação à frente do corpo, rad), noChao, agachado (0..1),
 //       correndo, mirando, olharCima, arremesso (0..1), giro (rad/s) }
 // "st" guarda valores que mudam aos poucos, para nada dar tranco.
-const st = { fase: 0, faseAg: 0, ar: 0, incl: 0, costas: 0, quadril: 0, noChao: true, tAr: 0, pouso: 9, forcaPouso: 0, queda: 0, faseEsc: 0, mexendoEsc: 0, planar: 0, pq: 0 };
+// (um "st" para cada personagem: o jogador e o inimigo)
+const novoEstado = () => ({ fase: 0, faseAg: 0, ar: 0, incl: 0, costas: 0, quadril: 0, noChao: true, tAr: 0, pouso: 9, forcaPouso: 0, queda: 0, faseEsc: 0, mexendoEsc: 0, planar: 0, pq: 0, sair: 0, pesoArma: 0, pesoUmaMao: 0 });
 // estes movimentos recebem o peso na hora (os outros chegam ao peso aos poucos)
-const DIRETOS = /^(Pulo|Escada|Queda|Aterrissagem|Dano|Planar|Paraquedas)/; // EscadaSair também começa com Escada
+const DIRETOS = /^(Pulo|Escada|Queda|Aterrissagem|Dano|Planar|Paraquedas|Morte)/; // EscadaSair também começa com Escada
 // quantos segundos do movimento de subir escada correspondem a 1 metro subido (3 passos de ~0,76 m no arquivo)
 const ESCADA_S_POR_M = 1.57;
 const chegar = (atual, alvo, rapidez, dt) => atual + (alvo - atual) * (1 - Math.exp(-rapidez * dt));
@@ -121,7 +135,7 @@ function girarMundo(osso, ang) {
 }
 const embrulhar = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-function atualizar(dt, s, mixer, acoes, ossos) {
+function atualizar(dt, s, mixer, acoes, ossos, st) {
   const v = s.vel;
   const A = acoes;
   const temAg = !!(A.AgachadoParado && A.AgachadoAndando), temPulo = !!(A.PuloNoAr && A.PuloComeco);
@@ -238,6 +252,13 @@ function atualizar(dt, s, mixer, acoes, ossos) {
       alvo.Dano = w;
     }
   }
+  // ---- caiu (o inimigo, quando a vida acaba): por cima de tudo
+  if (A.Morte && s.morte >= 0) {
+    A.Morte.time = Math.min(s.morte, A.Morte.getClip().duration - 0.001);
+    const w = Math.min(1, s.morte / 0.12);
+    for (const k of Object.keys(alvo)) alvo[k] *= 1 - w;
+    alvo.Morte = w;
+  }
   // aplica os pesos (sempre somando 1, para nunca aparecer a pose "T")
   let soma = 0; for (const k of Object.keys(alvo)) if (A[k]) soma += alvo[k];
   for (const [k, a] of Object.entries(A)) {
@@ -303,7 +324,6 @@ function atualizar(dt, s, mixer, acoes, ossos) {
 // Os braços se dobram sozinhos para as mãos chegarem num ponto à frente do peito, na direção da mira.
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
 const wpos = (o, alvo = new THREE.Vector3()) => o.getWorldPosition(alvo);
-let pesoArma = 0;
 
 // gira o osso (no mundo) para que a direção até o filho aponte para "dir"
 function apontar(osso, filho, dir, peso) {
@@ -329,13 +349,13 @@ function ik(ombro, cotovelo, mao, alvo, polo, a, b, peso) {
   apontar(cotovelo, mao, fim.sub(wpos(cotovelo)).normalize(), peso);
 }
 
-let pesoUmaMao = 0;
-function poseArma(s, ossos, comp, suporte) {
-  pesoArma += ((s.segurarArma || 0) - pesoArma) * (1 - Math.exp(-12 * (s.dt || 0.016)));
-  pesoUmaMao += ((s.umaMao ? 1 : 0) - pesoUmaMao) * (1 - Math.exp(-10 * (s.dt || 0.016)));
+function poseArma(s, ossos, comp, suporte, st) {
+  st.pesoArma += ((s.segurarArma || 0) - st.pesoArma) * (1 - Math.exp(-12 * (s.dt || 0.016)));
+  st.pesoUmaMao += ((s.umaMao ? 1 : 0) - st.pesoUmaMao) * (1 - Math.exp(-10 * (s.dt || 0.016)));
+  const pesoArma = st.pesoArma;
   if (pesoArma < 0.01 || !s.alvoMira || !ossos.maoD) { if (ossos.maoD) fecharDireita(ossos); return; }
   suporte.updateMatrixWorld(true);
-  if (pesoUmaMao > 0.5) { poseUmaMao(s, ossos, comp); return; }
+  if (st.pesoUmaMao > 0.5) { poseUmaMao(s, ossos, comp, pesoArma); return; }
   const peito = wpos(ossos.pescoco).lerp(wpos(ossos.coluna2), 0.6);
   const dir = s.alvoMira.clone().sub(peito).normalize();
   const direita = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
@@ -352,7 +372,7 @@ function poseArma(s, ossos, comp, suporte) {
 }
 
 // no paraquedas: a mão esquerda continua na corda; o braço direito desce e estica na direção da mira
-function poseUmaMao(s, ossos, comp) {
+function poseUmaMao(s, ossos, comp, pesoArma) {
   const ombro = wpos(ossos.bracoD);
   const dir = s.alvoMira.clone().sub(ombro).normalize();
   const mao = ombro.clone().addScaledVector(dir, (comp.a + comp.b) * 0.93);

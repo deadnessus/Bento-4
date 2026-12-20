@@ -87,3 +87,14 @@ select { font: inherit; color: #1b1712; background: #ffe9c2; border: 2px solid #
 #barra-equipamento button { min-height: 32px; padding: 3px 10px; font-size: 12px; }
 #lista-mochila li { align-items: center; }
 #lista-mochila li button { min-height: 36px; padding: 4px 10px; font-size: 13px; }
+
+/* Arena: vida do inimigo e placar */
+#hud-inimigo { position: absolute; top: 52px; left: 50%; transform: translateX(-50%); width: min(320px, 60vw); text-align: center; color: #fff; font-weight: 700; font-size: 13px; text-shadow: 0 1px 2px #000; }
+#hud-inimigo .barra { height: 10px; border: 2px solid #ff6a4a; border-radius: 6px; background: rgba(0,0,0,.45); overflow: hidden; margin-top: 3px; }
+#barra-inimigo { height: 100%; width: 100%; background: #ff6a4a; transition: width .15s; }
+#placar { color: #ffe9c2; margin-left: 8px; }
+/* Você morreu */
+#aviso-morte { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; font-size: clamp(34px, 8vw, 64px); font-weight: 800; color: #ff5a3c; text-shadow: 0 2px 6px #000; animation: escurece 4.5s ease-in forwards; pointer-events: none; z-index: 20; }
+#aviso-morte[hidden] { display: none; }
+#aviso-morte small { font-size: 18px; color: #ffe9c2; }
+@keyframes escurece { 0% { background: rgba(20, 0, 0, 0); } 60% { background: rgba(20, 0, 0, .45); } 100% { background: rgba(0, 0, 0, .95); } }

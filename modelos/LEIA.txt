@@ -11,6 +11,8 @@ Foram adaptados ao esqueleto do Mixamo. Andar de lado e de costas são feitos pe
 Também em movimentos.json (todos CC0, domínio público), adaptados ao esqueleto do Mixamo por
 ferramentas/adaptar-movimentos.mjs (o passo a passo está no começo do arquivo):
 - Dano (levar tiro ou pancada): "Hit_Chest" da Universal Animation Library 1 (Quaternius).
+- Cair quando a vida acaba (o jogador e o soldado da arena): "Death01" da Universal Animation Library 1 (Quaternius).
+- O soldado inimigo da arena é o mesmo corpo do personagem (Vanguard, Mixamo), com outra pintura feita pelo jogo.
 - AterrissagemForte (cair de mais de 3 m): "NinjaJump_Land" da Universal Animation Library 2 (Quaternius).
 - EscadaSubir, EscadaParado e Queda: "Climb Ladder", "Ladder Idle" e "Freefall" do Mesh2Motion
   (https://github.com/Mesh2Motion/mesh2motion-app), que usa o mesmo esqueleto da Universal Animation Library.

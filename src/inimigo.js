@@ -1,0 +1,389 @@
+// Inimigo da arena: um soldado do futuro, realista como o jogador (o mesmo corpo do Mixamo, pintado), com os mesmos
+// movimentos e as mesmas habilidades do jogador: anda, corre, pula, agacha, sobe as escadas das torres (e se
+// levanta no alto), atira com a pistola, toma dano de tiro e de queda, salta das torres de paraquedas e cai
+// quando a vida acaba. Só briga com quem entra no quadrado.
+import * as THREE from 'three';
+import { carregarModelo } from './modelo.js';
+import { criarParaquedas } from './paraquedas.js';
+import { criarModeloPistola } from './arma.js';
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const CFG = {
+  vida: 100, raio: 0.35, altura: 1.75, gravidade: -22, puloVel: 7.2, degrau: 0.4,
+  andar: 4.2, correr: 7.0, acel: 9, acelAr: 2.5, subirEscada: 1.6,
+  quedaSemDano: 3, danoPorMetro: 7, descidaParaquedas: -2.6,
+  pente: 12, recarga: 1.6, cadencia: 0.3, alcance: 55, danoTiro: 8,
+  danoCorpo: 14, danoCabeca: 34,         // quanto o tiro do jogador tira dele
+};
+// sair da escada se levantando (o mesmo movimento do jogador)
+const SAIR = { inicio: 0.55, fim: 3.0, rapidez: 1.25, frente: [0.75, 1.8] };
+const liso = (k) => k * k * (3 - 2 * k);
+const embrulhar = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensagem }) {
+  const { x: AX, z: AZ, meio: M } = arena;
+  const raiz = new THREE.Group(); raiz.visible = false; cena.add(raiz);
+  const pq = criarParaquedas(cena);
+  const pistola = criarModeloPistola(); pistola.g.scale.setScalar(1.25); pistola.g.visible = false; cena.add(pistola.g);
+  const clarao = new THREE.PointLight(0xffb060, 0, 6, 2); cena.add(clarao);
+  const matRastro = new THREE.LineBasicMaterial({ color: 0xffd0a0, transparent: true, opacity: 0.9 });
+  const rastros = [];
+
+  // onde a bala do jogador pode acertar: corpo e cabeça (invisíveis, seguem os ossos)
+  const invisivel = new THREE.MeshBasicMaterial({ visible: false });
+  const caixaCorpo = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 1, 10), invisivel);
+  const caixaCabeca = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), invisivel);
+  caixaCorpo.userData.inimigo = 'corpo'; caixaCabeca.userData.inimigo = 'cabeca';
+  cena.add(caixaCorpo, caixaCabeca);
+
+  const n = {
+    pos: V(), vel: V(), noChao: true, tempoFora: 0, topoQueda: 0, ang: 0, giro: 0,
+    vida: CFG.vida, morto: -1, tDano: -1, pousoForte: -1, travado: 0, agachado: 0,
+    escada: null, pesoEscada: 0, balas: CFG.pente, recarga: 0, espera: 1.2, rajada: 0, pronta: 0, coice: 0,
+    lado: 1, tLado: 2, tPulo: 4, preso: 0, desvio: 0, tDesvio: 0, ve: false, tVer: 0, saltando: null,
+  };
+  let modelo = null, batalha = false;
+  const ray = new THREE.Raycaster();
+
+  function nascer(longeDe) {
+    // num canto da arena, o mais longe possível do jogador
+    const cantos = [[-40, -40], [40, -40], [-40, 40], [40, 40]].map(([x, z]) => V(AX + x, 0, AZ + z));
+    cantos.sort((a, b) => (longeDe ? b.distanceTo(longeDe) - a.distanceTo(longeDe) : 0));
+    n.pos.copy(cantos[0]); n.vel.set(0, 0, 0); n.noChao = true; n.topoQueda = 0;
+    n.vida = CFG.vida; n.morto = -1; n.tDano = -1; n.pousoForte = -1; n.travado = 0; n.escada = null; n.pesoEscada = 0;
+    n.balas = CFG.pente; n.recarga = 0; n.espera = 1.5; n.saltando = null; n.agachado = 0;
+    if (pq.aberto) pq.fecharPano();
+    n.ang = Math.atan2(AX - n.pos.x, AZ - n.pos.z);
+  }
+  nascer(null);
+
+  // Carrega o soldado: o mesmo corpo realista do jogador (o "Vanguard" do Mixamo), com a armadura pintada
+  // de soldado do futuro (preta e cinza-grafite, com luzes vermelhas). Como o esqueleto é o mesmo, usa
+  // exatamente os mesmos movimentos do jogador.
+  function carregar() {
+    return carregarModelo('modelos/personagem.glb', 'modelos/movimentos.json').then((m) => {
+      m.raiz.traverse((o) => {
+        if (!o.isMesh) return;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        const novos = mats.map((mt) => {
+          const c = mt.clone();
+          c.color = new THREE.Color(0x4a5560);          // escurece a armadura (a textura continua por baixo)
+          c.metalness = 0.75; c.roughness = 0.35;        // brilho de metal
+          c.emissive = new THREE.Color(0xff2a1a);        // luzes vermelhas nas partes claras
+          c.emissiveMap = mt.map || null; c.emissiveIntensity = 0.12;
+          return c;
+        });
+        o.material = Array.isArray(o.material) ? novos : novos[0];
+      });
+      // visor vermelho brilhando na frente do capacete
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.035, 0.03), new THREE.MeshBasicMaterial({ color: 0xff3020 }));
+      m.ossos.cabeca.add(visor);
+      const k = m.ossos.cabeca.getWorldScale(new THREE.Vector3()).x; // o osso tem escala própria
+      visor.scale.setScalar(1 / k); visor.position.set(0, 0.08 / k, 0.1 / k);
+      raiz.add(m.raiz);
+      modelo = m; raiz.visible = true; pistola.g.visible = true;
+    });
+  }
+
+  // ---------------------------------------------------------------- física (como a do jogador)
+  function sobrepoe(p, s, r) {
+    const cx = Math.max(s.min.x, Math.min(p.x, s.max.x)), cz = Math.max(s.min.z, Math.min(p.z, s.max.z));
+    const dx = p.x - cx, dz = p.z - cz; return dx * dx + dz * dz < r * r;
+  }
+  function chaoEmbaixo(p) { let y = 0; for (const s of solidos) if (sobrepoe(p, s, CFG.raio * 0.9) && s.max.y <= p.y + 0.01 && s.max.y > y) y = s.max.y; return y; }
+  function lateral() {
+    const p = n.pos, r = CFG.raio; let bateu = false;
+    for (const s of solidos) {
+      if (s.max.y <= p.y + CFG.degrau && n.noChao) continue;
+      if (s.max.y <= p.y + 0.02 || s.min.y >= p.y + CFG.altura) continue;
+      const cx = Math.max(s.min.x, Math.min(p.x, s.max.x)), cz = Math.max(s.min.z, Math.min(p.z, s.max.z));
+      let dx = p.x - cx, dz = p.z - cz; const d2 = dx * dx + dz * dz;
+      if (d2 >= r * r) continue;
+      bateu = true;
+      if (d2 > 1e-8) {
+        const d = Math.sqrt(d2), emp = r - d; dx /= d; dz /= d; p.x += dx * emp; p.z += dz * emp;
+        const vn = n.vel.x * dx + n.vel.z * dz; if (vn < 0) { n.vel.x -= vn * dx; n.vel.z -= vn * dz; }
+      } else {
+        const op = [p.x - s.min.x, s.max.x - p.x, p.z - s.min.z, s.max.z - p.z];
+        let k = 0; for (let j = 1; j < 4; j++) if (op[j] < op[k]) k = j;
+        if (k === 0) p.x = s.min.x - r; else if (k === 1) p.x = s.max.x + r; else if (k === 2) p.z = s.min.z - r; else p.z = s.max.z + r;
+      }
+    }
+    return bateu;
+  }
+  function vertical() {
+    const p = n.pos, r = CFG.raio * 0.9; let chao = 0, teto = Infinity;
+    for (const s of solidos) {
+      if (!sobrepoe(p, s, r)) continue;
+      if (s.max.y <= p.y + CFG.degrau + 0.01 && s.max.y > chao) chao = s.max.y;
+      else if (s.min.y >= p.y + 0.1 && s.min.y < teto) teto = s.min.y;
+    }
+    if (p.y + CFG.altura > teto && n.vel.y > 0) { p.y = teto - CFG.altura; n.vel.y = 0; }
+    const antes = n.noChao;
+    if (p.y <= chao) { p.y = chao; if (n.vel.y < 0) n.vel.y = 0; n.noChao = true; }
+    else if (antes && n.vel.y <= 0 && p.y - chao < CFG.degrau) { p.y = chao; n.vel.y = 0; n.noChao = true; }
+    else n.noChao = false;
+  }
+
+  function tomarDano(valor) {
+    if (n.morto >= 0) return;
+    n.vida = Math.max(0, n.vida - valor); n.tDano = 0;
+    if (n.vida <= 0) morrer();
+  }
+  let aoMorrer = null;
+  function morrer() {
+    n.morto = 0; n.escada = null; n.vel.x = n.vel.z = 0;
+    if (pq.aberto) pq.fecharPano();
+    if (aoMorrer) aoMorrer();
+  }
+
+  // ---------------------------------------------------------------- escadas (como o jogador)
+  function pegarEscada(e) {
+    n.escada = { e, modo: 'entrando', t: 0, de: n.pos.clone(), para: V(e.x + e.nx * 0.4, e.y0, e.z + e.nz * 0.4) };
+    n.vel.set(0, 0, 0); n.agachado = 0;
+  }
+  function fisicaEscada(dt) {
+    const E = n.escada, e = E.e; E.t += dt;
+    n.noChao = true; n.tempoFora = 0; n.vel.set(0, 0, 0); n.topoQueda = n.pos.y;
+    if (E.modo === 'entrando') {
+      const k = Math.min(1, E.t / 0.3);
+      n.pos.lerpVectors(E.de, E.para, liso(k));
+      if (k >= 1) { E.modo = 'subindo'; E.t = 0; }
+      return;
+    }
+    if (E.modo === 'saindo') {
+      const ok = modelo && modelo.avanco('EscadaSair', SAIR.inicio);
+      const t = SAIR.inicio + E.t * SAIR.rapidez;
+      let ky, kh;
+      if (ok) {
+        const s0 = ok.sobe, r = modelo.avanco('EscadaSair', t);
+        ky = Math.max(0, Math.min(1, (r.sobe - s0) / (1 - s0)));
+        kh = liso(Math.max(0, Math.min(1, (t - SAIR.frente[0]) / (SAIR.frente[1] - SAIR.frente[0]))));
+      } else { ky = kh = Math.min(1, (t - SAIR.inicio) / (SAIR.fim - SAIR.inicio)); }
+      n.pos.set(E.de.x + (E.para.x - E.de.x) * kh, E.de.y + (E.para.y - E.de.y) * ky, E.de.z + (E.para.z - E.de.z) * kh);
+      E.clip = { t, peso: Math.min(1, E.t / 0.15) * (1 - Math.max(0, Math.min(1, (t - (SAIR.fim - 0.35)) / 0.35))) };
+      if (t >= SAIR.fim) { n.pos.copy(E.para); n.escada = null; }
+      return;
+    }
+    E.vy = CFG.subirEscada;
+    n.pos.y += E.vy * dt;
+    if (n.pos.y >= e.y1 - 1.3) {
+      n.pos.y = e.y1 - 1.3; E.modo = 'saindo'; E.t = 0; E.vy = 0; E.de = n.pos.clone();
+      E.para = V(e.x - e.nx * 0.55, e.y1, e.z - e.nz * 0.55);
+    }
+  }
+
+  // ---------------------------------------------------------------- tiro do inimigo
+  function atirar(jog, alvo, dist) {
+    n.balas--; n.espera = CFG.cadencia; n.pronta = 1.5; n.coice = 1;
+    const boca = pistola.boca.getWorldPosition(V());
+    const velJ = Math.hypot(jog.vel.x, jog.vel.z);
+    const chance = Math.max(0.12, Math.min(0.7, 0.72 - dist * 0.011 - velJ * 0.045 - (jog.agachado ? 0.1 : 0)));
+    const acertou = Math.random() < chance;
+    const fim = alvo.clone();
+    if (!acertou) { fim.x += (Math.random() - 0.5) * 1.6; fim.y += (Math.random() - 0.3) * 1.2; fim.z += (Math.random() - 0.5) * 1.6; fim.sub(boca).multiplyScalar(1.8).add(boca); }
+    const linha = new THREE.Line(new THREE.BufferGeometry().setFromPoints([boca, fim]), matRastro.clone());
+    cena.add(linha); rastros.push({ linha, t: 0.08 });
+    clarao.position.copy(boca); clarao.intensity = 8;
+    som('tiro', Math.max(0.15, 1 - dist / 70));
+    if (acertou) jog.tomarDano(CFG.danoTiro, 'tiro', 'Tiro do inimigo');
+    if (n.balas <= 0) { n.recarga = CFG.recarga; n.balas = CFG.pente; som('recarga'); }
+  }
+
+  // ---------------------------------------------------------------- a cabeça do inimigo: o que fazer agora
+  // jog = { pos, vel, alturaAtual, agachado, vida, morto, tomarDano }
+  function decidir(dt, jog) {
+    const p = n.pos, alvo = V(jog.pos.x, jog.pos.y + jog.alturaAtual * 0.7, jog.pos.z);
+    const dist = p.distanceTo(jog.pos);
+    // enxerga o jogador? (nada no meio)
+    n.tVer -= dt;
+    if (n.tVer <= 0) {
+      n.tVer = 0.2;
+      const olho = V(p.x, p.y + 1.55, p.z), dir = alvo.clone().sub(olho); const d = dir.length(); dir.normalize();
+      ray.set(olho, dir); ray.far = d - 0.4;
+      n.ve = d < CFG.alcance && ray.intersectObjects(malhasSolidas, false).length === 0;
+    }
+    const ondeJ = arena.ondeEsta(jog.pos), ondeN = arena.ondeEsta(p);
+    let quer = V(), correr = false, olharJog = n.ve;
+
+    if (ondeN && !(ondeJ && ondeJ.torre === ondeN.torre && ondeJ.andar >= ondeN.andar) && !(n.ve && !ondeJ)) {
+      // está numa torre e o jogador não está lá: salta da beirada (de paraquedas)
+      const t = ondeN.torre;
+      if (!n.saltando) {
+        const ang = Math.atan2(p.x - t.x, p.z - t.z);
+        n.saltando = V(t.x + Math.sin(ang) * (t.raio + 3), 0, t.z + Math.cos(ang) * (t.raio + 3));
+      }
+      quer.set(n.saltando.x - p.x, 0, n.saltando.z - p.z); correr = false; olharJog = false;
+    } else if (ondeJ && (!n.ve || p.y < jog.pos.y - 2)) {
+      // o jogador está numa torre: sobe pelas escadas até o andar dele
+      n.saltando = null;
+      const t = ondeJ.torre, nivel = ondeN && ondeN.torre === t ? ondeN.andar : 0;
+      if (nivel < ondeJ.andar) {
+        const e = t.subidas[Math.min(nivel, t.subidas.length - 1)];
+        const pe = V(e.x + e.nx * 0.6, p.y, e.z + e.nz * 0.6);
+        quer.set(pe.x - p.x, 0, pe.z - p.z); correr = quer.length() > 6 && nivel === 0;
+        if (quer.length() < 0.45 && Math.abs(p.y - e.y0) < 0.5 && n.noChao) { pegarEscada(e); return { olharJog: false }; }
+      } else quer.set(jog.pos.x - p.x, 0, jog.pos.z - p.z);
+      olharJog = n.ve;
+    } else {
+      n.saltando = null;
+      if (!n.ve) { quer.set(jog.pos.x - p.x, 0, jog.pos.z - p.z); correr = dist > 12; }
+      else if (!ondeN) {
+        // briga no chão: chega a uma distância boa e anda de lado, às vezes pula
+        const para = V(jog.pos.x - p.x, 0, jog.pos.z - p.z).normalize();
+        const lado = V(-para.z, 0, para.x).multiplyScalar(n.lado);
+        n.tLado -= dt; if (n.tLado <= 0) { n.lado *= -1; n.tLado = 1.5 + Math.random() * 2; }
+        if (dist > 20) quer.copy(para).addScaledVector(lado, 0.4);
+        else if (dist < 8) quer.copy(para).multiplyScalar(-1).addScaledVector(lado, 0.5);
+        else quer.copy(lado);
+        n.tPulo -= dt;
+        if (n.tPulo <= 0 && n.noChao && n.recarga <= 0) { n.tPulo = 4 + Math.random() * 5; n.vel.y = CFG.puloVel; n.noChao = false; som('pulo', 0.4); }
+      }
+    }
+    // não sai do quadrado
+    if (Math.abs(p.x + quer.x * 0.5 - AX) > M - 1.5) quer.x = 0;
+    if (Math.abs(p.z + quer.z * 0.5 - AZ) > M - 1.5) quer.z = 0;
+    if (quer.lengthSq() > 1e-4) quer.normalize();
+    // desvia quando fica preso numa caixa ou parede
+    if (n.tDesvio > 0) { n.tDesvio -= dt; const d = quer.clone(); quer.set(-d.z * n.desvio, 0, d.x * n.desvio).addScaledVector(d, 0.3).normalize(); }
+
+    // atirar: em rajadas de 3, com pausa; recarrega agachado
+    if (n.recarga > 0) n.recarga -= dt;
+    n.espera -= dt;
+    const mira = Math.abs(embrulhar(Math.atan2(alvo.x - p.x, alvo.z - p.z) - n.ang));
+    if (n.ve && !n.escada && n.recarga <= 0 && n.espera <= 0 && mira < 0.35 && dist < CFG.alcance && !jog.morto) {
+      atirar(jog, alvo, dist);
+      n.rajada++; if (n.rajada >= 3) { n.rajada = 0; n.espera = 0.8 + Math.random() * 0.9; }
+    }
+    return { quer, correr, olharJog, alvo };
+  }
+
+  // ---------------------------------------------------------------- todo quadro
+  function atualizar(dt, jog, ativo) {
+    if (!modelo) return;
+    batalha = ativo && arena.dentro(jog.pos, 0.5) && !jog.morto;
+    if (n.tDano >= 0) { n.tDano += dt; if (n.tDano > 1) n.tDano = -1; }
+    if (n.pousoForte >= 0) { n.pousoForte += dt; if (n.pousoForte > 1.4) n.pousoForte = -1; }
+    n.pronta -= dt; n.coice = Math.max(0, n.coice - dt * 8);
+    let ctx = { quer: V(), correr: false, olharJog: false, alvo: V(jog.pos.x, jog.pos.y + 1.2, jog.pos.z) };
+
+    if (n.morto >= 0) {
+      n.morto += dt;
+      if (n.morto > 6) { nascer(jog.pos); if (mensagem) mensagem('O inimigo voltou para a arena!'); }
+    } else if (n.escada) {
+      fisicaEscada(dt);
+    } else {
+      if (batalha) ctx = { ...ctx, ...decidir(dt, jog) };
+      if (n.escada) { /* acabou de pegar a escada */ } else {
+        const vmax = n.recarga > 0 ? 2.0 : ctx.correr ? CFG.correr : CFG.andar;
+        n.agachado += ((n.recarga > 0 && n.noChao ? 1 : 0) - n.agachado) * (1 - Math.exp(-10 * dt));
+        const acel = n.noChao ? CFG.acel : CFG.acelAr, k = 1 - Math.exp(-acel * dt);
+        if (n.travado > 0) { n.travado -= dt; ctx.quer.set(0, 0, 0); }
+        if (pq.aberto) {
+          n.vel.y += (CFG.descidaParaquedas - n.vel.y) * (1 - Math.exp(-2.5 * dt));
+          const kp = 1 - Math.exp(-1.2 * dt);
+          n.vel.x += (ctx.quer.x * 4 - n.vel.x) * kp; n.vel.z += (ctx.quer.z * 4 - n.vel.z) * kp;
+        } else {
+          n.vel.x += (ctx.quer.x * vmax - n.vel.x) * k; n.vel.z += (ctx.quer.z * vmax - n.vel.z) * k;
+          n.vel.y += CFG.gravidade * dt;
+        }
+        const antes = n.pos.clone(), noChaoAntes = n.noChao;
+        const passos = Math.ceil(n.vel.length() * dt / 0.1) || 1, h = dt / passos;
+        let bateu = false;
+        for (let i = 0; i < passos; i++) {
+          n.pos.x += n.vel.x * h; n.pos.z += n.vel.z * h; bateu = lateral() || bateu;
+          n.pos.y += n.vel.y * h; vertical();
+        }
+        // preso: andou bem menos do que queria
+        const andou = Math.hypot(n.pos.x - antes.x, n.pos.z - antes.z);
+        if (ctx.quer.lengthSq() > 0.5 && n.noChao && andou < vmax * dt * 0.3 && bateu) {
+          n.preso += dt;
+          if (n.preso > 0.4) { n.preso = 0; n.tDesvio = 1 + Math.random(); n.desvio = Math.random() < 0.5 ? 1 : -1; }
+        } else n.preso = Math.max(0, n.preso - dt);
+        // paraquedas: abre quando cai de um lugar alto
+        if (!n.noChao && !pq.aberto && n.vel.y < -3 && n.topoQueda - n.pos.y > 1.5 && n.pos.y - chaoEmbaixo(n.pos) > 4) { pq.abrirPano(); som('paraquedas', 0.5); }
+        if (pq.aberto) n.topoQueda = n.pos.y;
+        if (!n.noChao) { n.tempoFora += dt; n.topoQueda = Math.max(n.topoQueda, n.pos.y); }
+        else {
+          if (!noChaoAntes) {
+            if (pq.aberto) pq.fecharPano();
+            const altura = n.topoQueda - n.pos.y;
+            if (altura > CFG.quedaSemDano) { tomarDano((altura - CFG.quedaSemDano) * CFG.danoPorMetro); n.pousoForte = 0; n.travado = Math.min(0.9, 0.3 + altura * 0.05); }
+            n.saltando = null;
+          }
+          n.tempoFora = 0; n.topoQueda = n.pos.y;
+        }
+        // não sai do quadrado
+        n.pos.x = Math.max(AX - M + 0.5, Math.min(AX + M - 0.5, n.pos.x));
+        n.pos.z = Math.max(AZ - M + 0.5, Math.min(AZ + M - 0.5, n.pos.z));
+      }
+    }
+
+    // ---- para onde o corpo olha
+    const v = Math.hypot(n.vel.x, n.vel.z);
+    let alvoAng = n.ang;
+    if (n.escada) alvoAng = Math.atan2(-n.escada.e.nx, -n.escada.e.nz);
+    else if (n.morto < 0 && (ctx.olharJog || n.pronta > 0) && batalha) alvoAng = Math.atan2(jog.pos.x - n.pos.x, jog.pos.z - n.pos.z);
+    else if (v > 0.5) alvoAng = Math.atan2(n.vel.x, n.vel.z);
+    const d = embrulhar(alvoAng - n.ang), giro = n.morto >= 0 ? 0 : d * (1 - Math.exp(-8 * dt));
+    n.ang += giro; n.giro = dt > 0 ? giro / dt : 0;
+    raiz.position.copy(n.pos); raiz.rotation.y = n.ang;
+
+    // ---- o corpo (os mesmos movimentos do jogador)
+    n.pesoEscada += ((n.escada && n.escada.modo !== 'saindo' ? 1 : 0) - n.pesoEscada) * (1 - Math.exp(-(n.escada ? 9 : 6) * dt));
+    const mirando = batalha && n.morto < 0 && !n.escada && (ctx.olharJog || n.pronta > 0);
+    const olho = n.pos.y + 1.5, dh = Math.hypot(ctx.alvo.x - n.pos.x, ctx.alvo.z - n.pos.z);
+    modelo.atualizar(dt, {
+      vel: n.morto >= 0 ? 0 : v, angMov: Math.atan2(n.vel.x, n.vel.z) - n.ang, noChao: n.noChao, correndo: v > 5, mirando, dt,
+      segurarArma: mirando ? 1 : 0, alvoMira: ctx.alvo,
+      agachado: n.agachado, olharCima: mirando ? Math.max(-0.8, Math.min(0.8, Math.atan2(ctx.alvo.y - olho, dh))) : 0,
+      arremesso: 0, giro: n.escada ? 0 : n.giro,
+      escada: { peso: n.pesoEscada, vel: n.escada ? n.escada.vy || 0 : 0 },
+      caindo: !n.escada && !pq.aberto && (n.vel.y < -8 || n.topoQueda - n.pos.y > CFG.quedaSemDano),
+      pousoForte: n.pousoForte, dano: n.tDano, planar: true, paraquedas: pq.aberto ? 1 : 0, umaMao: pq.aberto, coice: n.coice,
+      saindo: n.escada && n.escada.modo === 'saindo' && n.escada.clip ? n.escada.clip : null,
+      morte: n.morto,
+    });
+    pq.atualizar(dt, { equipado: n.morto < 0, costas: modelo.costas(), centro: n.pos, ang: n.ang, inclina: pq.aberto ? 1 : 0 });
+
+    // ---- a pistola na mão direita
+    const mao = modelo.maoD();
+    pistola.g.position.copy(mao);
+    if (mirando) pistola.g.lookAt(ctx.alvo); else pistola.g.lookAt(mao.clone().add(modelo.direcaoMao()));
+    pistola.g.visible = n.morto < 0 || n.morto < 1.2;
+
+    // ---- onde a bala do jogador acerta
+    const quadril = modelo.ossos.quadril.getWorldPosition(V()), pescoco = modelo.ossos.pescoco.getWorldPosition(V());
+    caixaCorpo.position.lerpVectors(quadril, pescoco, 0.5);
+    const eixo = pescoco.clone().sub(quadril); caixaCorpo.scale.set(1, Math.max(0.3, eixo.length()) + 0.25, 1);
+    caixaCorpo.quaternion.setFromUnitVectors(V(0, 1, 0), eixo.normalize());
+    modelo.ossos.cabeca.getWorldPosition(caixaCabeca.position); caixaCabeca.position.y += 0.08;
+
+    // ---- efeitos do tiro
+    clarao.intensity = Math.max(0, clarao.intensity - dt * 160);
+    for (let i = rastros.length - 1; i >= 0; i--) {
+      const r = rastros[i]; r.t -= dt; r.linha.material.opacity = Math.max(0, r.t / 0.08);
+      if (r.t <= 0) { cena.remove(r.linha); r.linha.geometry.dispose(); r.linha.material.dispose(); rastros.splice(i, 1); }
+    }
+  }
+
+  // a bala do jogador acertou o inimigo?
+  function acertar(hit) {
+    const parte = hit.object.userData.inimigo;
+    if (!parte) return null;
+    if (n.morto >= 0) return { pontos: 0, texto: 'Já caiu' };
+    const dano = parte === 'cabeca' ? CFG.danoCabeca : CFG.danoCorpo;
+    tomarDano(dano);
+    if (Math.random() < 0.35) { n.lado *= -1; n.tLado = 1.2; }   // desvia depois de levar um tiro
+    if (n.vida <= 0) return { pontos: 50, texto: 'Inimigo derrubado!' };
+    return { pontos: parte === 'cabeca' ? 10 : 5, texto: (parte === 'cabeca' ? 'Na cabeça! ' : '') + 'Inimigo ' + Math.ceil(n.vida) };
+  }
+
+  return {
+    carregar, atualizar, acertar, acertaveis: [caixaCorpo, caixaCabeca],
+    get vida() { return n.vida; }, get morto() { return n.morto >= 0; }, get batalha() { return batalha; }, get carregado() { return !!modelo; }, get modelo() { return modelo; },
+    set aoMorrer(f) { aoMorrer = f; },
+    reiniciar: () => nascer(null),
+    estado: n,
+  };
+}
