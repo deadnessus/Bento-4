@@ -4,7 +4,11 @@
 // - hatch: um carro compacto com medidas de um carro de verdade (4,3 m x 1,8 m x 1,58 m, 2,6 m entre os eixos).
 // - super: um superesportivo de motor central, inspirado nos carros esportivos (4,8 m x 2,0 m x 1,22 m), bem baixo,
 //   em cunha e com aerofólio, sem marca nem logotipo. É mais rápido e o motorista vai quase deitado.
+// - real: um carro esportivo realista feito por artista (modelos/carro-esportivo.glb, o "Car Concept" dos exemplos
+//   do glTF, de Eric Chadwick / Darmstadt Graphics Group, licença CC-BY 4.0), sem marca de fábrica. O motorista
+//   senta no meio, como nos carros de corrida.
 import * as THREE from 'three';
+import { GLTFLoader } from '../vendor/three-extras.min.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const TIPOS = {
@@ -20,6 +24,13 @@ export const TIPOS = {
     velMax: 42, velRe: 7, acel: 14, freio: 24, re: 6, arrasto: 1.4, curvaMax: 0.5,    // 42 m/s = 151 km/h
     assento: V(0.42, -0.22, -0.4), volante: V(0.42, 0.76, -0.16), pega: V(0.61, 0.77, -0.18),
     circulos: [-1.65, 0, 1.65], raio: 1.0, saida: 1.55, portaY: 0.7,
+  },
+  real: {
+    nome: 'carro esportivo', comp: 4.36, larg: 2.05, alto: 1.15, eixos: 2.8, roda: 0.384, rodaX: 0.98, larguraRoda: 0.28,
+    velMax: 46, velRe: 7, acel: 15, freio: 26, re: 6, arrasto: 1.3, curvaMax: 0.5,     // 46 m/s = 166 km/h
+    assento: V(0, -0.3, 0.6), volante: V(0, 0.655, 0.85), pega: V(0.19, 0.665, 0.83),
+    circulos: [-1.45, 0, 1.5], raio: 1.0, saida: 1.6, portaY: 0.7,
+    modelo: 'modelos/carro-esportivo.glb', deslocZ: -0.086, // o meio entre os eixos do modelo fica em z = 0,086
   },
 };
 const GRAVIDADE = 22;
@@ -133,10 +144,11 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
     b.position.set(x, y, z); b.castShadow = true; b.receiveShadow = true; grupo.add(b); return b;
   };
   const corpo = { hatch: corpoHatch, super: corpoSuper }[tipo];
-  corpo(C, caixa, mat, pintura, escuro, banco, grupo);
+  if (corpo) corpo(C, caixa, mat, pintura, escuro, banco, grupo);
   // volante (virado para o motorista) e a barra que vai até o painel
   const volante = new THREE.Group();
   volante.position.copy(VOLANTE); volante.rotation.x = -0.5; grupo.add(volante);
+  if (C.modelo) volante.visible = false; // o modelo já tem volante
   const aro = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.022, 8, 24), escuro); volante.add(aro);
   const raio1 = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.03, 0.02), escuro); volante.add(raio1);
   const miolo = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.06, 12), escuro);
@@ -144,6 +156,7 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
   // a coluna do volante desce até o painel
   const coluna1 = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.42, 8), escuro);
   coluna1.position.set(VOLANTE.x, VOLANTE.y - 0.09, VOLANTE.z + 0.18); coluna1.rotation.x = 2.04; grupo.add(coluna1);
+  if (C.modelo) coluna1.visible = false;
   // rodas: as da frente viram
   const rodas = [];
   const geoRoda = new THREE.CylinderGeometry(C.roda, C.roda, C.larguraRoda, 18); geoRoda.rotateZ(Math.PI / 2);
@@ -152,15 +165,20 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
   for (const [x, z] of [[C.rodaX, C.eixos / 2], [-C.rodaX, C.eixos / 2], [C.rodaX, -C.eixos / 2], [-C.rodaX, -C.eixos / 2]]) {
     const vira = new THREE.Group(); vira.position.set(x, C.roda, z); grupo.add(vira);
     const gira = new THREE.Group(); vira.add(gira);
-    const p = new THREE.Mesh(geoRoda, pneu); p.castShadow = true; gira.add(p);
-    gira.add(new THREE.Mesh(geoCalota, calota));
-    rodas.push({ vira, gira, frente: z > 0 });
+    if (!C.modelo) {
+      const p = new THREE.Mesh(geoRoda, pneu); p.castShadow = true; gira.add(p);
+      gira.add(new THREE.Mesh(geoCalota, calota));
+    }
+    rodas.push({ vira, gira, frente: z > 0, nome: 'Wheel' + (z > 0 ? 'Front' : 'Rear') + (x > 0 ? 'L' : 'R') });
   }
+  const janelas = []; // vidros das portas (só no carro realista): descem quando o motorista atira
+  if (C.modelo) carregarCarroReal(C, grupo, rodas, janelas, () => marcarMalhas());
 
   // ---- estado
   const c = {
     grupo, pos: new THREE.Vector3(inicio.x, 0, inicio.z), ang: inicio.ang || 0,
-    vel: 0, vy: 0, curva: 0, noChao: true, motorista: false, giroRodas: 0, topoQueda: 0,
+    vel: 0, vy: 0, curva: 0, noChao: true, motorista: false, giroRodas: 0, topoQueda: 0, janelaAberta: false, janela: 0,
+    vida: 100, quebrado: false, acertavel: true, // levando tiros, o carro perde força; com a vida em 0, quebra
     // o carro também é uma caixa sólida para quem anda (o jogador e o inimigo esbarram nele)
     solido: { min: new THREE.Vector3(), max: new THREE.Vector3() },
   };
@@ -210,12 +228,15 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
   // devolve { batida: velocidade da batida, queda: altura da queda } quando acontece
   function atualizar(dt, controle) {
     const r = {};
-    const a = c.motorista ? controle.acel : 0;
+    const a = c.motorista && !c.quebrado ? controle.acel : 0; // quebrado, o motor não funciona
+    const velMax = C.velMax * (0.35 + 0.65 * c.vida / 100);    // amassado, anda menos
     const v = c.vel;
     if (!c.motorista || controle.freioMao) c.vel -= Math.sign(v) * Math.min(Math.abs(v), C.freio * dt * (c.motorista ? 1 : 0.5));
-    else if (a > 0) c.vel = v < -0.3 ? v + C.freio * dt : Math.min(C.velMax, v + C.acel * a * dt * (1 - Math.max(0, v) / (C.velMax * 1.15)));
+    else if (a > 0) c.vel = v < -0.3 ? v + C.freio * dt : Math.min(velMax, v + C.acel * (0.5 + 0.5 * c.vida / 100) * a * dt * (1 - Math.max(0, v) / (velMax * 1.15)));
     else if (a < 0) c.vel = v > 0.3 ? v - C.freio * dt : Math.max(-C.velRe, v - C.re * -a * dt);
     else c.vel -= Math.sign(v) * Math.min(Math.abs(v), (C.arrasto + 0.01 * v * v) * dt);
+    if (c.vel > velMax) c.vel = Math.max(velMax, c.vel - 6 * dt);   // levou tiro correndo: perde velocidade
+    if (c.quebrado && c.noChao) c.vel -= Math.sign(c.vel) * Math.min(Math.abs(c.vel), 3 * dt);
     if (!c.noChao) c.vel *= 1 - 0.1 * dt;
     else c.vel -= 9.8 * Math.sin(-grupo.rotation.x) * dt; // na ladeira, a subida freia e a descida empurra
     // volante: vira menos quando está rápido
@@ -258,23 +279,82 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
     c.giroRodas += c.vel * dt / C.roda;
     for (const w of rodas) { w.gira.rotation.x = c.giroRodas; if (w.frente) w.vira.rotation.y = c.curva; }
     volante.rotation.z = -c.curva * 4;
+    // vidros: descem quando o motorista atira e sobem quando ele sai do carro
+    if (!c.motorista) c.janelaAberta = false;
+    c.janela += ((c.janelaAberta ? 1 : 0) - c.janela) * Math.min(1, dt * 6);
+    for (const j of janelas) j.o.position.copy(j.p0).addScaledVector(j.d, c.janela);
     atualizarSolido();
     return r;
   }
   atualizar(0, { acel: 0, virar: 0 });
 
+  // ---- tiros no carro
+  const malhas = []; let lista = null;
+  function marcarMalhas() {
+    grupo.traverse((o) => {
+      if (!o.isMesh || o.userData.carro) return;
+      o.userData.carro = c; malhas.push(o);
+      if (lista && c.acertavel) lista.push(o);
+    });
+  }
+  marcarMalhas();
+  function levarTiro(dano) {
+    if (c.quebrado) return;
+    c.vida = Math.max(0, c.vida - dano);
+    c.vel *= 0.93;
+    if (c.vida <= 0) { c.quebrado = true; c.acabouDeQuebrar = true; }
+  }
+  // fumaça saindo do motor: clara quando está amassado, preta quando quebrou
+  const fumacas = [];
+  const geoFumaca = new THREE.SphereGeometry(0.22, 8, 6);
+  const pontoFumaca = new THREE.Vector3(0, C.alto * 0.75, C.comp / 2 - 0.7);
+  let proxFumaca = 0;
+  function atualizarFumaca(dt) {
+    proxFumaca -= dt;
+    if (c.vida < 50 && proxFumaca <= 0) {
+      proxFumaca = c.quebrado ? 0.07 : 0.25 * (0.4 + c.vida / 50);
+      const m = new THREE.Mesh(geoFumaca, new THREE.MeshBasicMaterial({ color: c.quebrado ? 0x2a2624 : 0x9a948e, transparent: true, opacity: 0.55, depthWrite: false }));
+      m.position.copy(grupo.localToWorld(pontoFumaca.clone())).add(new THREE.Vector3((Math.random() - 0.5) * 0.4, 0, (Math.random() - 0.5) * 0.4));
+      grupo.parent.add(m);
+      fumacas.push({ m, t: 0, v: new THREE.Vector3((Math.random() - 0.5) * 0.4, 1.2 + Math.random() * 0.6, (Math.random() - 0.5) * 0.4) });
+    }
+    for (let i = fumacas.length - 1; i >= 0; i--) {
+      const f = fumacas[i]; f.t += dt;
+      f.m.position.addScaledVector(f.v, dt); f.m.scale.setScalar(1 + f.t * 2.2); f.m.material.opacity = Math.max(0, 0.55 * (1 - f.t / 2));
+      if (f.t > 2) { f.m.parent.remove(f.m); f.m.material.dispose(); fumacas.splice(i, 1); }
+    }
+  }
+
   const _v = new THREE.Vector3();
   return {
-    estado: c, grupo, nome: C.nome, inicio,
+    estado: c, grupo, nome: C.nome, inicio, tipo, motoristaNoMeio: !!C.modelo,
     atualizar,
     reiniciar(p) {
+      c.vida = 100; c.quebrado = false; c.acabouDeQuebrar = false;
+      for (const f of fumacas) { f.m.parent.remove(f.m); f.m.material.dispose(); } fumacas.length = 0;
       c.pos.set(p.x, 0, p.z); c.ang = p.ang || 0; c.vel = 0; c.vy = 0; c.curva = 0; c.noChao = true; c.motorista = false;
       grupo.rotation.set(0, c.ang, 0); atualizar(0, { acel: 0, virar: 0 });
     },
     get velocidade() { return c.vel; },
+    abrirJanelas() { c.janelaAberta = true; },
+    atualizarFumaca, levarTiro,
+    get vida() { return c.vida; }, get quebrado() { return c.quebrado; },
+    // a bala do jogador pode acertar o carro (menos o carro em que ele está)
+    registrarAcertaveis(arr) { lista = arr; if (c.acertavel) for (const m of malhas) if (!arr.includes(m)) arr.push(m); },
+    acertavel(sim) {
+      c.acertavel = sim; if (!lista) return;
+      for (const m of malhas) { const i = lista.indexOf(m); if (sim && i < 0) lista.push(m); if (!sim && i >= 0) lista.splice(i, 1); }
+    },
+    acertar(hit) {
+      if (hit.object.userData.carro !== c) return null;
+      const antes = c.quebrado; levarTiro(8);
+      return { texto: c.quebrado ? (antes ? 'Carro já quebrado' : 'Carro quebrou!') : 'Carro ' + Math.ceil(c.vida) + '%' };
+    },
     // onde o personagem fica sentado (no mundo) e para onde ele olha
     assento: () => grupo.localToWorld(_v.copy(ASSENTO)),
     pegaVolante: () => grupo.localToWorld(PEGA_ESQUERDA.clone()),
+    // a mão direita no volante (quando a esquerda está atirando pela janela)
+    pegaVolanteDireita: () => grupo.localToWorld(new THREE.Vector3(2 * VOLANTE.x - PEGA_ESQUERDA.x, PEGA_ESQUERDA.y, PEGA_ESQUERDA.z)),
     // onde o personagem sai: pela porta do motorista; se tiver parede, pelo outro lado ou por cima
     lugarDeSaida(livre) {
       for (const lado of [C.saida, -C.saida]) {
@@ -288,4 +368,46 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
     porta: () => grupo.localToWorld(new THREE.Vector3(C.larg / 2 + 0.05, C.portaY, ASSENTO.z)),
     centro: () => c.pos,
   };
+}
+
+// ---- carro feito por artista: carrega o arquivo e põe cada roda no lugar das rodas do jogo (para girar e virar)
+function carregarCarroReal(C, grupo, rodas, janelas, pronto) {
+  new GLTFLoader().load(C.modelo, (gltf) => {
+    const m = gltf.scene;
+    m.position.z = C.deslocZ;
+    m.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = true; o.receiveShadow = true;
+      const mt = o.material;
+      if (!mt) return;
+      // vidro: transparente simples (o vidro "de verdade" do arquivo pesa muito no celular)
+      if (mt.transmission > 0) { mt.transmission = 0; mt.transparent = true; mt.opacity = 0.28; mt.roughness = 0.05; mt.metalness = 0; mt.depthWrite = false; }
+      // lateral do pneu: sem as letras do arquivo
+      if (mt.name === 'Tireside') { mt.map = null; mt.color.set(0x1a1a1c); mt.needsUpdate = true; }
+    });
+    // tira os logotipos que vêm no arquivo (placa e emblema do volante)
+    for (const n of ['License_Plate', 'InteriorSteeringEmblem']) { const o = m.getObjectByName(n); if (o) o.visible = false; }
+    grupo.add(m);
+    grupo.updateMatrixWorld(true);
+    for (const n of ['BodyDoorLWindow', 'BodyDoorRWindow']) {
+      const o = m.getObjectByName(n);
+      if (!o) continue;
+      // quanto o vidro desce, no espaço do pai dele (o arquivo pode ter escala nas peças)
+      const alto = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()).y;
+      const w = o.getWorldPosition(new THREE.Vector3());
+      const a1 = o.parent.worldToLocal(w.clone()), a2 = o.parent.worldToLocal(w.clone().add(new THREE.Vector3(0, -alto * 0.95, 0)));
+      janelas.push({ o, p0: o.position.clone(), d: a2.sub(a1) });
+    }
+    for (const w of rodas) {
+      const r = m.getObjectByName(w.nome); if (!r) continue;
+      // o centro da roda (no carro) vira o eixo onde ela gira; as pinças do freio não giram
+      const centro = new THREE.Box3().setFromObject(r.children.find((c) => /Rim$/.test(c.name)) || r).getCenter(new THREE.Vector3());
+      grupo.worldToLocal(centro);
+      w.vira.position.copy(centro);
+      w.vira.updateMatrixWorld(true);
+      // "attach" muda a peça de pai sem tirar ela do lugar
+      for (const c of [...r.children]) (/BrakePad$/.test(c.name) ? w.vira : w.gira).attach(c);
+    }
+    pronto();
+  }, undefined, () => { /* sem o arquivo, o carro fica invisível: não acontece no jogo publicado */ });
 }

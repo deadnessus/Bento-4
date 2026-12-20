@@ -2,13 +2,15 @@
 // (Mixamo) e junta no modelos/movimentos.json. Os dois são domínio público (CC0).
 //
 // Como usar:
-//   node ferramentas/adaptar-movimentos.mjs <pasta com os .glb de origem>
+//   node ferramentas/adaptar-movimentos.mjs <pasta com os .glb de origem> [--so Nome1,Nome2]
+// Com --so, adapta só os movimentos com esses nomes (a pasta só precisa ter os arquivos deles).
 // A pasta precisa ter os arquivos da lista LISTA abaixo:
 //   UAL1.glb e UAL2.glb: "Unreal-Godot/UAL1_Standard.glb" e "UAL2_Standard.glb" da Universal Animation Library
 //     1 e 2, versão grátis (https://quaternius.com).
 //   climb-ladder.glb, ladder-idle.glb, freefall.glb, flying-forward.glb, glide.glb, ledge-climb-up.glb, backflip.glb e jump-running.glb:
 //     de static/assets/human/animations/ do Mesh2Motion
 //     (https://github.com/Mesh2Motion/mesh2motion-app), que usa o mesmo esqueleto da UAL.
+//   open-door.glb e interact.glb: também do Mesh2Motion.
 //   meshopt_decoder.module.js: de examples/jsm/libs/ do pacote three (os arquivos do Mesh2Motion vêm comprimidos).
 // Precisa do Playwright (já vem no ambiente do Claude). Movimento com o mesmo nome é trocado.
 import { createRequire } from 'node:module';
@@ -40,7 +42,11 @@ const LISTA = [
   { arquivo: 'UAL1.glb', clip: 'Driving_Loop', nome: 'Dirigir', soAltura: true },              // UAL 1 (sentado dirigindo, mãos no volante)
   { arquivo: 'jump-running.glb', clip: 'Run Jump', nome: 'PuloCorrendo', quadril: false },       // Mesh2Motion (pulo correndo)
   { arquivo: 'backflip.glb', clip: 'Backflip', nome: 'Mortal', quadril: false },                    // Mesh2Motion (mortal para trás)
+  { arquivo: 'open-door.glb', clip: 'Open Door', nome: 'AbrirPorta', soAltura: true },              // Mesh2Motion (abrir porta)
+  { arquivo: 'interact.glb', clip: 'Interact', nome: 'FecharPorta', soAltura: true },               // Mesh2Motion (puxar a porta para fechar)
 ];
+const iSo = process.argv.indexOf('--so');
+const SO = iSo > 0 ? new Set(process.argv[iSo + 1].split(',')) : null;
 
 const tipos = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.glb': 'model/gltf-binary' };
 const servidor = http.createServer((req, res) => {
@@ -61,7 +67,7 @@ pag.on('console', (m) => { if (m.type() === 'error') console.error('página:', m
 pag.on('pageerror', (e) => console.error('página:', e.message));
 await pag.goto(`http://127.0.0.1:${porta}/ferramentas/adaptar-movimentos.html`);
 await pag.waitForFunction(() => window.pronto, null, { timeout: 30000 });
-const novos = await pag.evaluate((lista) => window.adaptar(lista), LISTA.map((i) => ({ ...i, arquivo: '/fontes/' + i.arquivo })));
+const novos = await pag.evaluate((lista) => window.adaptar(lista), LISTA.filter((i) => !SO || SO.has(i.nome)).map((i) => ({ ...i, arquivo: '/fontes/' + i.arquivo })));
 await nav.close(); servidor.close();
 
 const arqMov = path.join(RAIZ, 'modelos/movimentos.json');

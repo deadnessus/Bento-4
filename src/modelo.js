@@ -87,9 +87,10 @@ export function carregarModelo(url, urlMovimentos, opcoes = {}) {
       };
       const api = {
         raiz: suporte, mixer, acoes, ossos, escala: esc, clipsBase: gltf.animations, quadrilRest,
-        atualizar: (dt, s) => { atualizar(dt, s, mixer, acoes, ossos, st); poseArma(s, ossos, comp, suporte, st); },
+        atualizar: (dt, s) => { atualizar(dt, s, mixer, acoes, ossos, st); poseArma(s, ossos, comp, suporte, st); trancoNoCarro(s, ossos); morteNoCarro(s, ossos, comp, suporte); },
         // onde está a mão direita (e para onde ela aponta), no mundo
         maoD: () => wp(ossos.maoD),
+        maoE: () => wp(ossos.maoE),
         // quanto o corpo já subiu e já andou para a frente (0 a 1) no instante t do movimento
         avanco: (nome, t) => {
           const r = raizes[nome]; if (!r) return null;
@@ -107,6 +108,10 @@ export function carregarModelo(url, urlMovimentos, opcoes = {}) {
           const m = wp(ossos.maoD), f = ossos.maoD.children[0] ? wp(ossos.maoD.children[0]) : wp(ossos.antebracoD).sub(m).negate().add(m);
           return f.sub(m).normalize();
         },
+        direcaoMaoE: () => {
+          const m = wp(ossos.maoE), f = ossos.maoE.children[0] ? wp(ossos.maoE.children[0]) : wp(ossos.antebracoE).sub(m).negate().add(m);
+          return f.sub(m).normalize();
+        },
       };
       ok(api);
     }, undefined, erro);
@@ -119,7 +124,7 @@ export function carregarModelo(url, urlMovimentos, opcoes = {}) {
 // (um "st" para cada personagem: o jogador e o inimigo)
 const novoEstado = () => ({ fase: 0, faseAg: 0, ar: 0, incl: 0, costas: 0, quadril: 0, noChao: true, tAr: 0, pouso: 9, forcaPouso: 0, queda: 0, faseEsc: 0, mexendoEsc: 0, planar: 0, pq: 0, sair: 0, pesoArma: 0, pesoUmaMao: 0 });
 // estes movimentos recebem o peso na hora (os outros chegam ao peso aos poucos)
-const DIRETOS = /^(Pulo|Escada|Queda|Aterrissagem|Dano|Planar|Paraquedas|Morte|Deslizar|Mortal|Dirigir)/; // EscadaSair também começa com Escada
+const DIRETOS = /^(Pulo|Escada|Queda|Aterrissagem|Dano|Planar|Paraquedas|Morte|Deslizar|Mortal|Dirigir|AbrirPorta|FecharPorta)/; // EscadaSair também começa com Escada
 // quantos segundos do movimento de subir escada correspondem a 1 metro subido (3 passos de ~0,76 m no arquivo)
 const ESCADA_S_POR_M = 1.57;
 const chegar = (atual, alvo, rapidez, dt) => atual + (alvo - atual) * (1 - Math.exp(-rapidez * dt));
@@ -388,22 +393,37 @@ function poseArma(s, ossos, comp, suporte, st) {
   fecharDedos(ossos, pesoArma);
 }
 
-// no paraquedas: a mão esquerda continua na corda; o braço direito desce e estica na direção da mira
+// no paraquedas: a mão esquerda continua na corda; o braço direito desce e estica na direção da mira.
+// No carro, a outra mão fica no volante. Com "armaEsquerda" (atirando pela janela da esquerda), é ao contrário:
+// o braço esquerdo estica para fora da janela e a mão direita segura o volante.
 function poseUmaMao(s, ossos, comp, pesoArma) {
-  const ombro = wpos(ossos.bracoD);
+  const E = !!s.armaEsquerda;
+  const [braco, antebraco, mao] = E ? [ossos.bracoE, ossos.antebracoE, ossos.maoE] : [ossos.bracoD, ossos.antebracoD, ossos.maoD];
+  const [braco2, antebraco2, mao2] = E ? [ossos.bracoD, ossos.antebracoD, ossos.maoD] : [ossos.bracoE, ossos.antebracoE, ossos.maoE];
+  const ombro = wpos(braco);
   const dir = s.alvoMira.clone().sub(ombro).normalize();
-  const mao = ombro.clone().addScaledVector(dir, (comp.a + comp.b) * 0.93);
-  mao.y += (s.coice || 0) * 0.06;                       // o tiro joga a mão um pouco para cima
-  const direita = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
-  const polo = ombro.clone().addScaledVector(direita, 0.3); polo.y -= 0.45;
-  ik(ossos.bracoD, ossos.antebracoD, ossos.maoD, mao, polo, comp.a, comp.b, pesoArma);
-  fecharDireita(ossos);
-  // no carro: a mão esquerda continua no volante, mesmo com o corpo inclinado para a janela
-  if (s.maoEAlvo) {
-    const ombroE = wpos(ossos.bracoE);
-    const poloE = ombroE.clone().addScaledVector(direita, -0.25); poloE.y -= 0.45;
-    ik(ossos.bracoE, ossos.antebracoE, ossos.maoE, s.maoEAlvo, poloE, comp.a, comp.b, pesoArma);
+  let alvoMao = ombro.clone().addScaledVector(dir, (comp.a + comp.b) * 0.93);
+  if (s.maoFora) { // pela janela do carro: a mão vai para fora (até onde o braço alcança)
+    const d = s.maoFora.clone().sub(ombro), L = (comp.a + comp.b) * 0.98;
+    alvoMao = d.length() > L ? ombro.clone().addScaledVector(d.normalize(), L) : s.maoFora.clone();
   }
+  alvoMao.y += (s.coice || 0) * 0.06;                   // o tiro joga a mão um pouco para cima
+  const direita = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
+  const polo = ombro.clone().addScaledVector(direita, E ? -0.3 : 0.3); polo.y -= 0.45;
+  ik(braco, antebraco, mao, alvoMao, polo, comp.a, comp.b, pesoArma);
+  if (E) fecharEsquerda(ossos); else fecharDireita(ossos);
+  // no carro: a outra mão continua no volante, mesmo com o corpo inclinado para a janela
+  if (s.maoEAlvo) {
+    const ombro2 = wpos(braco2);
+    const polo2 = ombro2.clone().addScaledVector(direita, E ? 0.25 : -0.25); polo2.y -= 0.45;
+    ik(braco2, antebraco2, mao2, s.maoEAlvo, polo2, comp.a, comp.b, pesoArma);
+  }
+}
+
+// arma na mão esquerda: só a mão esquerda fica fechada
+function fecharEsquerda(ossos) {
+  if (!ossos.dedosE) { ossos.dedosE = []; ossos.maoE.traverse((o) => { if (/Hand(Index|Middle|Ring|Pinky|Thumb)[123]$/.test(o.name)) ossos.dedosE.push(o); }); }
+  for (const d of ossos.dedosE) d.rotation.z += /Thumb/.test(d.name) ? 0.35 : 1.2;
 }
 
 // fecha os dedos (para segurar a arma)
@@ -416,4 +436,33 @@ function fecharDedos(ossos, peso) {
 function fecharDireita(ossos) {
   if (!ossos.dedosD) { ossos.dedosD = []; ossos.maoD.traverse((o) => { if (/Hand(Index|Middle|Ring|Pinky|Thumb)[123]$/.test(o.name)) ossos.dedosD.push(o); }); }
   for (const d of ossos.dedosD) d.rotation.z += /Thumb/.test(d.name) ? 0.35 : 1.2;
+}
+
+// ---------- morreu dentro do carro: solta o volante, as mãos caem no colo e o corpo tomba para a frente
+function morteNoCarro(s, ossos, comp, suporte) {
+  if (!(s.morteCarro >= 0) || !ossos.quadril) return;
+  const t = Math.min(1, s.morteCarro / 0.7), w = t * t * (3 - 2 * t); // começa devagar e para devagar
+  // o tronco e a cabeça caem para a frente e um pouco para o lado
+  if (ossos.coluna) ossos.coluna.rotation.x += 0.35 * w;
+  if (ossos.coluna2) { ossos.coluna2.rotation.x += 0.3 * w; ossos.coluna2.rotation.z += 0.12 * w; }
+  if (ossos.pescoco) ossos.pescoco.rotation.x += 0.25 * w;
+  if (ossos.cabeca) { ossos.cabeca.rotation.x += 0.5 * w; ossos.cabeca.rotation.z += 0.35 * w; }
+  suporte.updateMatrixWorld(true);
+  // as mãos largam o volante e caem sobre as coxas
+  const frente = new THREE.Vector3(0, 0, 1).applyQuaternion(suporte.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize();
+  const esq = new THREE.Vector3(frente.z, 0, -frente.x);
+  const quadril = wpos(ossos.quadril);
+  for (const [lado, braco, antebraco, mao] of [[1, ossos.bracoE, ossos.antebracoE, ossos.maoE], [-1, ossos.bracoD, ossos.antebracoD, ossos.maoD]]) {
+    const alvo = quadril.clone().addScaledVector(frente, 0.3).addScaledVector(esq, 0.17 * lado); alvo.y += 0.08;
+    const polo = wpos(braco).addScaledVector(esq, 0.3 * lado).addScaledVector(frente, -0.2); polo.y -= 0.3;
+    ik(braco, antebraco, mao, alvo, polo, comp.a, comp.b, w);
+  }
+}
+
+// ---------- batida no carro: o tronco e a cabeça vão para a frente e voltam (sem sair do banco)
+function trancoNoCarro(s, ossos) {
+  const T = s.trancoCarro; if (!T) return;
+  const w = Math.sin(Math.PI * Math.min(1, T.t / 0.6)) * T.forca;
+  if (ossos.coluna2) ossos.coluna2.rotation.x += 0.3 * w;
+  if (ossos.cabeca) ossos.cabeca.rotation.x += 0.35 * w;
 }
