@@ -7,7 +7,7 @@ import { criarMundo, solidos, malhasSolidas, lugaresCaixas } from './mundo.js';
 import { criarPersonagem } from './personagem.js';
 import { carregarModelo } from './modelo.js';
 import { criarAlvos } from './alvos.js';
-import { criarArma, PENTE } from './arma.js';
+import { criarArma, PENTE, criarModeloGranada } from './arma.js';
 import { criarTorre, TORRE } from './torre.js';
 import { criarCanhao } from './canhao.js';
 import { criarCarro } from './carro.js';
@@ -583,35 +583,81 @@ function agir() {
 // Quem estiver a menos de 7 metros da explosão (o jogador ou o inimigo) morre.
 const GRANADA = { tempo: 3, raio: 7 };
 const bolas = [];
-const geoBola = new THREE.SphereGeometry(0.1, 12, 8);
-geoBola.scale(1, 1.25, 1); // um pouco comprida, como uma granada
-const matGranada = new THREE.MeshStandardMaterial({ color: 0x3d4a2a, roughness: 0.7, metalness: 0.2 });
-const geoAlavanca = new THREE.BoxGeometry(0.03, 0.1, 0.02);
-const matAlavanca = new THREE.MeshStandardMaterial({ color: 0x8a8a80, roughness: 0.4, metalness: 0.8 });
+// a granada na mão (quando ela está escolhida na barrinha): o cabo na mão, a cabeça para cima
+const granadaMao = criarModeloGranada(); granadaMao.visible = false; cena.add(granadaMao);
+const EIXO_Y = new THREE.Vector3(0, 1, 0);
 const explosoes = [];
 const geoExplosao = new THREE.SphereGeometry(1, 20, 14);
+// A explosão: a bola de fogo cresce até 7 m (o raio que mata) em 0,3 s. O que ela alcança é atingido
+// na hora em que o fogo chega: quem está dentro do fogo toma o impacto; quem está fora, não.
+const geoOnda = new THREE.RingGeometry(0.92, 1, 48); geoOnda.rotateX(-Math.PI / 2);
+const geoFumacaExp = new THREE.SphereGeometry(1, 10, 8);
+const CRESCER = 0.3;
 function explodir(p) {
-  // a bola de fogo cresce e some; uma luz forte pisca
-  const m = new THREE.Mesh(geoExplosao, new THREE.MeshBasicMaterial({ color: 0xffa23a, transparent: true, opacity: 0.9, depthWrite: false }));
-  m.position.copy(p); m.scale.setScalar(0.3); cena.add(m);
-  const luz = new THREE.PointLight(0xffa040, 80, 25, 2); luz.position.copy(p); cena.add(luz);
-  explosoes.push({ m, luz, t: 0 });
+  const fogo = new THREE.Mesh(geoExplosao, new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.85, depthWrite: false }));
+  const miolo = new THREE.Mesh(geoExplosao, new THREE.MeshBasicMaterial({ color: 0xfff2b0, transparent: true, opacity: 0.95, depthWrite: false }));
+  const onda = new THREE.Mesh(geoOnda, new THREE.MeshBasicMaterial({ color: 0xffd08a, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
+  for (const o of [fogo, miolo]) { o.position.copy(p); o.scale.setScalar(0.2); cena.add(o); }
+  onda.position.set(p.x, terreno(p.x, p.z) + 0.06, p.z); onda.scale.setScalar(0.2); cena.add(onda);
+  const luz = new THREE.PointLight(0xffa040, 120, 30, 2); luz.position.copy(p); cena.add(luz);
+  const fumacas = [];
+  for (let i = 0; i < 9; i++) {
+    const f = new THREE.Mesh(geoFumacaExp, new THREE.MeshBasicMaterial({ color: 0x3b3430, transparent: true, opacity: 0, depthWrite: false }));
+    const a = Math.random() * Math.PI * 2, d = Math.random() * 4;
+    f.position.set(p.x + Math.cos(a) * d, p.y + 0.5 + Math.random() * 2, p.z + Math.sin(a) * d); f.scale.setScalar(0.1); cena.add(f);
+    fumacas.push({ m: f, sobe: 0.6 + Math.random(), tam: 1.5 + Math.random() * 1.5 });
+  }
+  // quem pode ser atingido; cada um só uma vez, quando o fogo chega nele
+  const alvos = [
+    { nome: 'voce', onde: () => (jog.carro ? carro.centro() : jog.pos.clone().setY(jog.pos.y + 0.9)) },
+    { nome: 'inimigo' },
+    ...carros.map((c) => ({ nome: 'carro', c, onde: () => c.centro() })),
+  ];
+  explosoes.push({ p: p.clone(), fogo, miolo, onda, luz, fumacas, t: 0, alvos, avisou: false });
   somRuido(1.2, 300, 0.9, 0.4); somRuido(0.3, 2500, 0.5, 0.7);
-  // quem está a menos de 7 metros morre
-  const eu = jog.carro ? carro.centro() : jog.pos.clone().setY(jog.pos.y + 0.9);
-  const dist = eu.distanceTo(p);
-  if (dist < GRANADA.raio && jog.morto < 0) tomarDano(jog.vida, 'explosao', 'A granada explodiu a ' + dist.toFixed(1).replace('.', ',') + ' m de você');
-  if (inimigo.explosao(p, GRANADA.raio)) mensagem('A granada derrubou o inimigo!', 2500);
-  else if (dist >= GRANADA.raio && dist < 14) mensagem('A granada explodiu a ' + dist.toFixed(1).replace('.', ',') + ' m de você (perigo: menos de 7 m)', 2200);
+}
+function raioDoFogo(t) { const k = Math.min(1, t / CRESCER); return GRANADA.raio * (1 - (1 - k) * (1 - k)); }
+function atingir(e, r) {
+  for (let i = e.alvos.length - 1; i >= 0; i--) {
+    const a = e.alvos[i];
+    if (a.nome === 'inimigo') {
+      if (inimigo.explosao(e.p, r)) { mensagem('A granada derrubou o inimigo!', 2500); e.alvos.splice(i, 1); }
+      continue;
+    }
+    const dist = a.onde().distanceTo(e.p);
+    if (dist >= r) continue;
+    e.alvos.splice(i, 1);
+    if (a.nome === 'voce' && jog.morto < 0) tomarDano(jog.vida, 'explosao', 'O fogo da granada te pegou a ' + dist.toFixed(1).replace('.', ',') + ' m');
+    if (a.nome === 'carro') a.c.levarTiro(1000);
+  }
 }
 function atualizarExplosoes(dt) {
   for (let i = explosoes.length - 1; i >= 0; i--) {
     const e = explosoes[i]; e.t += dt;
-    const k = e.t / 0.6;
-    e.m.scale.setScalar(0.3 + Math.min(1, k * 1.6) * 3.2);
-    e.m.material.opacity = Math.max(0, 0.9 * (1 - k));
-    e.luz.intensity = Math.max(0, 80 * (1 - e.t / 0.35));
-    if (k >= 1) { cena.remove(e.m); cena.remove(e.luz); e.m.material.dispose(); e.luz.dispose(); explosoes.splice(i, 1); }
+    const r = raioDoFogo(e.t);
+    if (e.t <= CRESCER + dt) atingir(e, r); // o impacto vai junto com o fogo, até 7 m
+    e.fogo.scale.setScalar(r);
+    e.miolo.scale.setScalar(r * 0.55);
+    e.onda.scale.setScalar(r);
+    const some = Math.max(0, (e.t - CRESCER) / 0.5);
+    e.fogo.material.opacity = 0.85 * Math.max(0, 1 - some);
+    e.miolo.material.opacity = 0.95 * Math.max(0, 1 - some * 1.6);
+    e.onda.material.opacity = 0.8 * Math.max(0, 1 - some * 0.8);
+    e.luz.intensity = Math.max(0, 120 * (1 - e.t / 0.5));
+    for (const f of e.fumacas) {
+      f.m.position.y += f.sobe * dt;
+      f.m.scale.setScalar(Math.min(f.tam, 0.1 + e.t * 3));
+      f.m.material.opacity = e.t < CRESCER ? 0 : Math.max(0, 0.55 * (1 - (e.t - CRESCER) / 2.2));
+    }
+    if (!e.avisou && e.t > CRESCER + dt && e.alvos.some((a) => a.nome === 'voce') && jog.morto < 0) {
+      e.avisou = true;
+      const dist = (jog.carro ? carro.centro() : jog.pos.clone().setY(jog.pos.y + 0.9)).distanceTo(e.p);
+      if (dist < 14) mensagem('A granada explodiu a ' + dist.toFixed(1).replace('.', ',') + ' m: o fogo não te pegou (ele vai até 7 m)', 2200);
+    }
+    if (e.t > CRESCER + 2.4) {
+      for (const o of [e.fogo, e.miolo, e.onda, ...e.fumacas.map((f) => f.m)]) { cena.remove(o); o.material.dispose(); }
+      cena.remove(e.luz); e.luz.dispose(); explosoes.splice(i, 1);
+    }
   }
 }
 // tiro: a arma cuida da bala; aqui vem o coice na câmera
@@ -645,9 +691,8 @@ function jogarBola() {
 }
 function soltarBola() {
   const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
-  const m = new THREE.Mesh(geoBola, matGranada);
-  const alavanca = new THREE.Mesh(geoAlavanca, matAlavanca); alavanca.position.set(0.06, 0.06, 0); m.add(alavanca);
-  m.castShadow = true;
+  const m = criarModeloGranada();
+  m.quaternion.copy(granadaMao.quaternion); granadaMao.visible = false;
   const ini = jog.pos.clone(); ini.y += jog.alturaAtual * 0.8;
   const lado = new THREE.Vector3(-dir.z, 0, dir.x).normalize().multiplyScalar(cam.primeira ? 0.15 : 0.3);
   ini.add(lado).addScaledVector(dir, 0.5);
@@ -685,7 +730,9 @@ function atualizarBolas(dt) {
       if (b.v[eixo] * sinal < 0) { if (Math.abs(b.v[eixo]) > 2) som('quique', Math.min(1, Math.abs(b.v[eixo]) / 12)); b.v[eixo] *= -0.5; }
       if (eixo === 'y') { b.v.x *= 0.9; b.v.z *= 0.9; }
     }
-    b.m.rotation.x += b.v.z * dt * 4; b.m.rotation.z -= b.v.x * dt * 4;
+    // no ar ela gira de ponta a ponta; no chão fica deitada
+    if (p.y > r + 0.02) b.m.rotateX(-10 * dt);
+    else { b.m.rotation.x += (Math.PI / 2 - b.m.rotation.x) * Math.min(1, dt * 8); b.m.rotation.z *= 1 - Math.min(1, dt * 8); }
   }
 }
 
@@ -1658,6 +1705,14 @@ function quadro(agora) {
   const miraArma = (jog.mirando || arma.pronta) ? 1 : 0;
   cam.miraArma = (cam.miraArma || 0) + (miraArma - (cam.miraArma || 0)) * (1 - Math.exp(-12 * dt));
   arma.visivel = armaNaMao();
+  const comGranada = naMao() === 'Granada' && jog.morto < 0 && !jog.carro && !jog.nadando && !(jog.arremesso && jog.arremesso.solto);
+  granadaMao.visible = comGranada;
+  if (comGranada) {
+    const eixo = dirMao.clone().multiplyScalar(0.5).add(EIXO_Y).normalize();
+    granadaMao.quaternion.setFromUnitVectors(EIXO_Y, eixo);
+    granadaMao.position.copy(maoD).addScaledVector(dirMao, 0.05);
+    granadaMao.scale.setScalar(cam.primeira ? 1 : 1.2);
+  }
   arma.atualizar(estado === 'jogando' ? dt : 0, { maoD, direcaoMao: dirMao, mira: cam.miraArma, primeira: cam.primeira, alvoMira: pontoDaMira() });
   alvos.atualizar(estado === 'jogando' ? dt : 0);
   if (estado === 'jogando') { atualizarPorta(dt); portas.atualizar(dt); }
@@ -1678,4 +1733,4 @@ function quadro(agora) {
 requestAnimationFrame(quadro);
 
 // para testes automáticos
-window.__ermo = { jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, torre, tomarDano, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, placar, colina, lago, carros, usar: () => usarDaMao(), mao, bolas, explodir, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };
+window.__ermo = { jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, torre, tomarDano, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };

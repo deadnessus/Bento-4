@@ -49,3 +49,9 @@ menores e malha simplificada) para carregar mais rápido.
 
 AbrirPorta e FecharPorta (em movimentos.json): "Open Door" e "Interact" do Mesh2Motion
 (https://github.com/Mesh2Motion/mesh2motion-app), licença CC0 (domínio público), adaptados ao esqueleto do Mixamo.
+
+Pistola e granada (desde 20/12/2026):
+- pistola.glb: "Service Pistol", de Mateusz Sadek, do Poly Haven (https://polyhaven.com/a/service_pistol), licença CC0.
+  Ficou só uma das duas pistolas do arquivo, sem o pente solto e com as texturas em 512.
+- granada.glb: "Stick Grenade", de singaii, do Poly Haven (https://polyhaven.com/a/stick_grenade), licença CC0.
+  Granada de cabo de madeira; texturas em 512.

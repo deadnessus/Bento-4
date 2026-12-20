@@ -2,6 +2,32 @@
 // clarão na ponta, rastro da bala, cápsula voando, coice na câmera, recarga e marcas no chão.
 import * as THREE from 'three';
 import { arredondar } from './personagem.js';
+import { GLTFLoader } from '../vendor/three-extras.min.js';
+
+// Modelos realistas do Poly Haven (CC0): a pistola "Service Pistol" (Mateusz Sadek) e a granada
+// "Stick Grenade" (singaii). Ficam em modelos/pistola.glb e modelos/granada.glb.
+const cacheGLB = {};
+export function carregarGLB(url) {
+  if (!cacheGLB[url]) cacheGLB[url] = fetch(url).then((r) => r.arrayBuffer())
+    .then((buf) => new Promise((ok, erro) => new GLTFLoader().parse(buf, '', ok, erro)));
+  return cacheGLB[url];
+}
+function sombras(o) { o.traverse((m) => { if (m.isMesh) { m.castShadow = true; } }); }
+
+// A granada de cabo: a cabeça (a lata com o explosivo) fica em +y; a origem fica no meio do cabo,
+// perto do centro de peso, para ela girar certo no ar.
+export function criarModeloGranada() {
+  const g = new THREE.Group();
+  carregarGLB('modelos/granada.glb').then((gltf) => {
+    const m = gltf.scene.clone(true); sombras(m);
+    m.position.y = -0.06; g.add(m);
+  }).catch(() => {
+    // sem o arquivo: uma granada simples de reserva
+    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.1, 12), new THREE.MeshStandardMaterial({ color: 0x3d4a2a }));
+    r.position.y = 0.11; g.add(r);
+  });
+  return g;
+}
 
 export const PENTE = 12;          // balas por pente
 const CADENCIA = 0.16;            // segundos entre tiros
@@ -26,7 +52,23 @@ export function criarModeloPistola() {
   for (const s of [-1, 1]) peca(new THREE.BoxGeometry(0.004, 0.008, 0.006), aco, s * 0.006, 0.075, -0.025); // mira de trás
   const boca = new THREE.Object3D(); boca.position.set(0, 0.055, 0.17); g.add(boca);
   const ejetor = new THREE.Object3D(); ejetor.position.set(0.018, 0.065, 0.06); g.add(ejetor);
-  return { g, ferrolho, boca, ejetor };
+  // A pistola realista entra no lugar da de peças assim que o arquivo carrega.
+  // No arquivo o cano aponta para +x; aqui ele vai para +z, com o punho na origem.
+  let ferrolhoReal = null;
+  carregarGLB('modelos/pistola.glb').then((gltf) => {
+    const real = gltf.scene.clone(true); sombras(real);
+    real.getObjectByName('service_pistol_magazine_loaded')?.removeFromParent(); // o pente já fica dentro do punho
+    real.rotation.y = -Math.PI / 2; real.position.z = 0.02;
+    ferrolhoReal = real.getObjectByName('service_pistol_slide_a');
+    for (const o of [...g.children]) if (o.isMesh) o.visible = false;
+    g.add(real);
+    boca.position.set(0, 0.062, 0.198); ejetor.position.set(0.02, 0.07, 0.09);
+  }).catch(() => {});
+  function coice(v) {
+    ferrolho.position.z = 0.06 - v * 0.03;
+    if (ferrolhoReal) ferrolhoReal.position.x = 0.0302 - v * 0.025; // o ferrolho corre para trás no tiro
+  }
+  return { g, ferrolho, boca, ejetor, coice };
 }
 
 // textura do clarão (estrela brilhante)
@@ -150,7 +192,7 @@ export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar })
       modelo.g.rotateX(-estado.coice * 0.35);
       if (estado.recarregando > 0) modelo.g.rotateZ(Math.sin((1 - estado.recarregando / TEMPO_RECARGA) * Math.PI) * 0.9);
     }
-    modelo.ferrolho.position.z = 0.06 - estado.coice * 0.03;
+    modelo.coice(estado.coice);
     modelo.g.visible = visivel;
 
     // efeitos
