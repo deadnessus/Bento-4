@@ -399,6 +399,14 @@ function fazerMortal() {
   jog.folego -= FIS.gastoMortal; jog.descanso = 1;
   jog.mortal = { fase: 'prep', t: MORTAL.prep, solta: 0 };
 }
+// no carro esportivo, atirando pela janela da esquerda, a arma vai para a mão esquerda
+// ponto para a mão com a arma, do lado de fora da janela (no carro esportivo), um pouco na direção da mira
+function maoForaDaJanela() {
+  const p = carro.grupo.localToWorld(new THREE.Vector3(jog.ladoJanela * 1.12, 1.0, 0.3));
+  const m = pontoDaMira().sub(p); m.y = 0; m.normalize();
+  return p.addScaledVector(m, 0.12);
+}
+const armaEsquerda = () => !!(jog.carro && carro.motoristaNoMeio && jog.ladoJanela === 1);
 function trocarCamera() {
   if (jog.carro) { mensagem('No carro a câmera não muda.', 1500); return; } // dentro do carro, a câmera fica sempre de fora
   cam.primeira = !cam.primeira;
@@ -1032,10 +1040,25 @@ function animarBoneco(dt) {
     // atirando para o lado do motorista: o corpo inclina para a janela e o braço sai por ela
     const esq = new THREE.Vector3(Math.cos(jog.angCorpo), 0, -Math.sin(jog.angCorpo));
     const mira = pontoDaMira().sub(jog.pos).setY(0).normalize();
-    const alvoJanela = (jog.mirando || arma.pronta) ? Math.max(0, mira.dot(esq)) : 0;
-    jog.janela = (jog.janela || 0) + (alvoJanela - (jog.janela || 0)) * (1 - Math.exp(-8 * dt));
-    b.raiz.position.addScaledVector(esq, 0.2 * jog.janela);
-  } else jog.janela = 0;
+    const lado = mira.dot(esq), mirandoArma = jog.mirando || arma.pronta;
+    if (carro.motoristaNoMeio) {
+      // carro esportivo (motorista no meio): mirando para um lado, o vidro desce, o corpo vai para aquela janela
+      // e o braço do mesmo lado estica para fora (esquerda: mão esquerda com a arma; direita: mão direita)
+      if (mirandoArma && Math.abs(lado) > 0.25) { jog.ladoJanela = Math.sign(lado); carro.abrirJanelas(); }
+      else if (!mirandoArma || Math.abs(lado) < 0.1) jog.ladoJanela = 0;
+      const alvoJanela = jog.ladoJanela ? Math.min(1, Math.abs(lado) * 1.6) : 0;
+      jog.janela = (jog.janela || 0) + (alvoJanela - (jog.janela || 0)) * (1 - Math.exp(-7 * dt));
+      jog.ladoSuave = (jog.ladoSuave || 0) + ((jog.ladoJanela || 0) - (jog.ladoSuave || 0)) * (1 - Math.exp(-7 * dt));
+      b.raiz.position.addScaledVector(esq, 0.5 * jog.janela * jog.ladoSuave);
+      b.raiz.position.y += 0.2 * jog.janela * Math.abs(jog.ladoSuave); // levanta um pouco do banco baixo
+      b.raiz.rotation.z += 0.12 * jog.janela * jog.ladoSuave; // inclina o tronco para a janela
+    } else {
+      jog.ladoJanela = 0;
+      const alvoJanela = mirandoArma ? Math.max(0, lado) : 0;
+      jog.janela = (jog.janela || 0) + (alvoJanela - (jog.janela || 0)) * (1 - Math.exp(-8 * dt));
+      b.raiz.position.addScaledVector(esq, 0.2 * jog.janela);
+    }
+  } else { jog.janela = 0; jog.ladoJanela = 0; }
 
   if (modelo) {
     const arr = b.bracoD.userData.arremesso || 0;
@@ -1045,7 +1068,8 @@ function animarBoneco(dt) {
       vel: jog.carro ? 0 : v, angMov: Math.atan2(jog.vel.x, jog.vel.z) - jog.angCorpo, noChao: jog.noChao, correndo: jog.correndo, mirando: jog.mirando, dt,
       segurarArma: (jog.mirando || arma.pronta) && !jog.escada && !jog.mortal && jog.morto < 0 ? 1 : 0, alvoMira: pontoDaMira(), morte: jog.morto,
       especiais: especiais(), puloCorrendo: !!jog.puloCorrendo,
-      maoEAlvo: jog.carro ? carro.pegaVolante() : null,
+      maoEAlvo: jog.carro ? (armaEsquerda() ? carro.pegaVolanteDireita() : carro.pegaVolante()) : null,
+      armaEsquerda: armaEsquerda(), maoFora: jog.carro && carro.motoristaNoMeio && jog.ladoJanela ? maoForaDaJanela() : null,
       umaMao: pq.aberto || jog.carro, coice: arma.estado.coice, // no paraquedas e no carro, atira com uma mão só (a outra segura a corda ou o volante)
       saindo: jog.escada && jog.escada.modo === 'saindo' && jog.escada.clip ? jog.escada.clip : null,
       agachado: (FIS.altura - jog.alturaAtual) / (FIS.altura - FIS.alturaAgachado),
@@ -1340,8 +1364,8 @@ function quadro(agora) {
   });
   atualizarCamera(dt);
   // a arma vai na mão direita (no boneco de código, perto do cotovelo direito)
-  const maoD = modelo ? modelo.maoD() : boneco.cotoveloD.localToWorld(new THREE.Vector3(0, -0.28, 0));
-  const dirMao = modelo ? modelo.direcaoMao() : new THREE.Vector3(Math.sin(jog.angCorpo), -0.6, Math.cos(jog.angCorpo)).normalize();
+  const maoD = modelo ? (armaEsquerda() ? modelo.maoE() : modelo.maoD()) : boneco.cotoveloD.localToWorld(new THREE.Vector3(0, -0.28, 0));
+  const dirMao = modelo ? (armaEsquerda() ? modelo.direcaoMaoE() : modelo.direcaoMao()) : new THREE.Vector3(Math.sin(jog.angCorpo), -0.6, Math.cos(jog.angCorpo)).normalize();
   const miraArma = (jog.mirando || arma.pronta) ? 1 : 0;
   cam.miraArma = (cam.miraArma || 0) + (miraArma - (cam.miraArma || 0)) * (1 - Math.exp(-12 * dt));
   arma.atualizar(estado === 'jogando' ? dt : 0, { maoD, direcaoMao: dirMao, mira: cam.miraArma, primeira: cam.primeira, alvoMira: pontoDaMira() });

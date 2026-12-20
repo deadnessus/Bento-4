@@ -286,7 +286,7 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
 
   const _v = new THREE.Vector3();
   return {
-    estado: c, grupo, nome: C.nome, inicio,
+    estado: c, grupo, nome: C.nome, inicio, tipo, motoristaNoMeio: !!C.modelo,
     atualizar,
     reiniciar(p) {
       c.pos.set(p.x, 0, p.z); c.ang = p.ang || 0; c.vel = 0; c.vy = 0; c.curva = 0; c.noChao = true; c.motorista = false;
@@ -297,6 +297,8 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
     // onde o personagem fica sentado (no mundo) e para onde ele olha
     assento: () => grupo.localToWorld(_v.copy(ASSENTO)),
     pegaVolante: () => grupo.localToWorld(PEGA_ESQUERDA.clone()),
+    // a mão direita no volante (quando a esquerda está atirando pela janela)
+    pegaVolanteDireita: () => grupo.localToWorld(new THREE.Vector3(2 * VOLANTE.x - PEGA_ESQUERDA.x, PEGA_ESQUERDA.y, PEGA_ESQUERDA.z)),
     // onde o personagem sai: pela porta do motorista; se tiver parede, pelo outro lado ou por cima
     lugarDeSaida(livre) {
       for (const lado of [C.saida, -C.saida]) {

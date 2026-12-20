@@ -90,6 +90,7 @@ export function carregarModelo(url, urlMovimentos, opcoes = {}) {
         atualizar: (dt, s) => { atualizar(dt, s, mixer, acoes, ossos, st); poseArma(s, ossos, comp, suporte, st); },
         // onde está a mão direita (e para onde ela aponta), no mundo
         maoD: () => wp(ossos.maoD),
+        maoE: () => wp(ossos.maoE),
         // quanto o corpo já subiu e já andou para a frente (0 a 1) no instante t do movimento
         avanco: (nome, t) => {
           const r = raizes[nome]; if (!r) return null;
@@ -105,6 +106,10 @@ export function carregarModelo(url, urlMovimentos, opcoes = {}) {
         },
         direcaoMao: () => {
           const m = wp(ossos.maoD), f = ossos.maoD.children[0] ? wp(ossos.maoD.children[0]) : wp(ossos.antebracoD).sub(m).negate().add(m);
+          return f.sub(m).normalize();
+        },
+        direcaoMaoE: () => {
+          const m = wp(ossos.maoE), f = ossos.maoE.children[0] ? wp(ossos.maoE.children[0]) : wp(ossos.antebracoE).sub(m).negate().add(m);
           return f.sub(m).normalize();
         },
       };
@@ -388,22 +393,37 @@ function poseArma(s, ossos, comp, suporte, st) {
   fecharDedos(ossos, pesoArma);
 }
 
-// no paraquedas: a mão esquerda continua na corda; o braço direito desce e estica na direção da mira
+// no paraquedas: a mão esquerda continua na corda; o braço direito desce e estica na direção da mira.
+// No carro, a outra mão fica no volante. Com "armaEsquerda" (atirando pela janela da esquerda), é ao contrário:
+// o braço esquerdo estica para fora da janela e a mão direita segura o volante.
 function poseUmaMao(s, ossos, comp, pesoArma) {
-  const ombro = wpos(ossos.bracoD);
+  const E = !!s.armaEsquerda;
+  const [braco, antebraco, mao] = E ? [ossos.bracoE, ossos.antebracoE, ossos.maoE] : [ossos.bracoD, ossos.antebracoD, ossos.maoD];
+  const [braco2, antebraco2, mao2] = E ? [ossos.bracoD, ossos.antebracoD, ossos.maoD] : [ossos.bracoE, ossos.antebracoE, ossos.maoE];
+  const ombro = wpos(braco);
   const dir = s.alvoMira.clone().sub(ombro).normalize();
-  const mao = ombro.clone().addScaledVector(dir, (comp.a + comp.b) * 0.93);
-  mao.y += (s.coice || 0) * 0.06;                       // o tiro joga a mão um pouco para cima
-  const direita = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
-  const polo = ombro.clone().addScaledVector(direita, 0.3); polo.y -= 0.45;
-  ik(ossos.bracoD, ossos.antebracoD, ossos.maoD, mao, polo, comp.a, comp.b, pesoArma);
-  fecharDireita(ossos);
-  // no carro: a mão esquerda continua no volante, mesmo com o corpo inclinado para a janela
-  if (s.maoEAlvo) {
-    const ombroE = wpos(ossos.bracoE);
-    const poloE = ombroE.clone().addScaledVector(direita, -0.25); poloE.y -= 0.45;
-    ik(ossos.bracoE, ossos.antebracoE, ossos.maoE, s.maoEAlvo, poloE, comp.a, comp.b, pesoArma);
+  let alvoMao = ombro.clone().addScaledVector(dir, (comp.a + comp.b) * 0.93);
+  if (s.maoFora) { // pela janela do carro: a mão vai para fora (até onde o braço alcança)
+    const d = s.maoFora.clone().sub(ombro), L = (comp.a + comp.b) * 0.98;
+    alvoMao = d.length() > L ? ombro.clone().addScaledVector(d.normalize(), L) : s.maoFora.clone();
   }
+  alvoMao.y += (s.coice || 0) * 0.06;                   // o tiro joga a mão um pouco para cima
+  const direita = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
+  const polo = ombro.clone().addScaledVector(direita, E ? -0.3 : 0.3); polo.y -= 0.45;
+  ik(braco, antebraco, mao, alvoMao, polo, comp.a, comp.b, pesoArma);
+  if (E) fecharEsquerda(ossos); else fecharDireita(ossos);
+  // no carro: a outra mão continua no volante, mesmo com o corpo inclinado para a janela
+  if (s.maoEAlvo) {
+    const ombro2 = wpos(braco2);
+    const polo2 = ombro2.clone().addScaledVector(direita, E ? 0.25 : -0.25); polo2.y -= 0.45;
+    ik(braco2, antebraco2, mao2, s.maoEAlvo, polo2, comp.a, comp.b, pesoArma);
+  }
+}
+
+// arma na mão esquerda: só a mão esquerda fica fechada
+function fecharEsquerda(ossos) {
+  if (!ossos.dedosE) { ossos.dedosE = []; ossos.maoE.traverse((o) => { if (/Hand(Index|Middle|Ring|Pinky|Thumb)[123]$/.test(o.name)) ossos.dedosE.push(o); }); }
+  for (const d of ossos.dedosE) d.rotation.z += /Thumb/.test(d.name) ? 0.35 : 1.2;
 }
 
 // fecha os dedos (para segurar a arma)
