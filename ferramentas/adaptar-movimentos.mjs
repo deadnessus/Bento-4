@@ -6,7 +6,7 @@
 // A pasta precisa ter os arquivos da lista LISTA abaixo:
 //   UAL1.glb e UAL2.glb: "Unreal-Godot/UAL1_Standard.glb" e "UAL2_Standard.glb" da Universal Animation Library
 //     1 e 2, versão grátis (https://quaternius.com).
-//   climb-ladder.glb, ladder-idle.glb, freefall.glb, flying-forward.glb, glide.glb e ledge-climb-up.glb:
+//   climb-ladder.glb, ladder-idle.glb, freefall.glb, flying-forward.glb, glide.glb, ledge-climb-up.glb e backflip.glb:
 //     de static/assets/human/animations/ do Mesh2Motion
 //     (https://github.com/Mesh2Motion/mesh2motion-app), que usa o mesmo esqueleto da UAL.
 //   meshopt_decoder.module.js: de examples/jsm/libs/ do pacote three (os arquivos do Mesh2Motion vêm comprimidos).
@@ -34,6 +34,10 @@ const LISTA = [
   { arquivo: 'glide.glb', clip: 'Glide', nome: 'Paraquedas', quadril: false },                  // Mesh2Motion (pendurado, braços para cima)
   { arquivo: 'ledge-climb-up.glb', clip: 'Ledge Climb Up', nome: 'EscadaSair', raiz: true },       // Mesh2Motion (subir para o andar no alto da escada)
   { arquivo: 'UAL1.glb', clip: 'Death01', nome: 'Morte', soAltura: true },                       // UAL 1 (o inimigo cai quando perde a vida)
+  { arquivo: 'UAL2.glb', clip: 'Slide_Start', nome: 'DeslizarComeco', soAltura: true },          // UAL 2 (cair de joelhos para deslizar)
+  { arquivo: 'UAL2.glb', clip: 'Slide_Loop', nome: 'Deslizar', soAltura: true },                 // UAL 2 (deslizando de joelhos)
+  { arquivo: 'UAL2.glb', clip: 'Slide_Exit', nome: 'DeslizarFim', soAltura: true },              // UAL 2 (levantando do deslize)
+  { arquivo: 'backflip.glb', clip: 'Backflip', nome: 'Mortal', quadril: false },                    // Mesh2Motion (mortal para trás)
 ];
 
 const tipos = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.glb': 'model/gltf-binary' };

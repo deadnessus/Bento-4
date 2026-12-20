@@ -119,7 +119,7 @@ export function carregarModelo(url, urlMovimentos, opcoes = {}) {
 // (um "st" para cada personagem: o jogador e o inimigo)
 const novoEstado = () => ({ fase: 0, faseAg: 0, ar: 0, incl: 0, costas: 0, quadril: 0, noChao: true, tAr: 0, pouso: 9, forcaPouso: 0, queda: 0, faseEsc: 0, mexendoEsc: 0, planar: 0, pq: 0, sair: 0, pesoArma: 0, pesoUmaMao: 0 });
 // estes movimentos recebem o peso na hora (os outros chegam ao peso aos poucos)
-const DIRETOS = /^(Pulo|Escada|Queda|Aterrissagem|Dano|Planar|Paraquedas|Morte)/; // EscadaSair também começa com Escada
+const DIRETOS = /^(Pulo|Escada|Queda|Aterrissagem|Dano|Planar|Paraquedas|Morte|Deslizar|Mortal)/; // EscadaSair também começa com Escada
 // quantos segundos do movimento de subir escada correspondem a 1 metro subido (3 passos de ~0,76 m no arquivo)
 const ESCADA_S_POR_M = 1.57;
 const chegar = (atual, alvo, rapidez, dt) => atual + (alvo - atual) * (1 - Math.exp(-rapidez * dt));
@@ -241,6 +241,18 @@ function atualizar(dt, s, mixer, acoes, ossos, st) {
     const w = s.saindo.peso;
     for (const k of Object.keys(alvo)) alvo[k] *= 1 - w;
     alvo.EscadaSair = w;
+  }
+  // ---- movimentos que o jogo controla quadro a quadro (deslizar de joelhos e o mortal para trás):
+  //      cada um com o instante do movimento e o peso; tomam o lugar do resto
+  if (s.especiais) {
+    const es = s.especiais.filter((e) => A[e.nome] && e.peso > 0.001);
+    const total = Math.min(1, es.reduce((t, e) => t + e.peso, 0));
+    if (total > 0) for (const k of Object.keys(alvo)) alvo[k] *= 1 - total;
+    for (const e of es) {
+      const d = A[e.nome].getClip().duration;
+      A[e.nome].time = e.repetir ? e.t % d : Math.max(0, Math.min(e.t, d - 0.001));
+      alvo[e.nome] = (alvo[e.nome] || 0) + e.peso;
+    }
   }
   // ---- levar dano (tiro, pancada): um tranco rápido por cima do que estiver fazendo
   if (A.Dano && s.dano >= 0) {

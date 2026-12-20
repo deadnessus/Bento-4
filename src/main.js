@@ -49,6 +49,16 @@ const FIS = {
   esperaCura: 4,        // segundos sem tomar dano até a vida voltar
   cura: 5,              // vida por segundo
   descidaParaquedas: -2.6, // m/s descendo com o paraquedas aberto
+  // deslizar de joelhos (correndo + agachar)
+  deslizeVel: 9.5,      // m/s no começo do deslize (no mínimo)
+  deslizeAtrito: 5.5,   // m/s perdidos por segundo
+  deslizeFim: 3.2,      // abaixo desta velocidade, levanta
+  deslizeMax: 1.8,      // segundos, no máximo
+  alturaDeslize: 1.0,   // altura do corpo deslizando
+  // mortal para trás
+  mortalVel: 8.5,       // m/s para cima (sobe uns 1,6 m)
+  mortalTras: 2.6,      // m/s para trás
+  gastoMortal: 14,      // fôlego
   ventoParaquedas: 4.5,    // m/s para os lados com o paraquedas aberto
 };
 
@@ -159,6 +169,8 @@ const jog = {
   travado: 0,        // não anda por um instante (depois da aterrissagem forte)
   tDano: -1,         // tempo desde o último dano (para o movimento de levar dano)
   morto: -1,         // tempo desde que a vida acabou (-1 = vivo)
+  deslize: null,     // deslizando de joelhos: { t, sai (levantando), caiu }
+  mortal: null,      // mortal para trás: { fase: prep, ar, solta ou volta; t: instante do movimento }
 };
 const cam = { yaw: 0, pitch: -0.12, primeira: false, dist: 3.2, zoom: 0 };
 const opcoes = { inverter: false, sens: 1 };
@@ -176,6 +188,7 @@ addEventListener('keydown', (e) => {
   if (estado === 'jogando') {
     if (e.code === 'Space') { pularOuParaquedas(); e.preventDefault(); }
     if (e.code === 'KeyP') abrirParaquedas(true);
+    if (e.code === 'KeyQ') fazerMortal();
     if (e.code === 'KeyE') agir();
     if (e.code === 'KeyC' || e.code === 'ControlLeft') alternarAgachar();
     if (e.code === 'KeyV') trocarCamera();
@@ -247,6 +260,7 @@ function lerControle(dt) {
     if (apertou(BOT.A)) pularOuParaquedas();
     if (apertou(BOT.X)) agir();
     if (apertou(BOT.L3)) alternarAgachar();
+    if (apertou(BOT.BAIXO)) fazerMortal();
     if (apertou(BOT.R3)) trocarCamera();
     if (apertou(BOT.RT)) atirar();
     if (apertou(BOT.RB)) jogarBola();
@@ -311,6 +325,8 @@ if (ehToque) {
   tb('btn-toque-agir', agir);
   tb('btn-toque-correr', () => { toque.correr = !toque.correr; $('btn-toque-correr').classList.toggle('ativo', toque.correr); });
   tb('btn-toque-agachar', alternarAgachar);
+  tb('btn-toque-deslizar', () => { if (!tentarDeslizar()) mensagem('Corra e aperte Deslizar para escorregar de joelhos.'); });
+  tb('btn-toque-mortal', fazerMortal);
   tb('btn-toque-atirar', atirar);
   tb('btn-toque-recarregar', () => arma.recarregar());
   tb('btn-toque-camera', trocarCamera);
@@ -326,9 +342,37 @@ function lerTeclado() {
 
 // ---------------------------------------------------------------- Ações
 function alternarAgachar() {
-  if (jog.escada) return;
+  if (jog.escada || jog.mortal) return;
+  if (tentarDeslizar()) return;                          // correndo: desliza de joelhos
+  if (jog.deslize) { if (jog.deslize.sai < 0) jog.deslize.sai = 0; return; } // deslizando: levanta
   if (jog.agachado) { if (!cabeTeto(FIS.altura)) { mensagem('Sem espaço para levantar.'); return; } }
   jog.agachado = !jog.agachado;
+}
+// ---------------------------------------------------------------- Deslizar de joelhos e mortal para trás
+// Deslizar: correndo, agachar faz o personagem cair de joelhos e escorregar (movimentos "Slide" da Universal
+// Animation Library 2). Dá para atirar deslizando: os braços miram por cima do movimento. Se escorregar para
+// fora de uma beirada, levanta no ar (o fim do deslize) e cai como numa queda normal.
+// Mortal: um salto para trás girando o corpo ("Backflip" do Mesh2Motion). Sem chão atrás, cai normalmente
+// (a mesma regra de queda, e dá para abrir o paraquedas).
+const MORTAL = { prep: 0.3, sai: 0.55, gira: 1.65, volta: 2.35, rapidezPrep: 1.5, rapidezAr: 1.43, rapidezVolta: 1.4 };
+function tentarDeslizar() {
+  if (estado !== 'jogando' || !jog.noChao || jog.escada || jog.mortal || jog.deslize || jog.morto >= 0 || jog.travado > 0) return false;
+  const v = Math.hypot(jog.vel.x, jog.vel.z);
+  if (v < 5.5) return false;
+  const k = Math.max(v, FIS.deslizeVel) / v;
+  jog.vel.x *= k; jog.vel.z *= k;
+  jog.deslize = { t: 0, sai: -1, caiu: false }; jog.agachado = false;
+  som('deslize');
+  return true;
+}
+function fazerMortal() {
+  if (estado !== 'jogando' || jog.escada || jog.mortal || jog.morto >= 0 || pq.aberto || jog.travado > 0) return;
+  if (!jog.noChao) { mensagem('O mortal é com os pés no chão.'); return; }
+  if (jog.folego < FIS.gastoMortal) { mensagem('Sem fôlego para o mortal.'); return; }
+  if (!cabeTeto(FIS.altura)) { mensagem('Sem espaço para o mortal.'); return; }
+  jog.deslize = null; jog.agachado = false;
+  jog.folego -= FIS.gastoMortal; jog.descanso = 1;
+  jog.mortal = { fase: 'prep', t: MORTAL.prep, solta: 0 };
 }
 function trocarCamera() { cam.primeira = !cam.primeira; }
 
@@ -342,7 +386,7 @@ function alturaDoChao() {
   return p.y - chaoY;
 }
 function podeAbrirParaquedas() {
-  return equip.costas === 'Paraquedas' && !pq.aberto && jog.morto < 0 && !jog.noChao && !jog.escada && jog.tempoFora > FIS.tempoCoiote + 0.05 && alturaDoChao() > ALTURA_MIN_PARAQUEDAS;
+  return equip.costas === 'Paraquedas' && !pq.aberto && jog.morto < 0 && (!jog.mortal || jog.mortal.fase === 'solta') && !jog.noChao && !jog.escada && jog.tempoFora > FIS.tempoCoiote + 0.05 && alturaDoChao() > ALTURA_MIN_PARAQUEDAS;
 }
 function abrirParaquedas(avisar) {
   if (!podeAbrirParaquedas()) {
@@ -387,7 +431,7 @@ const geoBola = new THREE.SphereGeometry(0.12, 12, 8);
 const corBolas = [0xff6b4a, 0x4ad0ff, 0xffd23f, 0x7dff6b];
 // tiro: a arma cuida da bala; aqui vem o coice na câmera
 function atirar() {
-  if (estado !== 'jogando' || jog.escada || jog.morto >= 0) return;
+  if (estado !== 'jogando' || jog.escada || jog.morto >= 0 || jog.mortal) return;
   const ok = arma.atirar({ mirando: jog.mirando, velocidade: Math.hypot(jog.vel.x, jog.vel.z) });
   if (!ok) return;
   const forca = jog.mirando ? 0.022 : 0.035;
@@ -479,10 +523,62 @@ function fisica(dt) {
   let vmax = jog.agachado ? FIS.agachado : jog.mirando ? FIS.mirando : jog.correndo ? FIS.correr : FIS.andar;
   vmax *= mag; // analógico meio apertado = anda devagar
 
-  const acel = jog.noChao ? FIS.acelChao : FIS.acelAr;
-  const t = 1 - Math.exp(-acel * dt);
-  jog.vel.x += (dirX * vmax - jog.vel.x) * t;
-  jog.vel.z += (dirZ * vmax - jog.vel.z) * t;
+  // deslizando de joelhos: perde velocidade aos poucos e dá para guiar um pouco
+  let livre = true;
+  const D = jog.deslize;
+  if (D) {
+    D.t += dt;
+    if (D.sai < 0) {
+      livre = false; jog.correndo = false;
+      const v = Math.hypot(jog.vel.x, jog.vel.z), nv = Math.max(0, v - FIS.deslizeAtrito * dt);
+      if (v > 0.01) {
+        let ux = jog.vel.x / v, uz = jog.vel.z / v;
+        if (mag > 0.3) { const g = 1 - Math.exp(-1.6 * dt); ux += (dirX - ux) * g; uz += (dirZ - uz) * g; const n = Math.hypot(ux, uz) || 1; ux /= n; uz /= n; }
+        jog.vel.x = ux * nv; jog.vel.z = uz * nv;
+      }
+      if (nv < FIS.deslizeFim || D.t > FIS.deslizeMax) D.sai = 0;
+      if (!jog.noChao && jog.tempoFora > 0.12) { D.sai = 0; D.caiu = true; } // escorregou para fora da beirada: levanta no ar
+      if (jog.pularPedido > 0 && jog.noChao) D.sai = 0.25;                    // pulo no meio do deslize (leva a velocidade)
+    } else {
+      D.sai += dt;
+      if (D.sai > 0.5) jog.deslize = null;
+      if (D.sai < 0.2 && jog.noChao) livre = false;                            // levantando
+    }
+    if (jog.deslize && jog.deslize.sai >= 0 && !cabeTeto(FIS.altura)) { jog.deslize = null; jog.agachado = true; } // embaixo de algo: fica agachado
+  }
+  // mortal para trás: prepara, salta girando, cai e se levanta
+  const M = jog.mortal;
+  if (M) {
+    if (M.fase === 'prep') {
+      livre = false; M.t += dt * MORTAL.rapidezPrep;
+      const f = Math.exp(-10 * dt); jog.vel.x *= f; jog.vel.z *= f;
+      if (M.t >= MORTAL.sai) {
+        M.fase = 'ar'; M.t = MORTAL.sai;
+        jog.vel.y = FIS.mortalVel;
+        jog.vel.x = -Math.sin(jog.angCorpo) * FIS.mortalTras; jog.vel.z = -Math.cos(jog.angCorpo) * FIS.mortalTras;
+        jog.noChao = false; jog.tempoFora = 1; som('pulo');
+      }
+    } else if (M.fase === 'ar') {
+      livre = false; M.t += dt * MORTAL.rapidezAr;
+      if (M.t >= MORTAL.gira) { M.fase = 'solta'; M.t = MORTAL.gira; M.solta = 0; } // ainda no ar: termina o giro e cai normalmente
+    } else if (M.fase === 'solta') {
+      M.solta += dt; if (M.solta > 0.2 || jog.noChao) jog.mortal = null;
+    } else {
+      M.t += dt * MORTAL.rapidezVolta;
+      if (M.t < 1.9) livre = false; else vmax *= 0.6;
+      if (M.t >= MORTAL.volta) jog.mortal = null;
+    }
+    jog.pularPedido = 0; jog.correndo = false;
+  }
+
+  if (livre) {
+    const acel = jog.noChao ? FIS.acelChao : FIS.acelAr;
+    const t = 1 - Math.exp(-acel * dt);
+    jog.vel.x += (dirX * vmax - jog.vel.x) * t;
+    jog.vel.z += (dirZ * vmax - jog.vel.z) * t;
+  } else if (jog.noChao && !(jog.deslize && jog.deslize.sai < 0)) {
+    const f = Math.exp(-12 * dt); jog.vel.x *= f; jog.vel.z *= f;
+  }
 
   // fôlego
   if (jog.correndo && jog.noChao) { jog.folego -= FIS.gastoCorrer * dt; jog.descanso = 1; if (jog.folego <= 0) { jog.folego = 0; jog.descanso = 1.5; } }
@@ -512,7 +608,7 @@ function fisica(dt) {
   const noChaoAntes = jog.noChao;
 
   // altura do corpo (agachar suave)
-  const alvoAlt = jog.agachado ? FIS.alturaAgachado : FIS.altura;
+  const alvoAlt = jog.deslize && jog.deslize.sai < 0.15 ? FIS.alturaDeslize : jog.agachado ? FIS.alturaAgachado : FIS.altura;
   jog.alturaAtual += (alvoAlt - jog.alturaAtual) * (1 - Math.exp(-12 * dt));
 
   // move em passos pequenos para não atravessar coisas finas
@@ -530,6 +626,7 @@ function fisica(dt) {
   else {
     if (pq.aberto) { pq.fecharPano(); mensagem('Pousou de paraquedas, sem se machucar!'); som('pouso'); }
     if (!noChaoAntes) aterrissou(jog.topoQueda - jog.pos.y);
+    if (jog.mortal && jog.mortal.fase === 'ar' && jog.mortal.t > 0.8) { jog.mortal.fase = 'volta'; jog.mortal.t = Math.max(jog.mortal.t, MORTAL.gira); }
     jog.topoQueda = jog.pos.y;
   }
   // pegar a escada: andando contra ela, ou pulando nela
@@ -567,7 +664,7 @@ function tomarDano(valor, tipo, texto) {
   if (jog.vida <= 0) morrer();
 }
 function morrer() {
-  jog.morto = 0; jog.vida = 0; jog.escada = null; jog.agachado = false;
+  jog.morto = 0; jog.vida = 0; jog.escada = null; jog.agachado = false; jog.deslize = null; jog.mortal = null;
   if (pq.aberto) pq.fecharPano();
   if (inimigo.batalha) placar.inimigo++;
   $('aviso-morte').hidden = false;
@@ -577,7 +674,7 @@ function reiniciarJogo() {
   Object.assign(jog, {
     vida: FIS.vidaMax, folego: FIS.folegoMax, descanso: 0, agachado: false, alturaAtual: FIS.altura, correndo: false, mirando: false,
     noChao: true, tempoFora: 0, pularPedido: 0, escada: null, pesoEscada: 0, semEscada: 0, pousoForte: -1, travado: 0, tDano: -1,
-    semCura: 0, morto: -1, angCorpo: Math.PI,
+    semCura: 0, morto: -1, angCorpo: Math.PI, deslize: null, mortal: null,
   });
   jog.pos.set(0, 0, 10); jog.vel.set(0, 0, 0); jog.topoQueda = 0;
   cam.yaw = 0; cam.pitch = -0.12;
@@ -766,6 +863,29 @@ function pontoDaMira() {
   return olho.addScaledVector(f, 40);
 }
 
+// os movimentos de deslizar e do mortal, com o instante e o peso de cada um
+function especiais() {
+  const r = [], D = jog.deslize, M = jog.mortal;
+  if (D) {
+    const ent = Math.min(1, D.t / 0.08);
+    if (D.sai < 0) {
+      const tc = 0.15 + D.t * 1.6, mix = Math.max(0, Math.min(1, (tc - 0.6) / 0.2)); // cai de joelhos e passa a deslizar
+      r.push({ nome: 'DeslizarComeco', t: tc, peso: ent * (1 - mix) }, { nome: 'Deslizar', t: D.t, repetir: true, peso: ent * mix });
+    } else {
+      // levantando (no chão, ou no ar depois de escorregar da beirada: aí a queda toma o lugar)
+      const w = (D.caiu ? 1 - Math.min(1, D.sai / 0.45) : 1 - Math.max(0, (D.sai - 0.3) / 0.2)) * ent;
+      r.push({ nome: 'DeslizarFim', t: D.sai * (D.caiu ? 1.1 : 1), peso: w });
+    }
+  }
+  if (M) {
+    let w = 1;
+    if (M.fase === 'prep') w = Math.min(1, (M.t - MORTAL.prep) / 0.08 + 0.3);
+    if (M.fase === 'solta') w = 1 - M.solta / 0.2;
+    if (M.fase === 'volta') w = 1 - Math.max(0, (M.t - (MORTAL.volta - 0.3)) / 0.3);
+    r.push({ nome: 'Mortal', t: M.t, peso: Math.max(0, w) });
+  }
+  return r;
+}
 function animarBoneco(dt) {
   const b = boneco, v = Math.hypot(jog.vel.x, jog.vel.z);
   b.raiz.position.copy(jog.pos);
@@ -777,6 +897,8 @@ function animarBoneco(dt) {
   jog.pesoEscada += ((jog.escada && jog.escada.modo !== 'saindo' ? 1 : 0) - jog.pesoEscada) * (1 - Math.exp(-(jog.escada ? 9 : 6) * dt));
   const deFrente = jog.mirando || cam.primeira || arma.pronta || (modelo && !(jog.correndo && v > 2.5));
   if (ne) alvo = Math.atan2(-ne.nx, -ne.nz);
+  else if (jog.mortal) alvo = jog.angCorpo;                                       // no mortal, não vira
+  else if (jog.deslize && jog.deslize.sai < 0 && v > 0.5) alvo = Math.atan2(jog.vel.x, jog.vel.z); // desliza de frente
   else if (deFrente) alvo = cam.yaw + Math.PI;
   else if (v > 0.3) alvo = Math.atan2(jog.vel.x, jog.vel.z);
   let d = alvo - jog.angCorpo; d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -791,7 +913,8 @@ function animarBoneco(dt) {
     const pe = jog.pesoEscada;
     modelo.atualizar(dt, {
       vel: v, angMov: Math.atan2(jog.vel.x, jog.vel.z) - jog.angCorpo, noChao: jog.noChao, correndo: jog.correndo, mirando: jog.mirando, dt,
-      segurarArma: (jog.mirando || arma.pronta) && !jog.escada && jog.morto < 0 ? 1 : 0, alvoMira: pontoDaMira(), morte: jog.morto,
+      segurarArma: (jog.mirando || arma.pronta) && !jog.escada && !jog.mortal && jog.morto < 0 ? 1 : 0, alvoMira: pontoDaMira(), morte: jog.morto,
+      especiais: especiais(),
       umaMao: pq.aberto, coice: arma.estado.coice, // no paraquedas, atira com uma mão só
       saindo: jog.escada && jog.escada.modo === 'saindo' && jog.escada.clip ? jog.escada.clip : null,
       agachado: (FIS.altura - jog.alturaAtual) / (FIS.altura - FIS.alturaAgachado),
@@ -905,6 +1028,7 @@ function som(tipo, vol = 1) {
   if (tipo === 'tiro') { somRuido(0.35, 5000, 0.5); somRuido(0.18, 900, 0.5, 2); return; }
   if (tipo === 'madeira') { somRuido(0.08, 1200, 0.25, 3); return; }
   if (tipo === 'recarga') { som('clique2'); setTimeout(() => som('clique2', 0.8), 500); return; }
+  if (tipo === 'deslize') { somRuido(0.6, 400, 0.22, 0.5); return; } // roupa raspando no chão
   if (tipo === 'paraquedas') { somRuido(0.45, 700, 0.35, 0.6); return; } // o pano abrindo (um "fuuump")
   if (tipo === 'engatilha') { som('clique2'); setTimeout(() => som('clique3'), 90); return; }
   const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
