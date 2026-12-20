@@ -119,7 +119,7 @@ export function carregarModelo(url, urlMovimentos, opcoes = {}) {
 // (um "st" para cada personagem: o jogador e o inimigo)
 const novoEstado = () => ({ fase: 0, faseAg: 0, ar: 0, incl: 0, costas: 0, quadril: 0, noChao: true, tAr: 0, pouso: 9, forcaPouso: 0, queda: 0, faseEsc: 0, mexendoEsc: 0, planar: 0, pq: 0, sair: 0, pesoArma: 0, pesoUmaMao: 0 });
 // estes movimentos recebem o peso na hora (os outros chegam ao peso aos poucos)
-const DIRETOS = /^(Pulo|Escada|Queda|Aterrissagem|Dano|Planar|Paraquedas|Morte|Deslizar|Mortal)/; // EscadaSair também começa com Escada
+const DIRETOS = /^(Pulo|Escada|Queda|Aterrissagem|Dano|Planar|Paraquedas|Morte|Deslizar|Mortal|Dirigir)/; // EscadaSair também começa com Escada
 // quantos segundos do movimento de subir escada correspondem a 1 metro subido (3 passos de ~0,76 m no arquivo)
 const ESCADA_S_POR_M = 1.57;
 const chegar = (atual, alvo, rapidez, dt) => atual + (alvo - atual) * (1 - Math.exp(-rapidez * dt));
@@ -398,6 +398,12 @@ function poseUmaMao(s, ossos, comp, pesoArma) {
   const polo = ombro.clone().addScaledVector(direita, 0.3); polo.y -= 0.45;
   ik(ossos.bracoD, ossos.antebracoD, ossos.maoD, mao, polo, comp.a, comp.b, pesoArma);
   fecharDireita(ossos);
+  // no carro: a mão esquerda continua no volante, mesmo com o corpo inclinado para a janela
+  if (s.maoEAlvo) {
+    const ombroE = wpos(ossos.bracoE);
+    const poloE = ombroE.clone().addScaledVector(direita, -0.25); poloE.y -= 0.45;
+    ik(ossos.bracoE, ossos.antebracoE, ossos.maoE, s.maoEAlvo, poloE, comp.a, comp.b, pesoArma);
+  }
 }
 
 // fecha os dedos (para segurar a arma)

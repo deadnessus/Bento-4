@@ -76,6 +76,14 @@ select { font: inherit; color: #1b1712; background: #ffe9c2; border: 2px solid #
 /* Paraquedas: botão no meio da tela quando dá para abrir */
 #btn-paraquedas { position: absolute; left: 50%; bottom: 26%; transform: translateX(-50%); pointer-events: auto; font-size: 22px; font-weight: 800; padding: 12px 26px; background: #ff7a1a; color: #1b1712; border-color: #ffe9c2; text-shadow: none; animation: chama 0.8s ease-in-out infinite alternate; }
 #btn-paraquedas small { font-size: 14px; }
+/* Carro */
+#btn-carro { position: absolute; left: 50%; bottom: 26%; transform: translateX(-50%); pointer-events: auto; font-size: 20px; font-weight: 800; padding: 12px 24px; background: #e8a020; color: #1b1712; border-color: #ffe9c2; text-shadow: none; }
+#btn-sair-carro { position: absolute; left: 50%; top: 13%; transform: translateX(-50%); pointer-events: auto; font-size: 16px; font-weight: 800; padding: 8px 18px; }
+#btn-acelerar { position: absolute; right: 4%; bottom: 44%; pointer-events: auto; width: 112px; height: 112px; border-radius: 50%; font-size: 17px; font-weight: 800; background: #3fae4f; color: #0f1a10; border-color: #c9ffd0; text-shadow: none; touch-action: none; user-select: none; -webkit-user-select: none; }
+#btn-carro small, #btn-sair-carro small, #btn-acelerar small { font-size: 13px; }
+#velocimetro { position: absolute; left: 50%; bottom: 12%; transform: translateX(-50%); font-size: 22px; font-weight: 800; color: #ffe9c2; text-shadow: 0 2px 4px #000; }
+#toque.no-carro #btn-toque-pular, #toque.no-carro #btn-toque-correr, #toque.no-carro #btn-toque-agachar,
+#toque.no-carro #btn-toque-deslizar, #toque.no-carro #btn-toque-mortal, #toque.no-carro #btn-toque-agir { display: none; }
 @keyframes chama { from { box-shadow: 0 0 0 rgba(255, 122, 26, .0); } to { box-shadow: 0 0 22px rgba(255, 122, 26, .9); } }
 
 /* Mochila: barrinha do equipamento e itens */

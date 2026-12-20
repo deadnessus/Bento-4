@@ -37,6 +37,7 @@ const LISTA = [
   { arquivo: 'UAL2.glb', clip: 'Slide_Start', nome: 'DeslizarComeco', soAltura: true },          // UAL 2 (cair de joelhos para deslizar)
   { arquivo: 'UAL2.glb', clip: 'Slide_Loop', nome: 'Deslizar', soAltura: true },                 // UAL 2 (deslizando de joelhos)
   { arquivo: 'UAL2.glb', clip: 'Slide_Exit', nome: 'DeslizarFim', soAltura: true },              // UAL 2 (levantando do deslize)
+  { arquivo: 'UAL1.glb', clip: 'Driving_Loop', nome: 'Dirigir', soAltura: true },              // UAL 1 (sentado dirigindo, mãos no volante)
   { arquivo: 'jump-running.glb', clip: 'Run Jump', nome: 'PuloCorrendo', quadril: false },       // Mesh2Motion (pulo correndo)
   { arquivo: 'backflip.glb', clip: 'Backflip', nome: 'Mortal', quadril: false },                    // Mesh2Motion (mortal para trás)
 ];
