@@ -15,6 +15,7 @@ import { criarParaquedas, desenharParaquedas } from './paraquedas.js';
 import { criarArena } from './arena.js';
 import { criarColina } from './colina.js';
 import { criarLago } from './lago.js';
+import { criarPessoa } from './pessoa.js';
 import { criarPortas } from './portas.js';
 import { criarInimigo } from './inimigo.js';
 
@@ -98,7 +99,12 @@ const carros = [
   criarCarro(cena, solidos, chaoCarros, { x: -6, z: 3, ang: 0 }, 'hatch'),
   criarCarro(cena, solidos, chaoCarros, { x: -6, z: -4.5, ang: 0 }, 'super'),
   criarCarro(cena, solidos, chaoCarros, { x: -6, z: -12, ang: 0 }, 'real'),
+  // o barco fica no lago, perto da beirada do lado de quem chega
+  criarCarro(cena, solidos, chaoCarros, { x: -29, z: 41.7, ang: 0.84, lago }, 'barco'),
 ];
+// uma pessoa de hoje em dia, parada perto do começo, só de enfeite
+const pessoa = criarPessoa(cena, solidos);
+pessoa.carregar().catch(() => { /* sem a pessoa */ });
 let carro = carros[0];   // o carro que está sendo dirigido (ou o último)
 const inimigo = criarInimigo(cena, { solidos, malhasSolidas, arena, som: (...a) => som(...a), mensagem: (...a) => mensagem(...a) });
 const placar = { voce: 0, inimigo: 0 };
@@ -183,6 +189,7 @@ carregarModelo('modelos/personagem.glb', 'modelos/movimentos.json').then((m) => 
   boneco.raiz.add(m.raiz);
   window.__ermo.modelo = m;
   inimigo.carregar(m).catch(() => { /* sem o inimigo */ });
+
 }).catch(() => { /* fica o boneco de código */ });
 
 const pq = criarParaquedas(cena);
@@ -1082,8 +1089,9 @@ function comecarRolamento() {
 
 // ---------------------------------------------------------------- Carro
 function entrarNoCarro(c = carroPerto()) {
-  if (!c || jog.carro || jog.morto >= 0 || jog.escada || jog.nadando || jog.mortal || jog.rolar || pq.aberto || !jog.noChao) return;
-  carro = c; jog.carro = true; carro.estado.motorista = true;
+  const doNado = !!c && c.tipo === 'barco' && jog.nadando; // no barco dá para subir nadando
+  if (!c || jog.carro || jog.morto >= 0 || jog.escada || (jog.nadando && !doNado) || jog.mortal || jog.rolar || pq.aberto || !jog.noChao) return;
+  carro = c; jog.carro = true; carro.estado.motorista = true; jog.nadando = false;
   carro.acertavel(false); // as suas balas passam pelo carro em que você está
   if (carro.quebrado) setTimeout(() => mensagem('Este carro está quebrado: ele só volta a funcionar quando o jogo recomeçar.', 3500), 50);
   cam.primeiraAntes = cam.primeira; cam.primeira = false; // no carro, a câmera fica de fora
@@ -1092,13 +1100,15 @@ function entrarNoCarro(c = carroPerto()) {
   cam.yaw = carro.estado.ang + Math.PI; cam.pitch = -0.15; // câmera atrás do carro
   if (cam.pivo) cam.pivo.copy(carro.centro()).setY(carro.centro().y + 1.9);
   som('abrir', 0.5);
-  mensagem(ehToque ? 'No ' + carro.nome + '! Acelerar anda, o círculo vira e, puxado para trás, freia e dá ré. Atirar: atira pela janela.'
+  if (carro.tipo === 'barco') mensagem(ehToque ? 'No barco! Acelerar anda e o círculo vira pela manivela do motor. Sair: pula na água ou desce na beirada.'
+    : 'No barco! W ou Acelerar anda · S dá ré · A e D viram pela manivela do motor · E: sair (perto da beirada, desce nela; longe, pula na água)', 5000);
+  else mensagem(ehToque ? 'No ' + carro.nome + '! Acelerar anda, o círculo vira e, puxado para trás, freia e dá ré. Atirar: atira pela janela.'
     : 'No ' + carro.nome + '! W ou Acelerar anda · S freia e dá ré · A e D viram · Espaço: freio de mão · E: sair', 5000);
 }
 // o carro com a porta do motorista mais perto (até 2,6 m)
 function carroPerto() {
   let melhor = null, d = 2.6;
-  for (const c of carros) { const dc = jog.pos.distanceTo(c.porta()); if (dc < d) { d = dc; melhor = c; } }
+  for (const c of carros) { const dc = jog.pos.distanceTo(c.porta()) - (c.tipo === 'barco' ? 1.6 : 0); if (dc < d) { d = dc; melhor = c; } } // no barco, dá para pular da beirada
   return melhor;
 }
 function sairDoCarro() {
@@ -1324,7 +1334,7 @@ function pontoDaMira() {
 // os movimentos de deslizar e do mortal, com o instante e o peso de cada um
 function especiais() {
   const r = [], D = jog.deslize, M = jog.mortal;
-  if (jog.carro) r.push({ nome: 'Dirigir', t: jog.tCarro, repetir: true, peso: 1 }); // sentado, com as mãos no volante
+  if (jog.carro) r.push({ nome: carro.tipo === 'barco' ? 'SentadoBarco' : 'Dirigir', t: jog.tCarro, repetir: true, peso: 1 }); // sentado, com as mãos no volante (no barco, no banco)
   if (jog.pesoNado > 0.001) {
     r.push({ nome: 'NadarParado', t: jog.tNado, repetir: true, peso: jog.pesoNado * (1 - jog.mixNado) });
     r.push({ nome: 'Nadar', t: jog.faseNado, repetir: true, peso: jog.pesoNado * jog.mixNado });
@@ -1422,6 +1432,7 @@ function animarBoneco(dt) {
       segurarArma: (jog.mirando || arma.pronta) && armaNaMao() && !jog.escada && !jog.mortal && !jog.rolar && jog.morto < 0 ? 1 : 0, alvoMira: pontoDaMira(), morte: jog.carro ? -1 : jog.morto, morteCarro: jog.carro ? jog.morto : -1,
       especiais: especiais(), puloCorrendo: !!jog.puloCorrendo,
       maoEAlvo: jog.carro && jog.morto < 0 ? (armaEsquerda() ? carro.pegaVolanteDireita() : carro.pegaVolante()) : null,
+      maoLeme: jog.carro && carro.tipo === 'barco' && jog.morto < 0 ? carro.pegaVolante() : null, // no barco, a mão na manivela
       armaEsquerda: armaEsquerda(), maoFora: jog.carro && carro.motoristaNoMeio && jog.ladoJanela ? maoForaDaJanela() : null,
       umaMao: pq.aberto || jog.carro || jog.nadando, coice: arma.estado.coice, // no paraquedas e no carro, atira com uma mão só (a outra segura a corda ou o volante)
       saindo: jog.escada && jog.escada.modo === 'saindo' && jog.escada.clip ? jog.escada.clip : null,
@@ -1565,6 +1576,8 @@ function atualizarHUD() {
   if (pertoCarro) be.lastChild.textContent = teclaCarro;
   if (jog.carro) {
     $('btn-sair-carro').lastChild.textContent = teclaCarro;
+    const textoSair = carro.tipo === 'barco' ? 'Sair do barco' : 'Sair do carro';
+    if ($('btn-sair-carro').firstChild.textContent !== textoSair) $('btn-sair-carro').firstChild.textContent = textoSair;
     $('btn-acelerar').lastChild.textContent = { teclado: ' [W]', xbox: '', ps: '', toque: '' }[ultimoDispositivo];
     $('velocimetro').textContent = Math.round(Math.abs(carro.velocidade) * 3.6) + ' km/h';
   }
@@ -1781,6 +1794,7 @@ function quadro(agora) {
   }
   canhao.atualizar(estado === 'jogando' ? dt : 0, jog.pos.clone().setY(jog.pos.y + jog.alturaAtual * 0.7), estado === 'jogando' && jog.morto < 0, tomarDano);
   inimigo.atualizar(estado === 'jogando' ? dt : 0, infoJogador, estado === 'jogando');
+  pessoa.atualizar(dt);
   // coice: a mira volta para o lugar aos poucos
   if (cam.recuoVolta > 0) { const p = cam.recuoVolta * (1 - Math.exp(-9 * dt)); cam.pitch -= p; cam.recuoVolta -= p; }
   if (estado !== 'inicio') atualizarHUD();

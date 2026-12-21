@@ -57,3 +57,14 @@ Pistola e granada (desde 20/12/2026):
   Granada de cabo de madeira; texturas em 512.
 - Rolar (ao pousar de paraquedas): "Roll" do Mesh2Motion (https://github.com/Mesh2Motion/mesh2motion-app), licença CC0.
 - Cambalhota para a frente (correndo): o mesmo "Roll" do Mesh2Motion (CC0) usado no pouso de paraquedas.
+
+Barco e pessoa (desde 21/12/2026):
+- O barco (no lago) é feito pelo próprio jogo (src/barco.js): barco de alumínio de 4,2 m com motor de popa e
+  manivela, só com cores e materiais, sem arquivo de fora. Não existe barco pequeno realista grátis com licença
+  que deixe usar no jogo (no Poly Haven só há navios grandes de vela).
+- SentadoBarco (em movimentos.json): "Sitting Idle" do Mesh2Motion (https://github.com/Mesh2Motion/mesh2motion-app),
+  licença CC0. A mão esquerda vai até a manivela pelo código (src/modelo.js, poseLeme), porque não existe
+  movimento grátis de segurar a manivela de um motor de popa.
+- pessoa.glb: "Female_Adult_12" dos Microsoft Rocketbox Avatars (https://github.com/microsoft/Microsoft-Rocketbox),
+  com o movimento "f_idle_breathe_01" do mesmo pacote. Licença MIT, Copyright (c) 2020 Microsoft (o texto da
+  licença está em rocketbox-LICENSE.txt). Convertida de FBX para GLB, com as texturas em 1024.

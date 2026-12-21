@@ -87,7 +87,7 @@ export function carregarModelo(url, urlMovimentos, opcoes = {}) {
       };
       const api = {
         raiz: suporte, mixer, acoes, ossos, escala: esc, clipsBase: gltf.animations, quadrilRest,
-        atualizar: (dt, s) => { atualizar(dt, s, mixer, acoes, ossos, st); poseArma(s, ossos, comp, suporte, st); trancoNoCarro(s, ossos); morteNoCarro(s, ossos, comp, suporte); },
+        atualizar: (dt, s) => { atualizar(dt, s, mixer, acoes, ossos, st); poseArma(s, ossos, comp, suporte, st); poseLeme(s, ossos, comp, suporte, st); trancoNoCarro(s, ossos); morteNoCarro(s, ossos, comp, suporte); },
         // onde está a mão direita (e para onde ela aponta), no mundo
         maoD: () => wp(ossos.maoD),
         maoE: () => wp(ossos.maoE),
@@ -418,6 +418,19 @@ function poseUmaMao(s, ossos, comp, pesoArma) {
     const polo2 = ombro2.clone().addScaledVector(direita, E ? 0.25 : -0.25); polo2.y -= 0.45;
     ik(braco2, antebraco2, mao2, s.maoEAlvo, polo2, comp.a, comp.b, pesoArma);
   }
+}
+
+// no barco: a mão esquerda segura a manivela do motor (sem a arma; com a arma, quem cuida é o poseUmaMao)
+function poseLeme(s, ossos, comp, suporte, st) {
+  if (!s.maoLeme || !ossos.bracoE || st.pesoArma > 0.5) return;
+  suporte.updateMatrixWorld(true);
+  const ombro = wpos(ossos.bracoE);
+  const esq = ombro.clone().sub(wpos(ossos.bracoD)).setY(0).normalize();
+  const frente = new THREE.Vector3().crossVectors(esq, new THREE.Vector3(0, 1, 0));
+  // o cotovelo fica para baixo, um pouco para fora e para trás
+  const polo = ombro.clone().addScaledVector(esq, 0.3).addScaledVector(frente, -0.2); polo.y -= 0.45;
+  ik(ossos.bracoE, ossos.antebracoE, ossos.maoE, s.maoLeme, polo, comp.a, comp.b, 1 - st.pesoArma);
+  fecharEsquerda(ossos);
 }
 
 // arma na mão esquerda: só a mão esquerda fica fechada

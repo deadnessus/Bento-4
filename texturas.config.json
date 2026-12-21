@@ -1,0 +1,12 @@
+{
+  "pagina": "index.html",
+  "esperar": 5000,
+  "pronto": "window.__ermo && window.__ermo.modelo",
+  "antes": "document.querySelector('#btn-jogar').click()",
+  "celular": true,
+  "cenas": [
+    { "nome": "pessoa-frente", "js": "setTimeout(() => { window.__ermo.camFixa = { pos: [4.6, 1.55, 10.6], alvo: [6, 1.05, 12.5] }; }, 2500)", "esperar": 7000, "descricao": "a pessoa nova (Rocketbox Female_Adult_12): moça de jaqueta de moletom preta, bermuda jeans e tênis, parada perto do começo; texturas do corpo, da cabeça e do cabelo (com transparência)" },
+    { "nome": "pessoa-rosto", "js": "setTimeout(() => { window.__ermo.camFixa = { pos: [5.45, 1.62, 11.75], alvo: [6, 1.5, 12.5] }; }, 2500)", "esperar": 7000, "descricao": "o rosto e o cabelo da pessoa de perto" },
+    { "nome": "barco", "js": "setTimeout(() => { const c = window.__ermo.carros.find((c) => c.tipo === 'barco'); const q = c.estado.pos; window.__ermo.camFixa = { pos: [q.x + 3.6, q.y + 1.6, q.z - 3.2], alvo: [q.x, q.y + 0.4, q.z] }; }, 2500)", "esperar": 7000, "descricao": "o barco de alumínio novo no lago: só cores e materiais, sem textura de imagem (para conferir que não entrou textura nova)" }
+  ]
+}
