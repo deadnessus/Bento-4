@@ -44,6 +44,8 @@ const LISTA = [
   { arquivo: 'backflip.glb', clip: 'Backflip', nome: 'Mortal', quadril: false },                    // Mesh2Motion (mortal para trás)
   { arquivo: 'open-door.glb', clip: 'Open Door', nome: 'AbrirPorta', soAltura: true },              // Mesh2Motion (abrir porta)
   { arquivo: 'interact.glb', clip: 'Interact', nome: 'FecharPorta', soAltura: true },               // Mesh2Motion (puxar a porta para fechar)
+  { arquivo: 'swim-fwd.glb', clip: 'Swim_Fwd', nome: 'Nadar', soAltura: true },                     // Mesh2Motion (nadar para a frente)
+  { arquivo: 'swim-idle.glb', clip: 'Swim_Idle', nome: 'NadarParado', soAltura: true },             // Mesh2Motion (boiando parado)
 ];
 const iSo = process.argv.indexOf('--so');
 const SO = iSo > 0 ? new Set(process.argv[iSo + 1].split(',')) : null;
