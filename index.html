@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ermo (mundo de teste)</title>
-<meta name="claude:search" content="Mundo de teste em 3D de um jogo de RPG num deserto plano. A pessoa anda, corre, pula, agacha, mira, atira, joga bolas, abre caixas, sobe a torre, salta de paraquedas e batalha numa arena com torres altas contra um soldado do futuro realista com as mesmas habilidades (desliza e dá mortal também), em terceira ou primeira pessoa. Funciona com teclado e mouse, controle de videogame e toque.">
+<meta name="claude:search" content="Mundo de teste em 3D de um jogo de RPG num deserto plano. A pessoa anda, corre, pula, agacha, mira, atira, joga granadas, abre caixas, sobe a torre, salta de paraquedas e batalha numa arena com torres altas contra um soldado do futuro realista com as mesmas habilidades (desliza e dá mortal também), em terceira ou primeira pessoa. Funciona com teclado e mouse, controle de videogame e toque.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -15,6 +15,7 @@
   <div id="hud" hidden>
     <div id="bussola"><div id="bussola-faixa"></div><div id="bussola-meio"></div></div>
     <div id="mira"><i></i><i></i><i></i><i></i></div>
+    <div id="dica-cambalhota" hidden>Q ou X: cambalhota</div>
     <div id="acerto" hidden></div>
     <div id="municao"></div>
     <div id="aviso-acao" hidden></div>
@@ -30,6 +31,10 @@
     <button id="btn-sair-carro" type="button" hidden>Sair do carro<small></small></button>
     <button id="btn-acelerar" type="button" hidden>Acelerar<small></small></button>
     <div id="velocimetro" hidden></div>
+    <div id="mao" aria-label="O que está na mão">
+      <div class="barra-rotulo">MÃO</div>
+      <div id="mao-quadros"></div>
+    </div>
     <div class="barras">
       <div class="barra-rotulo" id="rotulo-vida">VIDA</div>
       <div class="barra"><div id="barra-vida"></div></div>
@@ -54,6 +59,7 @@
       <button id="btn-toque-mortal" type="button">Mortal</button>
       <button id="btn-toque-atirar" type="button">Atirar</button>
       <button id="btn-toque-recarregar" type="button">Recarregar</button>
+      <button id="btn-toque-usar" type="button" hidden>Usar</button>
       <button id="btn-toque-camera" type="button">Câmera</button>
       <button id="btn-toque-mochila" type="button">Mochila</button>
     </div>
@@ -61,7 +67,7 @@
 
   <section id="tela-inicio" class="tela">
     <h1>ERMO</h1>
-    <p class="sub">Mundo de teste: andar, correr, pular, agachar, mirar e atirar nos alvos, subir a torre para testar quedas, deslizar (e descer a colina e o escorregador ganhando velocidade), dar mortal, saltar de paraquedas, batalhar na arena (o quadrado grande ao norte) e dirigir o carro e o superesportivo (ficam perto do começo, à esquerda).</p>
+    <p class="sub">Mundo de teste: andar, correr, pular, agachar, mirar e atirar nos alvos, subir a torre para testar quedas, deslizar (e descer a colina e o escorregador ganhando velocidade), dar mortal, saltar de paraquedas, nadar no lago (atrás, à esquerda), batalhar na arena (o quadrado grande ao norte) e dirigir o carro e o superesportivo (ficam perto do começo, à esquerda).</p>
     <button id="btn-jogar" class="grande" type="button">Começar</button>
     <p class="dica">Funciona com teclado e mouse, com controle de PS4, PS5 ou Xbox (ligue o controle e aperte qualquer botão) e com toque.</p>
   </section>
@@ -87,7 +93,8 @@
         <tr><td>Mirar</td><td>Botão direito</td><td>L2 / LT</td></tr>
         <tr><td>Atirar</td><td>Botão esquerdo</td><td>R2 / RT</td></tr>
         <tr><td>Recarregar</td><td>R</td><td>○ / B</td></tr>
-        <tr><td>Jogar bola</td><td>G</td><td>R1 / RB</td></tr>
+        <tr><td>Cambalhota para a frente (correndo; caindo, rola no pouso e toma metade do dano)</td><td>Q ou X</td><td>Seta para baixo</td></tr>
+        <tr><td>Jogar granada</td><td>G</td><td>R1 / RB</td></tr>
         <tr><td>Lanterna</td><td>F</td><td>Seta para cima</td></tr>
         <tr><td>1ª / 3ª pessoa</td><td>V</td><td>R3 (apertar analógico)</td></tr>
         <tr><td>Mochila</td><td>Tab ou I</td><td>△ / Y</td></tr>

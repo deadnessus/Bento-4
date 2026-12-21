@@ -46,7 +46,7 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
     vida: CFG.vida, morto: -1, tDano: -1, pousoForte: -1, travado: 0, agachado: 0,
     escada: null, pesoEscada: 0, balas: CFG.pente, recarga: 0, espera: 1.2, rajada: 0, pronta: 0, coice: 0,
     lado: 1, tLado: 2, tPulo: 4, preso: 0, desvio: 0, tDesvio: 0, ve: false, tVer: 0, saltando: null,
-    deslize: null, mortal: null, tTruque: 3,   // deslizar de joelhos e mortal para trás (de vez em quando, na briga)
+    deslize: null, mortal: null, rolar: null, tTruque: 3,   // deslizar de joelhos e mortal para trás (de vez em quando, na briga)
   };
   let modelo = null, batalha = false;
   const ray = new THREE.Raycaster();
@@ -58,7 +58,7 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
     n.pos.copy(cantos[0]); n.vel.set(0, 0, 0); n.noChao = true; n.topoQueda = 0;
     n.vida = CFG.vida; n.morto = -1; n.tDano = -1; n.pousoForte = -1; n.travado = 0; n.escada = null; n.pesoEscada = 0;
     n.balas = CFG.pente; n.recarga = 0; n.espera = 1.5; n.saltando = null; n.agachado = 0;
-    n.deslize = null; n.mortal = null; n.tTruque = 3;
+    n.deslize = null; n.mortal = null; n.rolar = null; n.tTruque = 3;
     if (pq.aberto) pq.fecharPano();
     n.ang = Math.atan2(AX - n.pos.x, AZ - n.pos.z);
   }
@@ -139,7 +139,7 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
   }
   let aoMorrer = null;
   function morrer() {
-    n.morto = 0; n.escada = null; n.vel.x = n.vel.z = 0; n.deslize = null; n.mortal = null;
+    n.morto = 0; n.escada = null; n.vel.x = n.vel.z = 0; n.deslize = null; n.mortal = null; n.rolar = null;
     if (pq.aberto) pq.fecharPano();
     if (aoMorrer) aoMorrer();
   }
@@ -243,6 +243,12 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
         if (Mo.t >= MORTAL.volta) n.mortal = null;
       }
     }
+    const Rl = n.rolar; // rolamento ao pousar de paraquedas (o mesmo do jogador)
+    if (Rl) {
+      Rl.t += dt * (Rl.v0 ? 2 : 1); // a cambalhota é mais rápida que o rolamento do paraquedas
+      if (Rl.t < 1.15) { preso = true; const v = Rl.v0 ? Rl.v0 * (1 - 0.55 * Rl.t / 1.15) : 3.2 * Math.max(0.15, 1 - Rl.t / 1.15); n.vel.x = Math.sin(n.ang) * v; n.vel.z = Math.cos(n.ang) * v; }
+      if (Rl.t >= 1.75) n.rolar = null;
+    }
     return preso;
   }
   // os movimentos de deslizar e do mortal, com o instante e o peso (como os do jogador)
@@ -265,6 +271,7 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
       if (Mo.fase === 'volta') w = 1 - Math.max(0, (Mo.t - (MORTAL.volta - 0.3)) / 0.3);
       r.push({ nome: 'Mortal', t: Mo.t, peso: Math.max(0, w) });
     }
+    if (n.rolar) r.push({ nome: 'Rolar', t: n.rolar.t, peso: Math.min(1, n.rolar.t / 0.08) * Math.max(0, Math.min(1, (1.75 - n.rolar.t) / 0.3)) });
     return r;
   }
 
@@ -312,11 +319,12 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
         if (dist > 20) { quer.copy(para).addScaledVector(lado, 0.4); correr = true; }
         else if (dist < 8) quer.copy(para).multiplyScalar(-1).addScaledVector(lado, 0.5);
         else quer.copy(lado);
-        // de vez em quando: correndo, desliza de joelhos; perto do jogador, dá um mortal para trás
+        // de vez em quando: correndo, desliza de joelhos ou dá uma cambalhota; perto do jogador, dá um mortal para trás
         n.tTruque -= dt;
-        if (n.tTruque <= 0 && n.noChao && !n.deslize && !n.mortal && n.recarga <= 0) {
+        if (n.tTruque <= 0 && n.noChao && !n.deslize && !n.mortal && !n.rolar && n.recarga <= 0) {
           const v = Math.hypot(n.vel.x, n.vel.z);
-          if (v > 5) { comecarDeslize(); n.tTruque = 3 + Math.random() * 4; }
+          if (v > 5 && Math.random() < 0.5) { comecarDeslize(); n.tTruque = 3 + Math.random() * 4; }
+          else if (v > 5) { n.rolar = { t: 0.1, v0: v }; n.deslize = null; som('pulo', 0.4); n.tTruque = 3 + Math.random() * 4; } // cambalhota para a frente
           else if (dist < 22 && Math.random() < 0.6) { comecarMortal(); n.tTruque = 3 + Math.random() * 4; }
           else { correr = true; n.tTruque = 0.5; }               // corre um pouco para poder deslizar
         }
@@ -336,7 +344,7 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
     if (n.recarga > 0) n.recarga -= dt;
     n.espera -= dt;
     const mira = Math.abs(embrulhar(Math.atan2(alvo.x - p.x, alvo.z - p.z) - n.ang));
-    if (n.ve && !n.escada && !n.mortal && n.recarga <= 0 && n.espera <= 0 && mira < 0.35 && dist < CFG.alcance && !jog.morto) {
+    if (n.ve && !n.escada && !n.mortal && !n.rolar && n.recarga <= 0 && n.espera <= 0 && mira < 0.35 && dist < CFG.alcance && !jog.morto) {
       atirar(jog, alvo, dist);
       n.rajada++; if (n.rajada >= 3) { n.rajada = 0; n.espera = 0.8 + Math.random() * 0.9; }
     }
@@ -395,7 +403,7 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
         if (!n.noChao) { n.tempoFora += dt; n.topoQueda = Math.max(n.topoQueda, n.pos.y); }
         else {
           if (!noChaoAntes) {
-            if (pq.aberto) pq.fecharPano();
+            if (pq.aberto) { pq.fecharPano(); n.rolar = { t: 0 }; }
             if (n.mortal && n.mortal.fase === 'ar' && n.mortal.t > 0.8) { n.mortal.fase = 'volta'; n.mortal.t = Math.max(n.mortal.t, MORTAL.gira); }
             const altura = n.topoQueda - n.pos.y;
             if (altura > CFG.quedaSemDano) { tomarDano((altura - CFG.quedaSemDano) * CFG.danoPorMetro); n.pousoForte = 0; n.travado = Math.min(0.9, 0.3 + altura * 0.05); }
@@ -413,7 +421,7 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
     const v = Math.hypot(n.vel.x, n.vel.z);
     let alvoAng = n.ang;
     if (n.escada) alvoAng = Math.atan2(-n.escada.e.nx, -n.escada.e.nz);
-    else if (n.mortal) alvoAng = n.ang;                                                  // no mortal, não vira
+    else if (n.mortal || n.rolar) alvoAng = n.ang;                                                  // no mortal, não vira
     else if (n.deslize && n.deslize.sai < 0 && v > 0.5) alvoAng = Math.atan2(n.vel.x, n.vel.z); // desliza de frente
     else if (n.morto < 0 && (ctx.olharJog || n.pronta > 0) && batalha) alvoAng = Math.atan2(jog.pos.x - n.pos.x, jog.pos.z - n.pos.z);
     else if (v > 0.5) alvoAng = Math.atan2(n.vel.x, n.vel.z);
@@ -476,6 +484,8 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
     get vida() { return n.vida; }, get morto() { return n.morto >= 0; }, get batalha() { return batalha; }, get carregado() { return !!modelo; }, get modelo() { return modelo; },
     set aoMorrer(f) { aoMorrer = f; },
     reiniciar: () => nascer(null),
+    // granada: quem está a menos de `raio` metros do ponto da explosão cai na hora
+    explosao(p, raio) { if (modelo && n.morto < 0 && n.pos.distanceTo(p) < raio) { tomarDano(n.vida); return true; } return false; },
     estado: n,
   };
 }

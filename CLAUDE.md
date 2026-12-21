@@ -8,7 +8,7 @@ Use-as: elas têm o passo a passo e um verificador automático.
 - **`telemetria-queres-games`**: botões com nomes claros e `QG.evento`.
 - **`privacidade-infantil`**: o que nunca coletar (LGPD, crianças), conta de apelido, online sem chat.
 - **`melhorias-por-issues`**: como transformar os números do painel em issues.
-- **`pesquisar-movimentos`**: pesquisar movimentos realistas para o personagem em sites de animações grátis, adaptar e conferir.
+- **`movimentos-humanos`**: criar movimentos realistas para o personagem (pesquisar em sites de animações grátis, adaptar ao esqueleto, conferir em fotos e ligar no jogo). Serve para qualquer jogo 3D em three.js. No ERMO, a lista dos movimentos do jogo fica em `ferramentas/adaptar-movimentos.mjs`.
 
 ## Regras que nunca mudam
 - É um site para **crianças**: sem dado pessoal, sem chat, sem texto livre enviado a servidor, sem rastreadores.
@@ -24,3 +24,12 @@ Avisar um acontecimento do jogo (opcional): `window.QG?.evento?.('fase_concluida
 
 ## Sugestões de melhoria ficam nas issues deste repositório
 Quando alguém (uma pessoa ou uma rotina automática) achar um problema ou uma ideia a partir dos números do site, a sugestão vira uma **issue** aqui, em português simples, com: o que foi observado, em qual versão (commit), e uma ideia do que mudar. Não faça a mudança sem que alguém aprove a issue.
+
+## Texturas: aprovação antes de subir para o jogo
+O agente **`aprovador-texturas`** (`.claude/agents/aprovador-texturas.md`) confere **toda textura nova ou que mudou** antes de ela subir para o jogo (prévia, site ou merge), do mesmo jeito que o revisor 3D (decisão do dono, 29/11/2026).
+- **Quando chamar:** imagem nova ou trocada, textura desenhada pelo código (canvas), mapas de material (cor, relevo, aspereza, brilho, transparência, reflexo) ou mudança de tamanho e repetição. **Não chamar** para interface 2D (botões, menus), som ou regras do jogo.
+- **Fotos:** `node .claude/skills/aprovar-texturas/fotos-texturas.mjs` (todas as cenas) ou `... cena1,cena2`. Vão para `fotos-texturas/` (fora do git), com a lista `fotos-texturas/LEIA.md`. As cenas ficam no `texturas.config.json` (ver a skill `aprovar-texturas`).
+- **No máximo 2 rodadas por mudança.** Avise o aprovador de qual rodada se trata (1 ou 2). Não existe 3ª.
+- **Termina sempre aprovado:** **APROVADO** (nada a corrigir) ou **APROVADO COM RECOMENDAÇÕES** (o que vale melhorar vai para o `pendencias.md`, seção "Texturas", que o aprovador atualiza; faça o commit desse arquivo junto). Depois da 1ª rodada, dá para corrigir e chamar a 2ª.
+- **Registro:** o que já foi aprovado fica no `revisoes-texturas.md`. Textura registrada não é revisada de novo, a menos que o dono peça.
+- Salvar o trabalho na branch antes do veredito pode, desde que a mensagem do commit diga "em aprovação de texturas".
