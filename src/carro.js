@@ -9,7 +9,6 @@
 //   senta no meio, como nos carros de corrida.
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/three-extras.min.js';
-import { corpoBarco, pegaManivela, MEDIDAS_BARCO } from './barco.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const TIPOS = {
@@ -33,13 +32,14 @@ export const TIPOS = {
     circulos: [-1.45, 0, 1.5], raio: 1.0, saida: 1.6, portaY: 0.7,
     modelo: 'modelos/carro-esportivo.glb', deslocZ: -0.086, // o meio entre os eixos do modelo fica em z = 0,086
   },
-  // barco de alumínio com motor de popa (barco.js): anda só na água do lago; o piloto senta atrás, do lado direito,
-  // e guia pela manivela do motor com a mão esquerda
+  // barco de pesca de 5 m com motor de popa (modelos/barco.glb): anda só na água do lago; o piloto senta no banco
+  // do lado do painel e guia pelo volante; o motor vira junto
   barco: {
-    nome: 'barco', barco: true, comp: MEDIDAS_BARCO.comp, larg: MEDIDAS_BARCO.larg, alto: 0.85, eixos: 2.6,
-    velMax: 11, velRe: 2.5, acel: 3.2, freio: 4, re: 1.8, arrasto: 0.7, curvaMax: 0.5,  // 11 m/s = 40 km/h
-    assento: V(-0.3, -0.1, -1.28), volante: V(0, 0.9, -1.48), pega: V(0, 0.9, -1.48),
-    circulos: [-1.7, 0, 1.7], raio: 0.75, saida: 1.4, portaY: 0.5,
+    nome: 'barco', barco: true, comp: 5.0, larg: 2.14, alto: 0.85, eixos: 2.6,
+    velMax: 13, velRe: 2.5, acel: 3.4, freio: 4, re: 1.8, arrasto: 0.7, curvaMax: 0.5,  // 13 m/s = 47 km/h
+    assento: V(0.55, 0.01, -0.5), volante: V(0.55, 0.78, -0.2), pega: V(0.72, 0.78, -0.21),
+    circulos: [-1.9, 0, 1.9], raio: 1.0, saida: 1.7, portaY: 0.5,
+    arquivo: 'modelos/barco.glb',
   },
 };
 const GRAVIDADE = 22;
@@ -154,12 +154,23 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
   };
   const corpo = { hatch: corpoHatch, super: corpoSuper }[tipo];
   if (corpo) corpo(C, caixa, mat, pintura, escuro, banco, grupo);
-  const barco = C.barco ? corpoBarco(grupo) : null; // { motor, helice }
+  // o barco: o casco e o motor vêm do modelo; o motor fica num pivô para virar com o volante
+  const barco = C.barco ? { motor: new THREE.Group(), helice: new THREE.Object3D() } : null;
+  if (barco) {
+    barco.motor.position.set(0, 0, -2.1); grupo.add(barco.motor);
+    new GLTFLoader().load(C.arquivo, (gltf) => {
+      const casco = gltf.scene.getObjectByName('casco'), motor = gltf.scene.getObjectByName('motor');
+      for (const m of [casco, motor]) { if (!m) continue; m.castShadow = true; m.receiveShadow = true; m.material.envMapIntensity = 1; }
+      if (casco) grupo.add(casco);
+      if (motor) { barco.motor.position.copy(motor.position); motor.position.set(0, 0, 0); barco.motor.add(motor); }
+      marcarMalhas();
+    });
+  }
   const lago = inicio.lago;                          // o barco precisa saber onde tem água
   // volante (virado para o motorista) e a barra que vai até o painel
   const volante = new THREE.Group();
   volante.position.copy(VOLANTE); volante.rotation.x = -0.5; grupo.add(volante);
-  if (C.modelo || C.barco) volante.visible = false; // o modelo já tem volante (e o barco tem a manivela)
+  if (C.modelo || C.barco) volante.visible = false; // o modelo já tem volante (e o barco também)
   const aro = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.022, 8, 24), escuro); volante.add(aro);
   const raio1 = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.03, 0.02), escuro); volante.add(raio1);
   const miolo = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.06, 12), escuro);
@@ -298,12 +309,12 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
     atualizarSolido();
     return r;
   }
-  // ---- o barco: boia na água, o motor empurra e a manivela vira; bate na beirada do lago
+  // ---- o barco: boia na água, o motor empurra e vira com o volante; bate na beirada do lago
   let tAgua = Math.random() * 10, proxEspuma = 0;
   const espumas = [], geoEspuma = new THREE.CircleGeometry(0.35, 14); geoEspuma.rotateX(-Math.PI / 2);
   const dentroDaAgua = (x, z, ang) => {
     const f = new THREE.Vector3(Math.sin(ang), 0, Math.cos(ang)), e = new THREE.Vector3(Math.cos(ang), 0, -Math.sin(ang));
-    for (const [kf, ke] of [[2.0, 0], [-2.05, 0.7], [-2.05, -0.7], [0.6, 0.8], [0.6, -0.8], [-0.9, 0.8], [-0.9, -0.8]]) {
+    for (const [kf, ke] of [[2.4, 0], [-2.45, 0.85], [-2.45, -0.85], [0.7, 1.0], [0.7, -1.0], [-1.1, 1.0], [-1.1, -1.0]]) {
       const x2 = x + f.x * kf + e.x * ke, z2 = z + f.z * kf + e.z * ke;
       if (!lago.naAgua(x2, z2)) return false;
     }
@@ -319,7 +330,7 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
     if (a > 0) c.vel = Math.min(velMax, v + C.acel * a * dt * (1 - Math.max(0, v) / (velMax * 1.1)));
     else if (a < 0) c.vel = v > 0.3 ? v - C.freio * -a * dt : Math.max(-C.velRe, v - C.re * -a * dt);
     c.vel -= Math.sign(c.vel) * Math.min(Math.abs(c.vel), (C.arrasto + 0.04 * c.vel * c.vel) * dt * (controle.freioMao ? 3 : 1));
-    // manivela: vira menos quando está rápido; o barco vira mais quando o motor empurra
+    // volante: vira menos quando está rápido; o barco vira mais quando o motor empurra
     const alvo = (c.motorista ? controle.virar : 0) * C.curvaMax;
     c.curva += (alvo - c.curva) * (1 - Math.exp(-4 * dt));
     const empurra = Math.max(-1.6, Math.min(1.6, c.vel * 0.32 + a * 0.5));
@@ -336,14 +347,14 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
     }
     // boia: sobe e desce devagar com as ondas; correndo, a proa levanta; na curva, inclina para dentro
     const rapido = Math.min(1, Math.max(0, c.vel) / 7);
-    c.pos.y = lago.superficie - 0.2 + 0.03 * Math.sin(tAgua * 1.6) + 0.05 * rapido;
+    c.pos.y = lago.superficie - 0.42 + 0.03 * Math.sin(tAgua * 1.6) + 0.05 * rapido;
     const k = 1 - Math.exp(-3 * dt);
     grupo.rotation.x += (-0.09 * rapido + 0.018 * Math.sin(tAgua * 1.2 + 1) - grupo.rotation.x) * k;
     grupo.rotation.z += (-c.giro * Math.max(0, c.vel) * 0.025 + 0.022 * Math.sin(tAgua * 0.9) - grupo.rotation.z) * k;
     grupo.rotation.y = c.ang;
     grupo.position.copy(c.pos);
-    // o motor vira com a manivela (ao contrário da curva) e a hélice gira
-    barco.motor.rotation.y = -c.curva * 0.9;
+    // o motor vira com o volante (ao contrário da curva) e a hélice gira
+    barco.motor.rotation.y = -c.curva * 0.7;
     c.giroHelice = (c.giroHelice || 0) + (c.motorista && !c.quebrado ? 8 + Math.abs(a) * 50 : 0) * dt;
     barco.helice.rotation.z = c.giroHelice;
     barco.motor.rotation.x = 0.01 * Math.sin(tAgua * 40) * (c.motorista && !c.quebrado ? 1 : 0); // o motor ligado treme
@@ -352,7 +363,7 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
     if (Math.abs(c.vel) > 1 && proxEspuma <= 0) {
       proxEspuma = 0.06;
       for (const lado of [0, 0.7, -0.7]) {
-        const p = grupo.localToWorld(new THREE.Vector3(lado, 0, lado ? -1.6 : -2.6));
+        const p = grupo.localToWorld(new THREE.Vector3(lado * 1.25, 0, lado ? -1.9 : -2.8));
         const m = new THREE.Mesh(geoEspuma, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false }));
         m.position.set(p.x, lago.superficie + 0.02, p.z); m.renderOrder = 3; grupo.parent.add(m);
         espumas.push({ m, t: 0, cresce: lado ? 1.2 : 2.2 });
@@ -388,7 +399,7 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
   // fumaça saindo do motor: clara quando está amassado, preta quando quebrou
   const fumacas = [];
   const geoFumaca = new THREE.SphereGeometry(0.22, 8, 6);
-  const pontoFumaca = C.barco ? new THREE.Vector3(0, 1.15, -2.35) : new THREE.Vector3(0, C.alto * 0.75, C.comp / 2 - 0.7); // no barco, sai do motor
+  const pontoFumaca = C.barco ? new THREE.Vector3(0, 1.2, -2.35) : new THREE.Vector3(0, C.alto * 0.75, C.comp / 2 - 0.7); // no barco, sai do motor
   let proxFumaca = 0;
   function atualizarFumaca(dt) {
     proxFumaca -= dt;
@@ -433,7 +444,7 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
     },
     // onde o personagem fica sentado (no mundo) e para onde ele olha
     assento: () => grupo.localToWorld(_v.copy(ASSENTO)),
-    pegaVolante: () => grupo.localToWorld(C.barco ? pegaManivela(barco.motor.rotation.y) : PEGA_ESQUERDA.clone()),
+    pegaVolante: () => grupo.localToWorld(PEGA_ESQUERDA.clone()),
     // a mão direita no volante (quando a esquerda está atirando pela janela)
     pegaVolanteDireita: () => grupo.localToWorld(new THREE.Vector3(2 * VOLANTE.x - PEGA_ESQUERDA.x, PEGA_ESQUERDA.y, PEGA_ESQUERDA.z)),
     // onde o personagem sai: pela porta do motorista; se tiver parede, pelo outro lado ou por cima
@@ -459,7 +470,7 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
       return c.pos.clone().setY(c.pos.y + C.alto + 0.05); // sem lugar dos lados: sai por cima
     },
     // ponto perto da porta do motorista (para o botão de entrar)
-    porta: () => grupo.localToWorld(C.barco ? new THREE.Vector3(0, C.portaY, -0.4) : new THREE.Vector3(C.larg / 2 + 0.05, C.portaY, ASSENTO.z)),
+    porta: () => grupo.localToWorld(C.barco ? new THREE.Vector3(0, C.portaY, -1.2) : new THREE.Vector3(C.larg / 2 + 0.05, C.portaY, ASSENTO.z)),
     centro: () => c.pos,
   };
 }

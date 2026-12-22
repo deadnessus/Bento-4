@@ -58,13 +58,13 @@ Pistola e granada (desde 20/12/2026):
 - Rolar (ao pousar de paraquedas): "Roll" do Mesh2Motion (https://github.com/Mesh2Motion/mesh2motion-app), licença CC0.
 - Cambalhota para a frente (correndo): o mesmo "Roll" do Mesh2Motion (CC0) usado no pouso de paraquedas.
 
-Barco e pessoa (desde 21/12/2026):
-- O barco (no lago) é feito pelo próprio jogo (src/barco.js): barco de alumínio de 4,2 m com motor de popa e
-  manivela, só com cores e materiais, sem arquivo de fora. Não existe barco pequeno realista grátis com licença
-  que deixe usar no jogo (no Poly Haven só há navios grandes de vela).
+Barco e soldado:
+- barco.glb (no lago, desde 22/12/2026): "Bass Fishing Boat" do Mint (https://mint.gg/free-3d-models/bass-fishing-boat),
+  licença CC0 1.0 (domínio público: pode usar sem dar crédito). O próprio site diz que o modelo foi feito com o
+  gerador de modelos dele (inteligência artificial). Aumentado para 5 m, com a textura em 1024, e o motor separado
+  do casco para poder virar com o volante. Substitui o barco de alumínio que era feito pelo código.
 - SentadoBarco (em movimentos.json): "Sitting Idle" do Mesh2Motion (https://github.com/Mesh2Motion/mesh2motion-app),
-  licença CC0. A mão esquerda vai até a manivela pelo código (src/modelo.js, poseLeme), porque não existe
-  movimento grátis de segurar a manivela de um motor de popa.
+  licença CC0. Era do barco antigo; o barco novo usa o mesmo jeito de sentar e dirigir dos carros.
 - soldado.glb: "Military_Male_03" dos Microsoft Rocketbox Avatars (https://github.com/microsoft/Microsoft-Rocketbox),
   Licença MIT, Copyright (c) 2020 Microsoft (o texto da
   licença está em rocketbox-LICENSE.txt). Convertido de FBX para GLB, com as texturas de cor em 1024 (equipamento e capacete

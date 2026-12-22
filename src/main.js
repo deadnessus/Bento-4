@@ -1106,8 +1106,8 @@ function entrarNoCarro(c = carroPerto()) {
   cam.yaw = carro.estado.ang + Math.PI; cam.pitch = -0.15; // câmera atrás do carro
   if (cam.pivo) cam.pivo.copy(carro.centro()).setY(carro.centro().y + 1.9);
   som('abrir', 0.5);
-  if (carro.tipo === 'barco') mensagem(ehToque ? 'No barco! Acelerar anda e o círculo vira pela manivela do motor. Sair: pula na água ou desce na beirada.'
-    : 'No barco! W ou Acelerar anda · S dá ré · A e D viram pela manivela do motor · E: sair (perto da beirada, desce nela; longe, pula na água)', 5000);
+  if (carro.tipo === 'barco') mensagem(ehToque ? 'No barco! Acelerar anda e o círculo vira o volante. Sair: pula na água ou desce na beirada.'
+    : 'No barco! W ou Acelerar anda · S dá ré · A e D viram o volante · E: sair (perto da beirada, desce nela; longe, pula na água)', 5000);
   else mensagem(ehToque ? 'No ' + carro.nome + '! Acelerar anda, o círculo vira e, puxado para trás, freia e dá ré. Atirar: atira pela janela.'
     : 'No ' + carro.nome + '! W ou Acelerar anda · S freia e dá ré · A e D viram · Espaço: freio de mão · E: sair', 5000);
 }
@@ -1340,7 +1340,7 @@ function pontoDaMira() {
 // os movimentos de deslizar e do mortal, com o instante e o peso de cada um
 function especiais() {
   const r = [], D = jog.deslize, M = jog.mortal;
-  if (jog.carro) r.push({ nome: carro.tipo === 'barco' ? 'SentadoBarco' : 'Dirigir', t: jog.tCarro, repetir: true, peso: 1 }); // sentado, com as mãos no volante (no barco, no banco)
+  if (jog.carro) r.push({ nome: 'Dirigir', t: jog.tCarro, repetir: true, peso: 1 }); // sentado, com as mãos no volante
   if (jog.pesoNado > 0.001) {
     r.push({ nome: 'NadarParado', t: jog.tNado, repetir: true, peso: jog.pesoNado * (1 - jog.mixNado) });
     r.push({ nome: 'Nadar', t: jog.faseNado, repetir: true, peso: jog.pesoNado * jog.mixNado });
@@ -1438,7 +1438,7 @@ function animarBoneco(dt) {
       segurarArma: (jog.mirando || arma.pronta) && armaNaMao() && !jog.escada && !jog.mortal && !jog.rolar && jog.morto < 0 ? 1 : 0, alvoMira: pontoDaMira(), morte: jog.carro ? -1 : jog.morto, morteCarro: jog.carro ? jog.morto : -1,
       especiais: especiais(), puloCorrendo: !!jog.puloCorrendo,
       maoEAlvo: jog.carro && jog.morto < 0 ? (armaEsquerda() ? carro.pegaVolanteDireita() : carro.pegaVolante()) : null,
-      maoLeme: jog.carro && carro.tipo === 'barco' && jog.morto < 0 ? carro.pegaVolante() : null, // no barco, a mão na manivela
+      maoLeme: null,
       armaEsquerda: armaEsquerda(), maoFora: jog.carro && carro.motoristaNoMeio && jog.ladoJanela ? maoForaDaJanela() : null,
       umaMao: pq.aberto || jog.carro || jog.nadando, coice: arma.estado.coice, // no paraquedas e no carro, atira com uma mão só (a outra segura a corda ou o volante)
       saindo: jog.escada && jog.escada.modo === 'saindo' && jog.escada.clip ? jog.escada.clip : null,
