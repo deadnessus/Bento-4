@@ -102,9 +102,9 @@ const carros = [
   // o barco fica no lago, perto da beirada do lado de quem chega
   criarCarro(cena, solidos, chaoCarros, { x: -29, z: 41.7, ang: 0.84, lago }, 'barco'),
 ];
-// uma pessoa de hoje em dia, parada perto do começo, só de enfeite
+// um soldado de hoje em dia, parado perto do começo, só de enfeite (não faz nada)
 const pessoa = criarPessoa(cena, solidos);
-pessoa.carregar().catch(() => { /* sem a pessoa */ });
+pessoa.carregar().catch(() => { /* sem o soldado */ });
 let carro = carros[0];   // o carro que está sendo dirigido (ou o último)
 const inimigo = criarInimigo(cena, { solidos, malhasSolidas, arena, som: (...a) => som(...a), mensagem: (...a) => mensagem(...a) });
 const placar = { voce: 0, inimigo: 0 };

@@ -65,6 +65,7 @@ Barco e pessoa (desde 21/12/2026):
 - SentadoBarco (em movimentos.json): "Sitting Idle" do Mesh2Motion (https://github.com/Mesh2Motion/mesh2motion-app),
   licença CC0. A mão esquerda vai até a manivela pelo código (src/modelo.js, poseLeme), porque não existe
   movimento grátis de segurar a manivela de um motor de popa.
-- pessoa.glb: "Female_Adult_12" dos Microsoft Rocketbox Avatars (https://github.com/microsoft/Microsoft-Rocketbox),
-  com o movimento "f_idle_breathe_01" do mesmo pacote. Licença MIT, Copyright (c) 2020 Microsoft (o texto da
-  licença está em rocketbox-LICENSE.txt). Convertida de FBX para GLB, com as texturas em 1024.
+- soldado.glb: "Military_Male_03" dos Microsoft Rocketbox Avatars (https://github.com/microsoft/Microsoft-Rocketbox),
+  com o movimento "m_idle_breathe_01" do mesmo pacote. Licença MIT, Copyright (c) 2020 Microsoft (o texto da
+  licença está em rocketbox-LICENSE.txt). Convertido de FBX para GLB, com as texturas de cor em 1024 e as de relevo
+  em 512. Fica parado perto do começo, só de enfeite (no lugar da moça de moletom, a pedido do dono, em 22/12/2026).

@@ -1,7 +1,7 @@
-// Uma pessoa de hoje em dia (jaqueta de moletom, bermuda jeans e tênis), só de enfeite: fica parada, respirando,
-// e não faz nada. Não ataca, não leva tiro (a bala passa) e só serve de "parede" para quem esbarra nela.
-// O modelo é a "Female_Adult_12" dos Microsoft Rocketbox Avatars (licença MIT), com o movimento
-// "f_idle_breathe_01" do mesmo pacote (modelos/pessoa.glb; veja modelos/LEIA.txt).
+// Um soldado de hoje em dia (farda camuflada, capacete, óculos escuros e colete), só de enfeite: fica parado,
+// respirando, e não faz nada. Não ataca, não leva tiro (a bala passa) e só serve de "parede" para quem esbarra nele.
+// O modelo é o "Military_Male_03" dos Microsoft Rocketbox Avatars (licença MIT), com o movimento
+// "m_idle_breathe_01" do mesmo pacote (modelos/soldado.glb; veja modelos/LEIA.txt).
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/three-extras.min.js';
 
@@ -14,7 +14,7 @@ export function criarPessoa(cena, solidos) {
   let mixer = null;
   return {
     carregar() {
-      return new GLTFLoader().loadAsync('modelos/pessoa.glb').then((gltf) => {
+      return new GLTFLoader().loadAsync('modelos/soldado.glb').then((gltf) => {
         const g = gltf.scene;
         g.traverse((o) => {
           if (!o.isMesh) return;
