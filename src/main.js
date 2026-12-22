@@ -15,7 +15,6 @@ import { criarParaquedas, desenharParaquedas } from './paraquedas.js';
 import { criarArena } from './arena.js';
 import { criarColina } from './colina.js';
 import { criarLago } from './lago.js';
-import { criarPessoa } from './pessoa.js';
 import { criarPortas } from './portas.js';
 import { criarInimigo } from './inimigo.js';
 
@@ -102,17 +101,17 @@ const carros = [
   // o barco fica no lago, perto da beirada do lado de quem chega
   criarCarro(cena, solidos, chaoCarros, { x: -29, z: 41.7, ang: 0.84, lago }, 'barco'),
 ];
-// um soldado de hoje em dia, parado perto do começo, só de enfeite (não faz nada)
-const pessoa = criarPessoa(cena, solidos);
-pessoa.carregar().catch(() => { /* sem o soldado */ });
 let carro = carros[0];   // o carro que está sendo dirigido (ou o último)
 const inimigo = criarInimigo(cena, { solidos, malhasSolidas, arena, som: (...a) => som(...a), mensagem: (...a) => mensagem(...a) });
+// o soldado de hoje em dia perto do começo: calmo, mas revida se levar tiro
+const soldado = criarInimigo(cena, { solidos, malhasSolidas, arena, som: (...a) => som(...a), mensagem: (...a) => mensagem(...a), soldado: { x: 6, z: 12.5, ang: Math.atan2(-6, 10 - 12.5) } });
+soldado.aoMorrer = () => mensagem('Você derrubou o soldado! Ele volta calmo em alguns segundos.', 3500);
 const placar = { voce: 0, inimigo: 0 };
 inimigo.aoMorrer = () => { placar.voce++; mensagem('Você derrubou o inimigo! Ele volta em alguns segundos.', 3500); };
 // a bala para na torre, nos muros e nas torres da arena, pode desligar o canhão e acerta o inimigo
-const acertaveis = alvos.acertaveis.concat(torre.malhas, arena.malhas, colina.malhas, portas.malhas, canhao.acertaveis, inimigo.acertaveis);
+const acertaveis = alvos.acertaveis.concat(torre.malhas, arena.malhas, colina.malhas, portas.malhas, canhao.acertaveis, inimigo.acertaveis, soldado.acertaveis);
 for (const c of carros) c.registrarAcertaveis(acertaveis); // a bala também acerta os carros (menos o que você dirige)
-const arma = criarArma(cena, camera, { acertaveis, acertar: (h, d) => inimigo.acertar(h) || canhao.acertar(h) || carros.reduce((r, c) => r || c.acertar(h), null) || alvos.acertar(h, d), som: (...a) => som(...a), aoAcertar: (r) => mostrarAcerto(r) });
+const arma = criarArma(cena, camera, { acertaveis, acertar: (h, d) => inimigo.acertar(h) || soldado.acertar(h) || canhao.acertar(h) || carros.reduce((r, c) => r || c.acertar(h), null) || alvos.acertar(h, d), som: (...a) => som(...a), aoAcertar: (r) => mostrarAcerto(r) });
 const interativos = [];    // caixas, placas
 for (const p of portas.portas) interativos.push({ tipo: 'porta', get pos() { return p.centro; }, texto: () => (p.aberta ? 'Fechar a porta' : 'Abrir a porta'), agir: () => mexerPorta(p) });
 for (const c of carros) interativos.push({ tipo: 'carro', get pos() { return c.porta(); }, texto: () => 'Entrar no ' + c.nome, agir: () => entrarNoCarro(c) });
@@ -189,6 +188,7 @@ carregarModelo('modelos/personagem.glb', 'modelos/movimentos.json').then((m) => 
   boneco.raiz.add(m.raiz);
   window.__ermo.modelo = m;
   inimigo.carregar(m).catch(() => { /* sem o inimigo */ });
+  soldado.carregar().catch(() => { /* sem o soldado */ });
 
 }).catch(() => { /* fica o boneco de código */ });
 
@@ -640,6 +640,7 @@ function explodir(p) {
   const alvos = [
     { nome: 'voce', onde: () => (jog.carro ? carro.centro() : jog.pos.clone().setY(jog.pos.y + 0.9)) },
     { nome: 'inimigo' },
+    { nome: 'soldado' },
     ...carros.map((c) => ({ nome: 'carro', c, onde: () => c.centro() })),
   ];
   explosoes.push({ p: p.clone(), fogo, miolo, onda, luz, fumacas, t: 0, alvos, avisou: false });
@@ -651,6 +652,10 @@ function atingir(e, r) {
     const a = e.alvos[i];
     if (a.nome === 'inimigo') {
       if (inimigo.explosao(e.p, r)) { mensagem('A granada derrubou o inimigo!', 2500); e.alvos.splice(i, 1); }
+      continue;
+    }
+    if (a.nome === 'soldado') {
+      if (soldado.explosao(e.p, r)) { mensagem('A granada derrubou o soldado!', 2500); e.alvos.splice(i, 1); }
       continue;
     }
     const dist = a.onde().distanceTo(e.p);
@@ -1038,7 +1043,7 @@ function morrer() {
   if (jog.carro) carro.estado.motorista = false; // no carro: fica sentado, solta o volante e o carro vai parando
   jog.morto = 0; jog.vida = 0; jog.escada = null; jog.nadando = false; jog.agachado = false; jog.deslize = null; jog.mortal = null; jog.rolar = null; jog.rolarPouso = false;
   if (pq.aberto) pq.fecharPano();
-  if (inimigo.batalha) placar.inimigo++;
+  if (inimigo.batalha && !soldado.batalha) placar.inimigo++;
   $('aviso-morte').hidden = false;
 }
 // volta tudo ao começo: o lugar, a vida, a mochila, a arma, as caixas e o inimigo (o placar continua)
@@ -1058,6 +1063,7 @@ function reiniciarJogo() {
   arma.estado.balas = PENTE; arma.estado.recarregando = 0;
   for (const it of interativos) if (it.tipo === 'caixa') { it.aberta = false; it.abrir = 0; it.dobra.rotation.x = 0; }
   inimigo.reiniciar();
+  soldado.reiniciar();
   portas.reiniciar(); jog.porta = null;
   if (jog.carro) sairDoCarro();
   for (const c of carros) c.reiniciar(c.inicio);
@@ -1794,7 +1800,7 @@ function quadro(agora) {
   }
   canhao.atualizar(estado === 'jogando' ? dt : 0, jog.pos.clone().setY(jog.pos.y + jog.alturaAtual * 0.7), estado === 'jogando' && jog.morto < 0, tomarDano);
   inimigo.atualizar(estado === 'jogando' ? dt : 0, infoJogador, estado === 'jogando');
-  pessoa.atualizar(dt);
+  soldado.atualizar(estado === 'jogando' ? dt : 0, infoJogador, estado === 'jogando');
   // coice: a mira volta para o lugar aos poucos
   if (cam.recuoVolta > 0) { const p = cam.recuoVolta * (1 - Math.exp(-9 * dt)); cam.pitch -= p; cam.recuoVolta -= p; }
   if (estado !== 'inicio') atualizarHUD();
@@ -1806,4 +1812,4 @@ function quadro(agora) {
 requestAnimationFrame(quadro);
 
 // para testes automáticos
-window.__ermo = { jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, torre, tomarDano, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };
+window.__ermo = { jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, torre, tomarDano, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };

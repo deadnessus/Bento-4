@@ -2,13 +2,16 @@
 // movimentos e as mesmas habilidades do jogador: anda, corre, pula, agacha, sobe as escadas das torres (e se
 // levanta no alto), atira com a pistola, toma dano de tiro e de queda, salta das torres de paraquedas e cai
 // quando a vida acaba. Só briga com quem entra no quadrado.
+// Com `soldado`, o mesmo código faz o soldado de hoje em dia que fica parado perto do começo: ele fica calmo e
+// não faz nada, mas se levar um tiro fica bravo e briga como o inimigo, em qualquer lugar (um pouco mais lento,
+// e os tiros do jogador tiram menos vida dele). Quando cai, volta calmo para o lugar dele.
 import * as THREE from 'three';
 import { carregarModelo } from './modelo.js';
 import { criarParaquedas } from './paraquedas.js';
 import { criarModeloPistola } from './arma.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const CFG = {
+const CFG_BASE = {
   vida: 100, raio: 0.35, altura: 1.75, gravidade: -22, puloVel: 7.2, degrau: 0.4,
   andar: 4.2, correr: 7.0, acel: 9, acelAr: 2.5, subirEscada: 1.6,
   quedaSemDano: 3, danoPorMetro: 7, descidaParaquedas: -2.6,
@@ -25,7 +28,9 @@ const SAIR = { inicio: 0.55, fim: 3.0, rapidez: 1.25, frente: [0.75, 1.8] };
 const liso = (k) => k * k * (3 - 2 * k);
 const embrulhar = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensagem }) {
+export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensagem, soldado = null }) {
+  const CFG = soldado ? { ...CFG_BASE, andar: 3.9, correr: 6.5, danoCorpo: 9, danoCabeca: 22 } : CFG_BASE;
+  const nome = soldado ? 'Soldado' : 'Inimigo';
   const { x: AX, z: AZ, meio: M } = arena;
   const raiz = new THREE.Group(); raiz.visible = false; cena.add(raiz);
   const pq = criarParaquedas(cena);
@@ -52,6 +57,16 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
   const ray = new THREE.Raycaster();
 
   function nascer(longeDe) {
+    if (soldado) {
+      // o soldado volta calmo para o lugar dele
+      n.pos.set(soldado.x, 0, soldado.z); n.vel.set(0, 0, 0); n.noChao = true; n.topoQueda = 0;
+      n.vida = CFG.vida; n.morto = -1; n.tDano = -1; n.pousoForte = -1; n.travado = 0; n.escada = null; n.pesoEscada = 0;
+      n.balas = CFG.pente; n.recarga = 0; n.espera = 1.0; n.saltando = null; n.agachado = 0;
+      n.deslize = null; n.mortal = null; n.rolar = null; n.tTruque = 3; n.bravo = false;
+      if (pq.aberto) pq.fecharPano();
+      n.ang = soldado.ang;
+      return;
+    }
     // num canto da arena, o mais longe possível do jogador
     const cantos = [[-40, -40], [40, -40], [-40, 40], [40, 40]].map(([x, z]) => V(AX + x, 0, AZ + z));
     cantos.sort((a, b) => (longeDe ? b.distanceTo(longeDe) - a.distanceTo(longeDe) : 0));
@@ -68,6 +83,12 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
   // de soldado do futuro (preta e cinza-grafite, com luzes vermelhas). Como o esqueleto é o mesmo, usa
   // exatamente os mesmos movimentos do jogador.
   function carregar() {
+    if (soldado) {
+      // o soldado de hoje em dia (Rocketbox "Military_Male_03", MIT), já preso ao mesmo esqueleto do jogador
+      return carregarModelo('modelos/soldado.glb', 'modelos/movimentos.json').then((m) => {
+        raiz.add(m.raiz); modelo = m; raiz.visible = true;
+      });
+    }
     return carregarModelo('modelos/personagem.glb', 'modelos/movimentos.json').then((m) => {
       m.raiz.traverse((o) => {
         if (!o.isMesh) return;
@@ -193,7 +214,7 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
     cena.add(linha); rastros.push({ linha, t: 0.08 });
     clarao.position.copy(boca); clarao.intensity = 8;
     som('tiro', Math.max(0.15, 1 - dist / 70));
-    if (acertou) jog.tomarDano(CFG.danoTiro, 'tiro', 'Tiro do inimigo');
+    if (acertou) jog.tomarDano(CFG.danoTiro, 'tiro', 'Tiro do ' + nome.toLowerCase());
     if (n.balas <= 0) { n.recarga = CFG.recarga; n.balas = CFG.pente; som('recarga'); }
   }
 
@@ -333,9 +354,9 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
         if (n.tPulo <= 0 && n.noChao && n.recarga <= 0) { n.tPulo = 4 + Math.random() * 5; n.vel.y = CFG.puloVel; n.noChao = false; som('pulo', 0.4); }
       }
     }
-    // não sai do quadrado
-    if (Math.abs(p.x + quer.x * 0.5 - AX) > M - 1.5) quer.x = 0;
-    if (Math.abs(p.z + quer.z * 0.5 - AZ) > M - 1.5) quer.z = 0;
+    // não sai do quadrado (o soldado briga em qualquer lugar)
+    if (!soldado && Math.abs(p.x + quer.x * 0.5 - AX) > M - 1.5) quer.x = 0;
+    if (!soldado && Math.abs(p.z + quer.z * 0.5 - AZ) > M - 1.5) quer.z = 0;
     if (quer.lengthSq() > 1e-4) quer.normalize();
     // desvia quando fica preso numa caixa ou parede
     if (n.tDesvio > 0) { n.tDesvio -= dt; const d = quer.clone(); quer.set(-d.z * n.desvio, 0, d.x * n.desvio).addScaledVector(d, 0.3).normalize(); }
@@ -354,7 +375,7 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
   // ---------------------------------------------------------------- todo quadro
   function atualizar(dt, jog, ativo) {
     if (!modelo) return;
-    batalha = ativo && arena.dentro(jog.pos, 0.5) && !jog.morto;
+    batalha = ativo && !jog.morto && (soldado ? !!n.bravo : arena.dentro(jog.pos, 0.5));
     if (n.tDano >= 0) { n.tDano += dt; if (n.tDano > 1) n.tDano = -1; }
     if (n.pousoForte >= 0) { n.pousoForte += dt; if (n.pousoForte > 1.4) n.pousoForte = -1; }
     n.pronta -= dt; n.coice = Math.max(0, n.coice - dt * 8);
@@ -362,7 +383,7 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
 
     if (n.morto >= 0) {
       n.morto += dt;
-      if (n.morto > 6) { nascer(jog.pos); if (mensagem) mensagem('O inimigo voltou para a arena!'); }
+      if (n.morto > 6) { nascer(jog.pos); if (mensagem) mensagem(soldado ? 'O soldado voltou calmo para o lugar dele.' : 'O inimigo voltou para a arena!'); }
     } else if (n.escada) {
       fisicaEscada(dt);
     } else {
@@ -412,8 +433,10 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
           n.tempoFora = 0; n.topoQueda = n.pos.y;
         }
         // não sai do quadrado
-        n.pos.x = Math.max(AX - M + 0.5, Math.min(AX + M - 0.5, n.pos.x));
-        n.pos.z = Math.max(AZ - M + 0.5, Math.min(AZ + M - 0.5, n.pos.z));
+        if (!soldado) {
+          n.pos.x = Math.max(AX - M + 0.5, Math.min(AX + M - 0.5, n.pos.x));
+          n.pos.z = Math.max(AZ - M + 0.5, Math.min(AZ + M - 0.5, n.pos.z));
+        }
       }
     }
 
@@ -444,13 +467,13 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
       saindo: n.escada && n.escada.modo === 'saindo' && n.escada.clip ? n.escada.clip : null,
       morte: n.morto, especiais: n.morto < 0 ? especiais() : null,
     });
-    pq.atualizar(dt, { equipado: n.morto < 0, costas: modelo.costas(), centro: n.pos, ang: n.ang, inclina: pq.aberto ? 1 : 0 });
+    pq.atualizar(dt, { equipado: n.morto < 0 && (!soldado || n.bravo), costas: modelo.costas(), centro: n.pos, ang: n.ang, inclina: pq.aberto ? 1 : 0 });
 
     // ---- a pistola na mão direita
     const mao = modelo.maoD();
     pistola.g.position.copy(mao);
     if (mirando) pistola.g.lookAt(ctx.alvo); else pistola.g.lookAt(mao.clone().add(modelo.direcaoMao()));
-    pistola.g.visible = n.morto < 0 || n.morto < 1.2;
+    pistola.g.visible = (n.morto < 0 || n.morto < 1.2) && (!soldado || n.bravo); // calmo, o soldado fica com a arma no coldre
 
     // ---- onde a bala do jogador acerta
     const quadril = modelo.ossos.quadril.getWorldPosition(V()), pescoco = modelo.ossos.pescoco.getWorldPosition(V());
@@ -473,15 +496,16 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
     if (!parte) return null;
     if (n.morto >= 0) return { pontos: 0, texto: 'Já caiu' };
     const dano = parte === 'cabeca' ? CFG.danoCabeca : CFG.danoCorpo;
+    if (soldado && !n.bravo) { n.bravo = true; n.espera = 0.8; if (mensagem) mensagem('O soldado ficou bravo e vai revidar!', 3000); }
     tomarDano(dano);
     if (Math.random() < 0.35) { n.lado *= -1; n.tLado = 1.2; }   // desvia depois de levar um tiro
-    if (n.vida <= 0) return { pontos: 50, texto: 'Inimigo derrubado!' };
-    return { pontos: parte === 'cabeca' ? 10 : 5, texto: (parte === 'cabeca' ? 'Na cabeça! ' : '') + 'Inimigo ' + Math.ceil(n.vida) };
+    if (n.vida <= 0) return { pontos: 50, texto: nome + ' derrubado!' };
+    return { pontos: parte === 'cabeca' ? 10 : 5, texto: (parte === 'cabeca' ? 'Na cabeça! ' : '') + nome + ' ' + Math.ceil(n.vida) };
   }
 
   return {
     carregar, atualizar, acertar, acertaveis: [caixaCorpo, caixaCabeca],
-    get vida() { return n.vida; }, get morto() { return n.morto >= 0; }, get batalha() { return batalha; }, get carregado() { return !!modelo; }, get modelo() { return modelo; },
+    get vida() { return n.vida; }, get morto() { return n.morto >= 0; }, get batalha() { return batalha; }, get bravo() { return !!n.bravo; }, get carregado() { return !!modelo; }, get modelo() { return modelo; },
     set aoMorrer(f) { aoMorrer = f; },
     reiniciar: () => nascer(null),
     // granada: quem está a menos de `raio` metros do ponto da explosão cai na hora
