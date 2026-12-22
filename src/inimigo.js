@@ -44,6 +44,7 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
   const caixaCorpo = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 1, 10), invisivel);
   const caixaCabeca = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), invisivel);
   caixaCorpo.userData.inimigo = 'corpo'; caixaCabeca.userData.inimigo = 'cabeca';
+  const dono = {}; caixaCorpo.userData.dono = dono; caixaCabeca.userData.dono = dono; // de quem é (o inimigo da arena ou o soldado)
   cena.add(caixaCorpo, caixaCabeca);
 
   const n = {
@@ -493,7 +494,7 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
   // a bala do jogador acertou o inimigo?
   function acertar(hit) {
     const parte = hit.object.userData.inimigo;
-    if (!parte) return null;
+    if (!parte || hit.object.userData.dono !== dono) return null;
     if (n.morto >= 0) return { pontos: 0, texto: 'Já caiu' };
     const dano = parte === 'cabeca' ? CFG.danoCabeca : CFG.danoCorpo;
     if (soldado && !n.bravo) { n.bravo = true; n.espera = 0.8; if (mensagem) mensagem('O soldado ficou bravo e vai revidar!', 3000); }
