@@ -710,7 +710,13 @@ export function criarPredio(cena, solidos, malhasSolidas) {
     ['SchoolDesk_01', -3.5, -3.0, 3, 0.5, 'deitado', true], ['SchoolChair_01', -2.6, -4.0, 3, 2.4, 'em pé', false],
     ['trashbag', -6.5, -4.6, 3, 0.2, 'em pé', false], ['metal_trash_can', 0.5, -1.5, 3, 1.8, 'deitado', false],
   ];
+  // as coisas soltas (as que não são sólidas) dá para pegar: o nome que aparece no jogo
+  const NOMES = {
+    trashbag: 'Saco de lixo', cardboard_box_01: 'Caixa de papelão', plastic_crate_01: 'Caixote de plástico', old_tyre: 'Pneu velho',
+    television_02: 'Televisão velha', metal_trash_can: 'Lata de lixo', SchoolChair_01: 'Cadeira da escola', WoodenChair_01: 'Cadeira de madeira',
+  };
   const TOMBO = { 'em pé': [0, 0], deitado: [0, Math.PI / 2], virado: [Math.PI, 0], costas: [-Math.PI / 2, 0], frente: [Math.PI / 2, 0] };
+  const pegaveis = []; // as coisas que dá para pegar (ficam aqui depois de carregar)
   function carregar() {
     return new GLTFLoader().loadAsync('modelos/predio/entulho.glb').then((gltf) => {
       const modelos = {};
@@ -732,6 +738,7 @@ export function criarPredio(cena, solidos, malhasSolidas) {
         });
         grupo.add(o);
         if (solida) { o.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(o); solidos.push({ min: bb.min.clone(), max: bb.max.clone() }); }
+        else if (NOMES[nome]) pegaveis.push({ nome: NOMES[nome], obj: o, onde: 'mundo', inicio: { pos: o.position.clone(), rot: o.rotation.clone() } });
       }
     });
   }
@@ -742,5 +749,5 @@ export function criarPredio(cena, solidos, malhasSolidas) {
     const l = new THREE.PointLight(0xffd9b0, 5, 12, 2); l.position.set(P.x - 2 + (k % 2) * 4, k * H + 2.5, P.z - 1); grupo.add(l);
   }
 
-  return { malhas, carregar, centro: V(P.x, 0, P.z) };
+  return { malhas, carregar, pegaveis, centro: V(P.x, 0, P.z) };
 }

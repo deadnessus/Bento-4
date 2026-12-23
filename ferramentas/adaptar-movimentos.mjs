@@ -47,7 +47,8 @@ const LISTA = [
   { arquivo: 'UAL1.glb', clip: 'Swim_Fwd_Loop', nome: 'Nadar', quadril: false },                 // UAL 1 (nadando para a frente, crawl)
   { arquivo: 'UAL1.glb', clip: 'Swim_Idle_Loop', nome: 'NadarParado', quadril: false },          // UAL 1 (boiando parado, pernas batendo)
   { arquivo: 'throw-ball.glb', clip: 'Throw Object', nome: 'JogarBola', soAltura: true },        // Mesh2Motion (jogar a bola)
-  { arquivo: 'roll.glb', clip: 'Roll', nome: 'Rolar', soAltura: true },                       // Mesh2Motion (rolamento para a frente ao pousar de paraquedas)
+  { arquivo: 'roll.glb', clip: 'Roll', nome: 'Rolar', soAltura: true },
+  { arquivo: 'pick-up.glb', clip: 'Pick Up', nome: 'Pegar', soAltura: true }, // abaixa e pega uma coisa do chão (Mesh2Motion, CC0)                       // Mesh2Motion (rolamento para a frente ao pousar de paraquedas)
   { arquivo: 'sitting-idle.glb', clip: 'Sitting_Idle', nome: 'SentadoBarco', soAltura: true },       // Mesh2Motion (sentado no banco do barco)
 ];
 const iSo = process.argv.indexOf('--so');

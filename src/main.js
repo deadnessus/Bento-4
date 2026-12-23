@@ -95,7 +95,7 @@ const escadas = torre.escadas.concat(arena.escadas, colina.escadas);
 const portas = criarPortas(cena, solidos, malhasSolidas);
 // prédio abandonado, destruído por dentro (ao sul do começo, entre o lago e a colina)
 const predio = criarPredio(cena, solidos, malhasSolidas);
-predio.carregar().catch(() => { /* sem os móveis */ });
+predio.carregar().then(registrarPegaveis).catch(() => { /* sem os móveis */ });
 // os carros: perto do começo, com a porta do motorista virada para quem chega
 const chaoCarros = (x, z) => terreno(x, z);
 const carros = [
@@ -124,6 +124,9 @@ const mat = (cor, rough = 0.9, metal = 0) => new THREE.MeshStandardMaterial({ co
 // ---------------------------------------------------------------- Coisas para interagir
 const ITENS = ['Garrafa de água', 'Lata de feijão', 'Parafusos', 'Pilha', 'Fita adesiva', 'Bússola velha', 'Maçã', 'Corda'];
 const mochila = { Paraquedas: 1 }; // o paraquedas já vem na mochila desde o começo
+// as coisas soltas do prédio (saco de lixo, caixa, pneu…) que você pegou: na mão (cada uma num quadradinho) ou na mochila
+const pegos = { mao: [], mochila: [] };
+const MAO_LIVRES = 5; // a pistola e a granada ficam nos 2 primeiros quadradinhos
 // ---- Mão: a barrinha de 7 quadradinhos embaixo da tela. O que está no quadradinho escolhido fica na mão.
 // A pistola e a bola estão sempre lá; depois vêm as coisas da mochila (menos o paraquedas, que vai nas costas).
 // Só com a pistola na mão dá para mirar e atirar (a mira, as balas e os botões de atirar somem sem ela).
@@ -132,11 +135,14 @@ const COMIDAS = { 'Maçã': { vida: 15 }, 'Lata de feijão': { vida: 25 }, 'Garr
 const mao = { sel: 0, chave: '' };
 function itensDaMao() {
   const l = ['Pistola', 'Granada'];
+  for (const g of pegos.mao) if (l.length < MAO_TAM) l.push(g.nome); // o que você pegou e escolheu segurar
   for (const n of Object.keys(mochila)) if (mochila[n] > 0 && n !== 'Paraquedas' && l.length < MAO_TAM) l.push(n);
   while (l.length < MAO_TAM) l.push(null);
   return l;
 }
 const naMao = () => itensDaMao()[mao.sel];
+// o objeto do prédio que está no quadradinho escolhido (ou null)
+const objNaMao = () => { const i = mao.sel - 2; return i >= 0 && i < pegos.mao.length ? pegos.mao[i] : null; };
 const armaNaMao = () => naMao() === 'Pistola';
 // o que o personagem está vestindo (as roupas clássicas de guerreiro) e o que vai nas costas
 const EQUIP = [
@@ -261,6 +267,10 @@ addEventListener('keydown', (e) => {
     if (e.code === 'Escape' && !document.pointerLockElement) pausar();
   } else if (estado === 'mochila' && (e.code === 'Tab' || e.code === 'KeyI' || e.code === 'Escape')) { e.preventDefault(); fecharMochila(); }
   else if (estado === 'pausa' && e.code === 'Escape') continuar();
+  else if (estado === 'pegar') {
+    if (e.code === 'Digit1' || e.code === 'KeyE') guardarPego('mao');
+    if (e.code === 'Digit2' || e.code === 'KeyM' || e.code === 'Tab' || e.code === 'Escape') { e.preventDefault(); guardarPego('mochila'); }
+  }
 });
 addEventListener('keyup', (e) => teclas.delete(e.code));
 addEventListener('blur', () => teclas.clear());
@@ -285,6 +295,7 @@ addEventListener('mousemove', (e) => {
 });
 document.addEventListener('pointerlockchange', () => {
   // Esc solta o mouse: aí o jogo pausa
+  if (soltouMouse && !document.pointerLockElement) { soltouMouse = false; return; } // foi o próprio jogo que soltou (para perguntar onde guardar)
   if (!document.pointerLockElement && estado === 'jogando' && ultimoDispositivo === 'teclado') pausar();
 });
 
@@ -344,6 +355,7 @@ function lerControle(dt) {
     if (apertou(BOT.B) || apertou(BOT.Y) || apertou(BOT.START)) {
       if (estado === 'pausa' && !apertou(BOT.Y)) continuar();
       else if (estado === 'mochila') fecharMochila();
+      else if (estado === 'pegar') guardarPego('mochila');
     }
   }
   botoesAntes = b;
@@ -442,6 +454,8 @@ function usarDaMao() {
   const n = naMao();
   if (n === 'Pistola') { atirar(); return; }
   if (n === 'Granada') { jogarBola(); return; }
+  const g = objNaMao();
+  if (g) { if (jog.morto < 0 && !jog.carro && !jog.pegar) largar(g); return; }
   if (!n || jog.morto >= 0) return;
   const c = COMIDAS[n];
   if (!c) { mensagem(n + ': por enquanto, só dá para segurar.', 1600); return; }
@@ -561,7 +575,7 @@ function alternarLanterna() { jog.lanterna = !jog.lanterna; boneco.lanterna.inte
 let maisPerto = null;
 function procurarInterativo() {
   maisPerto = null; let melhor = 2.4;
-  if (jog.escada || jog.carro) return;
+  if (jog.escada || jog.carro || jog.pegar || jog.porta) return;
   const olhar = new THREE.Vector3(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw));
   const olho = jog.pos.clone(); olho.y += jog.alturaAtual * 0.6;
   for (const it of interativos) {
@@ -581,7 +595,7 @@ const MOV_PORTA = {
   fechar: { clip: 'FecharPorta', rapidez: 1.5, duracao: 2.46, gira: 1.0, giraAte: 1.7 },
 };
 function mexerPorta(p) {
-  if (jog.porta || jog.carro || jog.escada || jog.nadando || jog.mortal || jog.rolar || jog.deslize || jog.morto >= 0 || !jog.noChao || estado !== 'jogando') return;
+  if (jog.porta || jog.pegar || jog.carro || jog.escada || jog.nadando || jog.mortal || jog.rolar || jog.deslize || jog.morto >= 0 || !jog.noChao || estado !== 'jogando') return;
   const lado = jog.pos.x < p.paredeX ? -1 : 1; // -1: do lado de fora; 1: dentro da casinha
   const M = MOV_PORTA[p.aberta ? 'fechar' : 'abrir'];
   const total = M.duracao / M.rapidez;
@@ -604,6 +618,107 @@ function atualizarPorta(dt) {
     som('madeira');
   }
   if (P.t >= P.total || jog.morto >= 0) jog.porta = null;
+}
+
+// ---------------------------------------------------------------- Pegar as coisas soltas do prédio
+// "Pegar": chega perto, abaixa com o movimento "Pick Up" (Mesh2Motion, CC0), segura com as duas mãos e
+// levanta; aí pergunta onde guardar: na mão (vai para um quadradinho da barrinha) ou na mochila.
+// Com a coisa escolhida na barrinha, ela fica na mão direita; clicar (ou "Largar") larga no chão.
+const PEGAR = { rapidez: 1.45, duracao: 2.33, agarra: 0.9 }; // agarra: o momento do movimento em que as mãos chegam embaixo
+function medirPegavel(g) {
+  // tamanho da coisa em pé (sem o tombo), para segurar e para largar
+  const o = g.obj, pos = o.position.clone(), rot = o.rotation.clone();
+  o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(o);
+  g.local = { cx: (b.min.x + b.max.x) / 2, cz: (b.min.z + b.max.z) / 2, baixo: b.min.y, alto: b.max.y, raio: Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2 };
+  o.position.copy(pos); o.rotation.copy(rot); o.updateMatrixWorld(true);
+}
+function centroDoPegavel(g) {
+  g.obj.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(g.obj);
+  g.centro = b.getCenter(new THREE.Vector3()); g.centro.y = Math.min(g.centro.y, b.min.y + 0.5);
+  g.chao = b.min.y;
+}
+function registrarPegaveis() {
+  for (const g of predio.pegaveis) {
+    medirPegavel(g); centroDoPegavel(g);
+    const nome = g.nome[0].toLowerCase() + g.nome.slice(1);
+    interativos.push({ tipo: 'pegavel', g, get aberta() { return g.onde !== 'mundo'; }, get pos() { return g.centro; }, texto: () => 'Pegar ' + nome, agir: () => comecarPegar(g) });
+  }
+}
+function comecarPegar(g) {
+  if (jog.pegar || jog.porta || jog.carro || jog.escada || jog.nadando || jog.mortal || jog.rolar || jog.deslize || jog.morto >= 0 || !jog.noChao || estado !== 'jogando' || g.onde !== 'mundo') return;
+  const c = g.centro, dx = jog.pos.x - c.x, dz = jog.pos.z - c.z, d = Math.hypot(dx, dz) || 1;
+  const longe = Math.min(d, Math.max(0.5, g.local.raio + 0.35)); // fica a um passo da coisa (nunca se afasta)
+  const total = PEGAR.duracao / PEGAR.rapidez;
+  jog.pegar = { g, t: 0, total, pegou: false, de: jog.pos.clone(), para: new THREE.Vector3(c.x + dx / d * longe, jog.pos.y, c.z + dz / d * longe), ang: Math.atan2(-dx, -dz) };
+  jog.vel.set(0, 0, 0); jog.agachado = false; jog.mirando = false; jog.travado = total;
+}
+function atualizarPegar(dt) {
+  const P = jog.pegar; if (!P) return;
+  P.t += dt;
+  const k = Math.min(1, P.t / 0.3); // dá o passo até a coisa
+  jog.pos.x = P.de.x + (P.para.x - P.de.x) * k; jog.pos.z = P.de.z + (P.para.z - P.de.z) * k;
+  if (!P.pegou && P.t * PEGAR.rapidez >= PEGAR.agarra) { P.pegou = true; P.g.onde = 'pegando'; som('clique'); }
+  if (jog.morto >= 0) { if (P.pegou) largar(P.g, true); jog.pegar = null; return; }
+  if (P.t >= P.total) { jog.pegar = null; perguntarOnde(P.g); }
+}
+// põe a coisa com o alto (ou o meio) no ponto da mão, de pé e virada para onde o corpo está virado
+const _off = new THREE.Vector3(), _lado = new THREE.Vector3();
+function porNaMao(g, ponto, peloMeio, paraFora) {
+  const a = jog.angCorpo, L = g.local;
+  g.obj.rotation.set(0, a, 0);
+  _off.set(L.cx, peloMeio ? (L.baixo + L.alto) / 2 : L.alto - 0.04, L.cz).applyAxisAngle(EIXO_Y, a);
+  g.obj.position.copy(ponto).sub(_off);
+  if (peloMeio) g.obj.position.add(_lado.set(Math.sin(a), 0, Math.cos(a)).multiplyScalar(Math.max(0, L.raio - 0.12))); // com as duas mãos: na frente do corpo
+  if (paraFora) { _lado.set(-Math.cos(a), 0, Math.sin(a)).multiplyScalar(Math.max(0, L.raio - 0.08)); g.obj.position.add(_lado); } // para não entrar na perna
+  const chao = jog.pos.y + 0.02 - L.baixo; // nunca entra no chão
+  if (g.obj.position.y < chao) g.obj.position.y = chao;
+}
+function segurarPegos(maoD, maoE) {
+  const livre = jog.morto < 0 && !jog.carro && !jog.nadando && !jog.escada;
+  const escolhido = objNaMao();
+  for (const g of predio.pegaveis) {
+    if (g.onde === 'pegando') { g.obj.visible = true; porNaMao(g, maoD.clone().add(maoE).multiplyScalar(0.5), true, false); } // as duas mãos
+    else if (g.onde === 'mao') { g.obj.visible = livre && g === escolhido && !jog.pegar; if (g.obj.visible) porNaMao(g, maoD, false, true); }
+    else if (g.onde === 'mochila') g.obj.visible = false;
+  }
+}
+function largar(g, aqui = false) {
+  for (const l of [pegos.mao, pegos.mochila]) { const i = l.indexOf(g); if (i >= 0) l.splice(i, 1); }
+  const a = jog.angCorpo, L = g.local, d = aqui ? 0 : 0.45 + L.raio;
+  g.obj.rotation.set(0, a, 0);
+  _off.set(L.cx, 0, L.cz).applyAxisAngle(EIXO_Y, a);
+  g.obj.position.set(jog.pos.x + Math.sin(a) * d - _off.x, jog.pos.y - L.baixo + 0.005, jog.pos.z + Math.cos(a) * d - _off.z);
+  g.obj.visible = true; g.onde = 'mundo'; centroDoPegavel(g);
+  if (!aqui) { mensagem('Largou: ' + g.nome, 1400); som('clique'); }
+}
+function voltarAoLugar(g) {
+  g.obj.position.copy(g.inicio.pos); g.obj.rotation.copy(g.inicio.rot);
+  g.obj.visible = true; g.onde = 'mundo'; if (g.local) centroDoPegavel(g);
+}
+// a pergunta depois de pegar: na mão ou na mochila?
+let pegando = null, soltouMouse = false; // soltouMouse: o jogo mesmo soltou o mouse (aí não pausa)
+function perguntarOnde(g) {
+  pegando = g; estado = 'pegar'; teclas.clear();
+  $('pegar-nome').textContent = g.nome;
+  const cheia = pegos.mao.length >= MAO_LIVRES, b = $('btn-pegar-mao');
+  b.disabled = cheia; b.firstChild.textContent = cheia ? 'A mão está cheia ' : 'Segurar na mão ';
+  mostrar('tela-pegar'); if (document.pointerLockElement) { soltouMouse = true; document.exitPointerLock(); }
+}
+function guardarPego(onde) {
+  if (estado !== 'pegar' || !pegando) return;
+  const g = pegando; pegando = null;
+  if (onde === 'mao' && pegos.mao.length < MAO_LIVRES) {
+    g.onde = 'mao'; pegos.mao.push(g); mao.sel = 2 + pegos.mao.length - 1; arma.estado.pronta = 0;
+    mensagem('Na mão: ' + g.nome + '. Clique (ou "Largar") para largar.', 2600);
+  } else {
+    g.onde = 'mochila'; pegos.mochila.push(g);
+    mensagem(g.nome + ' guardado na mochila.', 2000);
+  }
+  som('clique');
+  estado = 'jogando'; mostrar(null);
+  if (!ehToque && ultimoDispositivo === 'teclado') canvas.requestPointerLock?.();
 }
 
 function agir() {
@@ -1069,6 +1184,8 @@ function reiniciarJogo() {
   inimigo.reiniciar();
   soldado.reiniciar();
   portas.reiniciar(); jog.porta = null;
+  jog.pegar = null; pegos.mao.length = 0; pegos.mochila.length = 0;
+  for (const g of predio.pegaveis) voltarAoLugar(g); // as coisas do prédio voltam para onde estavam
   if (jog.carro) sairDoCarro();
   for (const c of carros) c.reiniciar(c.inicio);
   boneco.raiz.rotation.x = 0; boneco.raiz.rotation.z = 0;
@@ -1371,6 +1488,8 @@ function especiais() {
   if (Rl) r.push({ nome: 'Rolar', t: Rl.t, peso: Math.min(1, Rl.t / 0.08) * Math.max(0, Math.min(1, (ROLAR.fim - Rl.t) / 0.3)) });
   const J = jog.arremesso;
   if (J) r.push({ nome: 'JogarBola', t: J.t, peso: Math.min(1, J.t / 0.12) * Math.max(0, Math.min(1, (ARREMESSO.fim - J.t) / 0.3)) });
+  const Pg = jog.pegar;
+  if (Pg) r.push({ nome: 'Pegar', t: Pg.t * PEGAR.rapidez, peso: Math.min(1, Pg.t / 0.15) * Math.max(0, Math.min(1, (Pg.total - Pg.t) / 0.3)) });
   const P = jog.porta;
   if (P) r.push({ nome: P.clip, t: P.t * P.rapidez, peso: Math.min(1, P.t / 0.15) * Math.max(0, Math.min(1, (P.total - P.t) / 0.3)) });
   const pt = window.__ermo && window.__ermo.poseTeste; // só para testes: um movimento parado num instante
@@ -1390,6 +1509,7 @@ function animarBoneco(dt) {
   if (jog.carro) alvo = carro.estado.ang;
   else if (ne) alvo = Math.atan2(-ne.nx, -ne.nz);
   else if (jog.porta) alvo = jog.porta.ang;                                       // de frente para a porta
+  else if (jog.pegar) alvo = jog.pegar.ang;                                       // de frente para a coisa que vai pegar
   else if (jog.mortal || jog.rolar) alvo = jog.angCorpo;                                       // no mortal, não vira
   else if (jog.nadando) { if (jog.mirando || arma.pronta) alvo = cam.yaw + Math.PI; else if (v > 0.3) alvo = Math.atan2(jog.vel.x, jog.vel.z); } // nada para onde vai; atirando, de frente para a mira
   else if (jog.deslize && jog.deslize.sai < 0 && v > 0.5) alvo = Math.atan2(jog.vel.x, jog.vel.z); // desliza de frente
@@ -1522,11 +1642,11 @@ function atualizarMao() {
     });
   }
   // sem a pistola na mão, a mira, as balas e os botões de atirar somem; com outra coisa, aparece o "Usar"
-  const comArma = armaNaMao(), n = naMao(), usa = !!n && !comArma && (n === 'Granada' || !!COMIDAS[n]);
+  const comArma = armaNaMao(), n = naMao(), obj = objNaMao(), usa = !!n && !comArma && (n === 'Granada' || !!COMIDAS[n] || !!obj);
   for (const id of ['mira', 'municao', 'btn-toque-atirar', 'btn-toque-recarregar']) if ($(id).hidden === comArma) $(id).hidden = !comArma;
   const bu = $('btn-toque-usar');
   if (bu.hidden === usa) bu.hidden = !usa;
-  if (usa) bu.textContent = n === 'Granada' ? 'Jogar' : n === 'Garrafa de água' ? 'Beber' : 'Comer';
+  if (usa) bu.textContent = n === 'Granada' ? 'Jogar' : obj ? 'Largar' : n === 'Garrafa de água' ? 'Beber' : 'Comer';
   // correndo, aparece a opção da cambalhota (no celular, o botão Mortal vira Cambalhota)
   const caindo = !jog.noChao && quedaPerigosa() && !jog.rolarPouso && !pq.aberto && !jog.carro && !jog.escada && !jog.nadando;
   const camb = estado === 'jogando' && (correndoRapido() || caindo) && !jog.rolar && !jog.mortal && jog.morto < 0;
@@ -1635,7 +1755,7 @@ function sonsDePasso() {
 
 // ---------------------------------------------------------------- Telas
 function mostrar(qual) {
-  for (const t of ['tela-inicio', 'tela-pausa', 'tela-mochila']) $(t).hidden = t !== qual;
+  for (const t of ['tela-inicio', 'tela-pausa', 'tela-mochila', 'tela-pegar']) $(t).hidden = t !== qual;
   $('hud').hidden = qual === 'tela-inicio';
   focoIdx = 0; if (ultimoDispositivo === 'xbox' || ultimoDispositivo === 'ps') marcarFoco();
 }
@@ -1672,7 +1792,7 @@ function montarMochila() {
   // os itens guardados
   const ul = $('lista-mochila'); ul.innerHTML = '';
   const nomes = Object.keys(mochila).filter((n) => mochila[n] > 0);
-  if (!nomes.length) { const li = document.createElement('li'); li.textContent = 'Vazia. Abra caixas para achar coisas.'; ul.appendChild(li); }
+  if (!nomes.length && !pegos.mochila.length && !pegos.mao.length) { const li = document.createElement('li'); li.textContent = 'Vazia. Abra caixas ou pegue coisas para achar coisas.'; ul.appendChild(li); }
   for (const n of nomes) {
     const li = document.createElement('li'); li.innerHTML = '<span></span><b></b>'; li.firstChild.textContent = n; li.lastChild.textContent = '×' + mochila[n];
     if (VAI_NAS_COSTAS.includes(n)) {
@@ -1680,6 +1800,26 @@ function montarMochila() {
       const b = document.createElement('button'); b.type = 'button'; b.id = 'btn-equipar-' + n.toLowerCase(); b.textContent = 'Pôr nas costas';
       b.onclick = () => { porNasCostas(n); montarMochila(); marcarFocoSeControle(); }; li.appendChild(b);
     }
+    ul.appendChild(li);
+  }
+  // as coisas que você pegou: as da mochila podem ir para a mão; as da mão, para a mochila; e dá para largar
+  const botao = (li, acao, texto, fazer, desligado) => {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.acao = acao; b.textContent = texto; b.disabled = !!desligado;
+    b.onclick = () => { fazer(); montarMochila(); marcarFocoSeControle(); }; li.appendChild(b);
+  };
+  for (const g of pegos.mochila) {
+    const li = document.createElement('li'); li.innerHTML = '<span></span>'; li.firstChild.textContent = g.nome;
+    botao(li, 'por-na-mao', pegos.mao.length >= MAO_LIVRES ? 'Mão cheia' : 'Pôr na mão', () => {
+      pegos.mochila.splice(pegos.mochila.indexOf(g), 1); g.onde = 'mao'; pegos.mao.push(g); mao.sel = 2 + pegos.mao.length - 1; som('clique');
+    }, pegos.mao.length >= MAO_LIVRES);
+    botao(li, 'largar', 'Largar', () => largar(g));
+    ul.appendChild(li);
+  }
+  for (const g of pegos.mao) {
+    const li = document.createElement('li'); li.innerHTML = '<span></span><b>na mão</b>'; li.firstChild.textContent = g.nome;
+    botao(li, 'guardar-na-mochila', 'Guardar na mochila', () => {
+      pegos.mao.splice(pegos.mao.indexOf(g), 1); g.onde = 'mochila'; pegos.mochila.push(g); som('clique');
+    });
     ul.appendChild(li);
   }
 }
@@ -1710,6 +1850,8 @@ $('btn-continuar').onclick = continuar;
 $('btn-sair').onclick = sair;
 $('btn-pausar').onclick = pausar;
 $('btn-fechar-mochila').onclick = fecharMochila;
+$('btn-pegar-mao').onclick = () => guardarPego('mao');
+$('btn-pegar-mochila').onclick = () => guardarPego('mochila');
 $('btn-paraquedas').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); abrirParaquedas(true); });
 $('btn-carro').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); entrarNoCarro(carroPerto()); });
 $('btn-sair-carro').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (jog.morto < 0) sairDoCarro(); });
@@ -1797,7 +1939,8 @@ function quadro(agora) {
   }
   arma.atualizar(estado === 'jogando' ? dt : 0, { maoD, direcaoMao: dirMao, mira: cam.miraArma, primeira: cam.primeira, alvoMira: pontoDaMira() });
   alvos.atualizar(estado === 'jogando' ? dt : 0);
-  if (estado === 'jogando') { atualizarPorta(dt); portas.atualizar(dt); }
+  if (estado === 'jogando') { atualizarPorta(dt); atualizarPegar(dt); portas.atualizar(dt); }
+  segurarPegos(modelo ? modelo.maoD() : maoD, modelo ? modelo.maoE() : maoD);
   for (const c of carros) {
     c.atualizarFumaca(estado === 'jogando' ? dt : 0);
     if (c.estado.acabouDeQuebrar) { c.estado.acabouDeQuebrar = false; mensagem('O ' + c.nome + ' quebrou! Ele só volta a funcionar quando o jogo recomeçar.', 4000); }
@@ -1816,4 +1959,4 @@ function quadro(agora) {
 requestAnimationFrame(quadro);
 
 // para testes automáticos
-window.__ermo = { jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, torre, tomarDano, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };
+window.__ermo = { pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, torre, tomarDano, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };

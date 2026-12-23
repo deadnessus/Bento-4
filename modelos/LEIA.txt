@@ -56,6 +56,7 @@ Pistola e granada (desde 20/12/2026):
 - granada.glb: "Stick Grenade", de singaii, do Poly Haven (https://polyhaven.com/a/stick_grenade), licença CC0.
   Granada de cabo de madeira; texturas em 512.
 - Rolar (ao pousar de paraquedas): "Roll" do Mesh2Motion (https://github.com/Mesh2Motion/mesh2motion-app), licença CC0.
+- Pegar (abaixar e pegar uma coisa do chão): "Pick Up" do Mesh2Motion (https://github.com/Mesh2Motion/mesh2motion-app), licença CC0.
 - Cambalhota para a frente (correndo): o mesmo "Roll" do Mesh2Motion (CC0) usado no pouso de paraquedas.
 
 Barco e soldado:

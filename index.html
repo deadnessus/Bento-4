@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ermo (mundo de teste)</title>
-<meta name="claude:search" content="Mundo de teste em 3D de um jogo de RPG num deserto plano. A pessoa anda, corre, pula, agacha, mira, atira, joga granadas, abre caixas, sobe a torre, salta de paraquedas e batalha numa arena contra um soldado do futuro, dirige carros e um barco, nada no lago e explora um prédio em ruínas, em terceira ou primeira pessoa. Funciona com teclado e mouse, controle de videogame e toque.">
+<meta name="claude:search" content="Mundo de teste em 3D de um jogo de RPG num deserto plano. A pessoa anda, corre, pula, agacha, mira, atira, joga granadas, abre caixas, sobe a torre, salta de paraquedas e batalha numa arena contra um soldado do futuro, dirige carros e um barco, nada no lago e explora um prédio em ruínas, onde pega e carrega coisas, em terceira ou primeira pessoa. Funciona com teclado e mouse, controle de videogame e toque.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -82,6 +82,7 @@
         <tr><td>Correr</td><td>Shift</td><td>L1 / LB</td></tr>
         <tr><td>Pular</td><td>Espaço</td><td>✕ / A</td></tr>
         <tr><td>Agir (abrir, pegar, ler)</td><td>E</td><td>□ / X</td></tr>
+        <tr><td>Largar o que está na mão (saco de lixo, caixa…)</td><td>Clique</td><td>R2 / RT</td></tr>
         <tr><td>Subir / descer escada</td><td>Andar contra a escada, ou E; W e S na escada; Espaço solta</td><td>Analógico esquerdo, ou □ / X; ✕ / A solta</td></tr>
         <tr><td>Abrir o paraquedas (no ar, com ele nas costas)</td><td>P, ou Espaço de novo no ar</td><td>✕ / A de novo no ar</td></tr>
         <tr><td>Agachar</td><td>Ctrl ou C</td><td>L3 (apertar analógico)</td></tr>
@@ -114,6 +115,12 @@
     <button id="btn-sair" type="button">Voltar ao início</button>
   </section>
 
+  <section id="tela-pegar" class="tela" hidden>
+    <h2>Você pegou: <span id="pegar-nome"></span></h2>
+    <p>Onde quer guardar?</p>
+    <button id="btn-pegar-mao" class="grande" type="button">Segurar na mão <small>1 ou E</small></button>
+    <button id="btn-pegar-mochila" class="grande" type="button">Guardar na mochila <small>2 ou M</small></button>
+  </section>
   <section id="tela-mochila" class="tela" hidden>
     <h2>Mochila</h2>
     <div id="barra-equipamento" aria-label="O que está vestindo"></div>
