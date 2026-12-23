@@ -642,7 +642,7 @@ function centroDoPegavel(g) {
   g.obj.updateMatrixWorld(true);
   const b = new THREE.Box3().setFromObject(g.obj);
   g.centro = b.getCenter(new THREE.Vector3()); g.centro.y = Math.min(g.centro.y, b.min.y + 0.5);
-  g.chao = b.min.y;
+  g.chao = b.min.y; g.caixa = b;
 }
 function registrarPegaveis() {
   for (const g of predio.pegaveis) {
@@ -1126,6 +1126,7 @@ function fisica(dt) {
     const ax = jog.pos.x, az = jog.pos.z;
     jog.pos.x += jog.vel.x * h; jog.pos.z += jog.vel.z * h;
     colisaoLateral();
+    empurrarPegaveis();
     // a lateral do escorregador (ou um barranco alto da colina) é parede
     if (terreno(jog.pos.x, jog.pos.z) > jog.pos.y + FIS.degrau + 0.05) { jog.pos.x = ax; jog.pos.z = az; jog.vel.x *= 0.3; jog.vel.z *= 0.3; }
     jog.pos.y += jog.vel.y * h;
@@ -1423,6 +1424,39 @@ function fisicaEscada(dt) {
   }
 }
 
+// as coisas que dá para pegar são empurradas quando você anda contra elas (e não atravessa mais);
+// se do outro lado tiver uma parede ou um móvel, elas não andam e você para nelas
+function cabeSemBater(b, mx, mz) {
+  for (const s of solidos) {
+    if (s.max.y <= b.min.y + 0.05 || s.min.y >= b.max.y - 0.02) continue; // o chão embaixo e o que está acima
+    if (b.max.x + mx > s.min.x && b.min.x + mx < s.max.x && b.max.z + mz > s.min.z && b.min.z + mz < s.max.z) return false;
+  }
+  return true;
+}
+function empurrarPegaveis() {
+  if (jog.carro || jog.morto >= 0) return;
+  const r = FIS.raio, p = jog.pos;
+  for (const g of predio.pegaveis) {
+    const b = g.caixa;
+    if (g.onde !== 'mundo' || !b) continue;
+    if (b.max.y <= p.y + 0.04 || b.min.y >= p.y + jog.alturaAtual) continue;
+    let dx = Math.max(b.min.x, Math.min(p.x, b.max.x)) - p.x, dz = Math.max(b.min.z, Math.min(p.z, b.max.z)) - p.z;
+    let d = Math.hypot(dx, dz), emp;
+    if (d >= r) continue;
+    if (d < 1e-4) { dx = (b.min.x + b.max.x) / 2 - p.x; dz = (b.min.z + b.max.z) / 2 - p.z; d = Math.hypot(dx, dz) || 1; emp = r; } // por dentro: sai para o lado do meio
+    else emp = r - d;
+    const ux = dx / d, uz = dz / d, mx = ux * emp, mz = uz * emp;
+    const vn = jog.vel.x * ux + jog.vel.z * uz;
+    if (cabeSemBater(b, mx, mz)) {
+      g.obj.position.x += mx; g.obj.position.z += mz;
+      b.min.x += mx; b.max.x += mx; b.min.z += mz; b.max.z += mz; g.centro.x += mx; g.centro.z += mz;
+      if (vn > 0) { jog.vel.x -= vn * 0.35 * ux; jog.vel.z -= vn * 0.35 * uz; } // empurrar pesa um pouco
+    } else {
+      p.x -= mx; p.z -= mz; // encostou numa parede: a coisa não anda e você para nela
+      if (vn > 0) { jog.vel.x -= vn * ux; jog.vel.z -= vn * uz; }
+    }
+  }
+}
 function colisaoLateral() {
   const r = FIS.raio, p = jog.pos;
   for (const s of solidos) {
