@@ -54,9 +54,9 @@ export function criarPredio(cena, solidos, malhasSolidas) {
   // e, no fim, cada balde vira uma peça só (fechar()).
   const baldes = new Map(); // material -> { p: [], n: [], u: [] }
   const tmp = new THREE.Vector3(), tmpN = new THREE.Vector3(), mN = new THREE.Matrix3();
-  function caixa(x0, y0, z0, x1, y1, z1, mat, { solida = true, lados = null, matriz = null } = {}) {
+  function caixa(x0, y0, z0, x1, y1, z1, mat, { solida = true, lados = null, matriz = null, escuro = false } = {}) {
     // cada caixa recebe um tom um pouco diferente (sujeira, sol, umidade): quebra a repetição da foto de longe
-    const tom = 0.78 + rnd() * 0.27, quente = (rnd() - 0.5) * 0.06;
+    const tom = escuro ? 0.55 + rnd() * 0.25 : 0.78 + rnd() * 0.27, quente = (rnd() - 0.5) * 0.06;
     const cr = tom * (1 + quente), cg = tom, cb = tom * (1 - quente);
     const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).toNonIndexed();
     const pos = g.attributes.position, nor = g.attributes.normal;
@@ -94,8 +94,8 @@ export function criarPredio(cena, solidos, malhasSolidas) {
 
   // forma qualquer, já no lugar certo do mundo: cada triângulo vai para o balde do material escolhido pela direção dele
   const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), nT = new THREE.Vector3();
-  function forma(g, escolher) {
-    const tom = 0.78 + rnd() * 0.27, quente = (rnd() - 0.5) * 0.06;
+  function forma(g, escolher, escuro = false) {
+    const tom = escuro ? 0.5 + rnd() * 0.28 : 0.78 + rnd() * 0.27, quente = (rnd() - 0.5) * 0.06;
     const cr = tom * (1 + quente), cg = tom, cb = tom * (1 - quente);
     const gg = g.index ? g.toNonIndexed() : g, p = gg.attributes.position;
     for (let i = 0; i + 2 < p.count; i += 3) {
@@ -425,9 +425,9 @@ export function criarPredio(cena, solidos, malhasSolidas) {
       const rr = Math.min(1, Math.hypot(x, z));
       p.setXYZ(i, x * rx * ruido, Math.max(0, alto * Math.pow(1 - rr, 0.8) * ruido), z * rz * ruido);
     }
-    // a textura segue a superfície do monte (em volta e de cima para baixo), sem esticar nos lados
-    const raioMedio = (rx + rz) / 2, arco = Math.hypot(raioMedio * Math.PI / 2, alto);
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * Math.PI * 2 * raioMedio / 2, uv.getY(i) * arco / 2);
+    // a textura vem de cima, pelo mundo: como o monte agora é uma encosta suave, ela quase não estica,
+    // e não tem mais emenda nem os "gomos" apertados no topo
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (cx + p.getX(i)) / 2, (cz + p.getZ(i)) / 2);
     const cores = []; for (let i = 0; i < p.count; i++) { const t = 0.86 + 0.1 * Math.sin(p.getX(i) * 1.7 + s2) * Math.sin(p.getZ(i) * 1.3 + s3); cores.push(t, t, t); }
     g.setAttribute('color', new THREE.Float32BufferAttribute(cores, 3));
     g.computeVertexNormals();
@@ -465,7 +465,7 @@ export function criarPredio(cena, solidos, malhasSolidas) {
     g.translate(0, 0, -dims[t] / 2);
     const ew = eixos[t].clone(); if (new THREE.Vector3().crossVectors(eixos[u], eixos[v]).dot(ew) < 0) ew.negate();
     g.applyMatrix4(new THREE.Matrix4().makeBasis(eixos[u], eixos[v], ew)); g.applyMatrix4(matriz);
-    forma(g, () => mat); g.dispose();
+    forma(g, () => mat, true); g.dispose(); // pedaços caídos: concreto sujo, mais escuro
   }
   placa(b1x + 0.7, 1.2, b1z - 0.2, 2.6, 0.24, 1.7, 0.25, 0.4, 0.75);
   placa(b1x - 1.3, 0.6, b1z + 1.0, 1.7, 0.22, 1.1, -0.35, 1.1, 0.2);
@@ -620,14 +620,14 @@ export function criarPredio(cena, solidos, malhasSolidas) {
     for (let i = 0; i < nDeg; i++) {
       if (quebraFim && i === nDeg - 1 && rnd() < 0.5) continue;
       const fim = quebraFim && i >= nDeg - 2 ? 0.55 + rnd() * 0.4 : 1;          // os últimos degraus quebrados pela metade
-      caixa(i * run, i * rise - 0.12, -larg / 2, (i + 1) * run, (i + 1) * rise, -larg / 2 + larg * fim, M.chao, { solida: false, lados: LAJE, matriz });
+      caixa(i * run, i * rise - 0.12, -larg / 2, (i + 1) * run, (i + 1) * rise, -larg / 2 + larg * fim, M.chao, { solida: false, lados: LAJE, matriz, escuro: true });
     }
     // a laje de baixo da escada, inclinada, com a ponta lascada
     const ang = Math.atan2(rise, run), comp = Math.hypot(nDeg * run, nDeg * rise);
     const g = extrudar(contornoQuebrado(comp, larg, 0.12).map(([a, b]) => [a + comp / 2, b]), 0.16);
     g.applyMatrix4(new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, 1, -0.28, 0, -1, 0, 0, 0, 0, 0, 1));
     g.applyMatrix4(new THREE.Matrix4().makeRotationZ(ang)); g.applyMatrix4(matriz);
-    forma(g, () => M.teto); g.dispose();
+    forma(g, () => M.teto, true); g.dispose();
     // ferros saindo da ponta quebrada
     for (let j = 0; j < 4; j++) {
       const z0 = -larg / 2 + 0.15 + j * (larg - 0.3) / 3, x0 = nDeg * run, y0 = nDeg * rise - 0.2;
