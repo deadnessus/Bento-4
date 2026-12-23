@@ -17,6 +17,7 @@ import { criarColina } from './colina.js';
 import { criarLago } from './lago.js';
 import { criarPortas } from './portas.js';
 import { criarInimigo } from './inimigo.js';
+import { criarPredio } from './predio.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -92,6 +93,9 @@ const terreno = (x, z) => Math.max(colina.altura(x, z), lago.altura(x, z));
 const escadas = torre.escadas.concat(arena.escadas, colina.escadas);
 // casinhas com portas que abrem e fecham
 const portas = criarPortas(cena, solidos, malhasSolidas);
+// prédio abandonado, destruído por dentro (ao sul do começo, entre o lago e a colina)
+const predio = criarPredio(cena, solidos, malhasSolidas);
+predio.carregar().catch(() => { /* sem os móveis */ });
 // os carros: perto do começo, com a porta do motorista virada para quem chega
 const chaoCarros = (x, z) => terreno(x, z);
 const carros = [
@@ -109,7 +113,7 @@ soldado.aoMorrer = () => mensagem('Você derrubou o soldado! Ele volta calmo em 
 const placar = { voce: 0, inimigo: 0 };
 inimigo.aoMorrer = () => { placar.voce++; mensagem('Você derrubou o inimigo! Ele volta em alguns segundos.', 3500); };
 // a bala para na torre, nos muros e nas torres da arena, pode desligar o canhão e acerta o inimigo
-const acertaveis = alvos.acertaveis.concat(torre.malhas, arena.malhas, colina.malhas, portas.malhas, canhao.acertaveis, inimigo.acertaveis, soldado.acertaveis);
+const acertaveis = alvos.acertaveis.concat(torre.malhas, arena.malhas, colina.malhas, portas.malhas, canhao.acertaveis, inimigo.acertaveis, soldado.acertaveis, predio.malhas);
 for (const c of carros) c.registrarAcertaveis(acertaveis); // a bala também acerta os carros (menos o que você dirige)
 const arma = criarArma(cena, camera, { acertaveis, acertar: (h, d) => inimigo.acertar(h) || soldado.acertar(h) || canhao.acertar(h) || carros.reduce((r, c) => r || c.acertar(h), null) || alvos.acertar(h, d), som: (...a) => som(...a), aoAcertar: (r) => mostrarAcerto(r) });
 const interativos = [];    // caixas, placas
@@ -1812,4 +1816,4 @@ function quadro(agora) {
 requestAnimationFrame(quadro);
 
 // para testes automáticos
-window.__ermo = { jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, torre, tomarDano, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };
+window.__ermo = { jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, torre, tomarDano, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };

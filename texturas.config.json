@@ -5,8 +5,47 @@
   "antes": "document.querySelector('#btn-jogar').click()",
   "celular": true,
   "cenas": [
-    { "nome": "soldado-frente", "js": "setTimeout(() => { window.__ermo.camFixa = { pos: [4.6, 1.55, 10.6], alvo: [6, 1.05, 12.5] }; }, 2500)", "esperar": 7000, "descricao": "o soldado novo (Rocketbox Military_Male_03): farda camuflada, capacete, óculos escuros e colete, parado perto do começo; texturas do corpo, do equipamento, da cabeça, do capacete e da pistola no coldre" },
-    { "nome": "soldado-rosto", "js": "setTimeout(() => { window.__ermo.camFixa = { pos: [5.45, 1.62, 11.75], alvo: [6, 1.5, 12.5] }; }, 2500)", "esperar": 7000, "descricao": "o rosto e o capacete do soldado de perto" },
-    { "nome": "barco", "js": "setTimeout(() => { const c = window.__ermo.carros.find((c) => c.tipo === 'barco'); const q = c.estado.pos; window.__ermo.camFixa = { pos: [q.x + 4.5, q.y + 2.2, q.z - 4.5], alvo: [q.x, q.y + 0.5, q.z] }; }, 2500)", "esperar": 7000, "descricao": "o barco de pesca novo no lago (modelos/barco.glb, Mint CC0): textura de cor, relevo, aspereza e metal em 1024" }
+    {
+      "nome": "soldado-frente",
+      "js": "setTimeout(() => { window.__ermo.camFixa = { pos: [4.6, 1.55, 10.6], alvo: [6, 1.05, 12.5] }; }, 2500)",
+      "esperar": 7000,
+      "descricao": "o soldado novo (Rocketbox Military_Male_03): farda camuflada, capacete, óculos escuros e colete, parado perto do começo; texturas do corpo, do equipamento, da cabeça, do capacete e da pistola no coldre"
+    },
+    {
+      "nome": "soldado-rosto",
+      "js": "setTimeout(() => { window.__ermo.camFixa = { pos: [5.45, 1.62, 11.75], alvo: [6, 1.5, 12.5] }; }, 2500)",
+      "esperar": 7000,
+      "descricao": "o rosto e o capacete do soldado de perto"
+    },
+    {
+      "nome": "barco",
+      "js": "setTimeout(() => { const c = window.__ermo.carros.find((c) => c.tipo === 'barco'); const q = c.estado.pos; window.__ermo.camFixa = { pos: [q.x + 4.5, q.y + 2.2, q.z - 4.5], alvo: [q.x, q.y + 0.5, q.z] }; }, 2500)",
+      "esperar": 7000,
+      "descricao": "o barco de pesca novo no lago (modelos/barco.glb, Mint CC0): textura de cor, relevo, aspereza e metal em 1024"
+    },
+    {
+      "nome": "predio-fora",
+      "js": "setTimeout(() => { window.__ermo.camFixa = { pos: [22, 9, 22], alvo: [0, 7, 46] }; }, 2500)",
+      "esperar": 8000,
+      "descricao": "o prédio em ruínas de fora: tijolo vermelho envelhecido (parede-fora), topo quebrado, montes de entulho (entulho) e pedaços de laje (teto/chao)"
+    },
+    {
+      "nome": "predio-terreo",
+      "js": "setTimeout(() => { window.__ermo.camFixa = { pos: [-6, 1.6, 41], alvo: [5, 1, 46] }; }, 2500)",
+      "esperar": 8000,
+      "descricao": "dentro, no térreo: reboco caindo (parede-dentro), piso de concreto rachado (chao), teto de concreto (teto), monte de entulho embaixo do buraco e os móveis tombados (entulho.glb)"
+    },
+    {
+      "nome": "predio-andar",
+      "js": "setTimeout(() => { window.__ermo.camFixa = { pos: [7.5, 1.7, 42], alvo: [-3, 0.6, 44] }; }, 2500)",
+      "esperar": 8000,
+      "descricao": "térreo do outro lado: sofá, cama, arquivo e caixas tombados (entulho.glb), papéis e pedras"
+    },
+    {
+      "nome": "predio-topo",
+      "js": "setTimeout(() => { window.__ermo.camFixa = { pos: [-7, 4.8, 42], alvo: [6, 3.4, 47] }; }, 2500)",
+      "esperar": 8000,
+      "descricao": "1º andar: buraco da escada, buraco no piso, mesa e cadeiras"
+    }
   ]
 }

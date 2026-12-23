@@ -71,3 +71,13 @@ Barco e soldado:
   em 512) e as de relevo em 512. Fica parado perto do começo (no lugar da moça de moletom, a pedido do dono, em 22/12/2026). O corpo foi
   preso ao mesmo esqueleto do personagem principal (Mixamo), para usar os mesmos movimentos do jogador
   (parado, andar, correr, atirar).
+
+Prédio em ruínas (desde 23/12/2026), ao sul do começo (src/predio.js):
+- O prédio (paredes, lajes, escada, montes de entulho) é feito pelo código do jogo, com texturas fotografadas do
+  Poly Haven (https://polyhaven.com), todas com licença CC0 (domínio público), na pasta modelos/predio/:
+  parede-fora = "Red Brick Plaster Patch 02"; parede-dentro = "Damaged Plaster"; chao = "Concrete Floor Damaged 01";
+  teto = "Concrete Wall 008"; entulho = "Rubble". Cor em 1024 e relevo em 512.
+- entulho.glb: móveis e coisas espalhadas, todos do Poly Haven (CC0): Sofa 01, School Desk 01, School Chair 01,
+  Metal Office Desk, Drawer Cabinet, Old Bed Frame, Cardboard Box 01, Metal Trash Can, Old Tyre, Wooden Crate 01,
+  Trash Bag, Television 02, Plastic Crate 01, Wooden Chair 01, Metal Jerrycan, Wet Floor Sign 01.
+  Texturas de cor em 512 (as coisas pequenas em 256) e os outros mapas em 256.
