@@ -87,7 +87,7 @@ export function carregarModelo(url, urlMovimentos, opcoes = {}) {
       };
       const api = {
         raiz: suporte, mixer, acoes, ossos, escala: esc, clipsBase: gltf.animations, quadrilRest,
-        atualizar: (dt, s) => { atualizar(dt, s, mixer, acoes, ossos, st); poseArma(s, ossos, comp, suporte, st); poseLeme(s, ossos, comp, suporte, st); trancoNoCarro(s, ossos); morteNoCarro(s, ossos, comp, suporte); },
+        atualizar: (dt, s) => { atualizar(dt, s, mixer, acoes, ossos, st); poseArma(s, ossos, comp, suporte, st); poseCarregar(s, ossos, comp, suporte, st); poseLeme(s, ossos, comp, suporte, st); trancoNoCarro(s, ossos); morteNoCarro(s, ossos, comp, suporte); },
         // onde está a mão direita (e para onde ela aponta), no mundo
         maoD: () => wp(ossos.maoD),
         maoE: () => wp(ossos.maoE),
@@ -421,6 +421,28 @@ function poseUmaMao(s, ossos, comp, pesoArma) {
 }
 
 // no barco: a mão esquerda segura a manivela do motor (sem a arma; com a arma, quem cuida é o poseUmaMao)
+// ---------- carregar uma coisa grande com as duas mãos, na frente do corpo
+// s.carregar = { meia (metade da largura entre as mãos), fundo (metade da fundura da coisa), empurra (0 a 1: tacando) }
+function poseCarregar(s, ossos, comp, suporte, st) {
+  st.pesoCarregar = (st.pesoCarregar || 0) + ((s.carregar ? 1 : 0) - (st.pesoCarregar || 0)) * (1 - Math.exp(-10 * (s.dt || 0.016)));
+  if (s.carregar) st.carregarUlt = s.carregar;
+  const c = st.carregarUlt;
+  if (st.pesoCarregar < 0.01 || !c || !ossos.bracoE || !ossos.antebracoE) return;
+  suporte.updateMatrixWorld(true);
+  const oE = wpos(ossos.bracoE), oD = wpos(ossos.bracoD);
+  const esq = oE.clone().sub(oD).setY(0).normalize();
+  const frente = new THREE.Vector3().crossVectors(esq, new THREE.Vector3(0, 1, 0));
+  const emp = c.empurra || 0;
+  // o meio da coisa: na frente da barriga; tacando, os braços esticam para a frente e para cima
+  const centro = oE.clone().add(oD).multiplyScalar(0.5).addScaledVector(frente, Math.min(0.42, 0.2 + c.fundo * 0.7) + 0.22 * emp);
+  centro.y -= 0.3 - 0.3 * emp;
+  const aE = centro.clone().addScaledVector(esq, c.meia), aD = centro.clone().addScaledVector(esq, -c.meia);
+  const poloE = oE.clone().addScaledVector(esq, 0.35).addScaledVector(frente, -0.15); poloE.y -= 0.4; // cotovelos para fora e para baixo
+  const poloD = oD.clone().addScaledVector(esq, -0.35).addScaledVector(frente, -0.15); poloD.y -= 0.4;
+  ik(ossos.bracoE, ossos.antebracoE, ossos.maoE, aE, poloE, comp.a, comp.b, st.pesoCarregar);
+  ik(ossos.bracoD, ossos.antebracoD, ossos.maoD, aD, poloD, comp.a, comp.b, st.pesoCarregar);
+}
+
 function poseLeme(s, ossos, comp, suporte, st) {
   if (!s.maoLeme || !ossos.bracoE || st.pesoArma > 0.5) return;
   suporte.updateMatrixWorld(true);

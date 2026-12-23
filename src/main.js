@@ -263,6 +263,7 @@ addEventListener('keydown', (e) => {
     if (e.code === 'KeyR' && armaNaMao()) arma.recarregar();
     if (/^Digit[1-7]$/.test(e.code)) escolherMao(+e.code.slice(5) - 1);
     if (e.code === 'KeyG') jogarBola();
+    if (e.code === 'KeyZ') { const g = objNaMao(); if (g && !jog.pegar && !jog.tacar && !jog.carro && jog.morto < 0) largar(g); } // larga no chão
     if (e.code === 'Tab' || e.code === 'KeyI') { e.preventDefault(); abrirMochila(); }
     if (e.code === 'Escape' && !document.pointerLockElement) pausar();
   } else if (estado === 'mochila' && (e.code === 'Tab' || e.code === 'KeyI' || e.code === 'Escape')) { e.preventDefault(); fecharMochila(); }
@@ -455,7 +456,7 @@ function usarDaMao() {
   if (n === 'Pistola') { atirar(); return; }
   if (n === 'Granada') { jogarBola(); return; }
   const g = objNaMao();
-  if (g) { if (jog.morto < 0 && !jog.carro && !jog.pegar) largar(g); return; }
+  if (g) { tacar(g); return; }
   if (!n || jog.morto >= 0) return;
   const c = COMIDAS[n];
   if (!c) { mensagem(n + ': por enquanto, só dá para segurar.', 1600); return; }
@@ -625,12 +626,16 @@ function atualizarPorta(dt) {
 // levanta; aí pergunta onde guardar: na mão (vai para um quadradinho da barrinha) ou na mochila.
 // Com a coisa escolhida na barrinha, ela fica na mão direita; clicar (ou "Largar") larga no chão.
 const PEGAR = { rapidez: 1.45, duracao: 2.33, agarra: 0.9 }; // agarra: o momento do movimento em que as mãos chegam embaixo
+const UMA_MAO = new Set(['Saco de lixo', 'Caixote de plástico']); // essas vão numa mão só, penduradas
 function medirPegavel(g) {
   // tamanho da coisa em pé (sem o tombo), para segurar e para largar
   const o = g.obj, pos = o.position.clone(), rot = o.rotation.clone();
   o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.updateMatrixWorld(true);
   const b = new THREE.Box3().setFromObject(o);
-  g.local = { cx: (b.min.x + b.max.x) / 2, cz: (b.min.z + b.max.z) / 2, baixo: b.min.y, alto: b.max.y, raio: Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2 };
+  const mx = (b.max.x - b.min.x) / 2, mz = (b.max.z - b.min.z) / 2;
+  g.local = { cx: (b.min.x + b.max.x) / 2, cz: (b.min.z + b.max.z) / 2, baixo: b.min.y, alto: b.max.y, raio: Math.max(mx, mz), mx, mz };
+  // grande: alta ou larga demais para levar numa mão só (vai com as duas, na frente do corpo)
+  g.grande = !UMA_MAO.has(g.nome) && (b.max.y - b.min.y > 0.38 || Math.max(mx, mz) > 0.25);
   o.position.copy(pos); o.rotation.copy(rot); o.updateMatrixWorld(true);
 }
 function centroDoPegavel(g) {
@@ -665,12 +670,12 @@ function atualizarPegar(dt) {
 }
 // põe a coisa com o alto (ou o meio) no ponto da mão, de pé e virada para onde o corpo está virado
 const _off = new THREE.Vector3(), _lado = new THREE.Vector3();
-function porNaMao(g, ponto, peloMeio, paraFora) {
+function porNaMao(g, ponto, peloMeio, paraFora, naFrente = true) {
   const a = jog.angCorpo, L = g.local;
   g.obj.rotation.set(0, a, 0);
   _off.set(L.cx, peloMeio ? (L.baixo + L.alto) / 2 : L.alto - 0.04, L.cz).applyAxisAngle(EIXO_Y, a);
   g.obj.position.copy(ponto).sub(_off);
-  if (peloMeio) g.obj.position.add(_lado.set(Math.sin(a), 0, Math.cos(a)).multiplyScalar(Math.max(0, L.raio - 0.12))); // com as duas mãos: na frente do corpo
+  if (peloMeio && naFrente) g.obj.position.add(_lado.set(Math.sin(a), 0, Math.cos(a)).multiplyScalar(Math.max(0, L.raio - 0.12))); // com as duas mãos: na frente do corpo
   if (paraFora) { _lado.set(-Math.cos(a), 0, Math.sin(a)).multiplyScalar(Math.max(0, L.raio - 0.08)); g.obj.position.add(_lado); } // para não entrar na perna
   const chao = jog.pos.y + 0.02 - L.baixo; // nunca entra no chão
   if (g.obj.position.y < chao) g.obj.position.y = chao;
@@ -680,7 +685,12 @@ function segurarPegos(maoD, maoE) {
   const escolhido = objNaMao();
   for (const g of predio.pegaveis) {
     if (g.onde === 'pegando') { g.obj.visible = true; porNaMao(g, maoD.clone().add(maoE).multiplyScalar(0.5), true, false); } // as duas mãos
-    else if (g.onde === 'mao') { g.obj.visible = livre && g === escolhido && !jog.pegar; if (g.obj.visible) porNaMao(g, maoD, false, true); }
+    else if (g.onde === 'mao') {
+      g.obj.visible = livre && g === escolhido && !jog.pegar;
+      if (!g.obj.visible) continue;
+      if (g.grande) porNaMao(g, maoD.clone().add(maoE).multiplyScalar(0.5), true, false, false); // entre as duas mãos
+      else porNaMao(g, maoD, false, true);                                                       // pendurada na mão direita
+    }
     else if (g.onde === 'mochila') g.obj.visible = false;
   }
 }
@@ -692,6 +702,74 @@ function largar(g, aqui = false) {
   g.obj.position.set(jog.pos.x + Math.sin(a) * d - _off.x, jog.pos.y - L.baixo + 0.005, jog.pos.z + Math.cos(a) * d - _off.z);
   g.obj.visible = true; g.onde = 'mundo'; centroDoPegavel(g);
   if (!aqui) { mensagem('Largou: ' + g.nome, 1400); som('clique'); }
+}
+// ---- tacar para longe o que está na mão
+// coisa pequena: o mesmo arremesso da granada ("Throw Object", Mesh2Motion), com uma mão;
+// coisa grande: empurra com as duas mãos para a frente e para cima e solta
+const TACAR = { solta: 0.22, fim: 0.45 };
+const voando = [];
+function carregandoGrande() {
+  const g = objNaMao();
+  if (!g || !g.grande || g.onde !== 'mao' || jog.pegar || jog.morto >= 0 || jog.carro || jog.nadando || jog.escada) return null;
+  const T = jog.tacar;
+  return { meia: Math.max(0.13, Math.min(0.3, g.local.mx + 0.02)), fundo: g.local.mz, empurra: T ? Math.min(1, T.t / TACAR.solta) : 0 };
+}
+function tacar(g) {
+  if (estado !== 'jogando' || jog.arremesso || jog.tacar || jog.pegar || jog.carro || jog.escada || jog.nadando || jog.morto >= 0) return;
+  if (g.grande) { jog.tacar = { g, t: 0, solto: false }; return; }
+  if (modelo && modelo.acoes.JogarBola && jog.noChao && !jog.deslize && !jog.mortal && Math.hypot(jog.vel.x, jog.vel.z) < 2.5) { jog.arremesso = { t: 0, solto: false, objeto: g }; return; }
+  lancarPego(g);
+}
+function lancarPego(g) {
+  const i = pegos.mao.indexOf(g); if (i >= 0) pegos.mao.splice(i, 1);
+  if (!g.obj.visible) porNaMao(g, jog.pos.clone().setY(jog.pos.y + 1.1), true, false); // se não estava aparecendo, sai do peito
+  g.obj.visible = true; g.obj.updateMatrixWorld(true);
+  const c = new THREE.Box3().setFromObject(g.obj).getCenter(new THREE.Vector3());
+  const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+  if (dir.y < -0.2) { dir.y = -0.2; dir.normalize(); } // olhando para o chão, ainda vai um pouco para a frente
+  const forca = (g.grande ? 7.5 : 13) * (jog.mirando ? 1.25 : 1);
+  const v = dir.clone().multiplyScalar(forca).add(jog.vel.clone().multiplyScalar(0.5)); v.y += g.grande ? 3 : 2.5;
+  const L = g.local, r = Math.max(0.12, Math.min(0.45, (L.alto - L.baixo) / 2, L.raio));
+  voando.push({ g, p: c, off: g.obj.position.clone().sub(c), v, r, eixo: new THREE.Vector3(-dir.z, 0, dir.x).normalize(), giro: g.grande ? 4 : 9, tempo: 0 });
+  g.onde = 'voando';
+  som('jogar');
+}
+const _dq = new THREE.Quaternion();
+function atualizarVoando(dt) {
+  const T = jog.tacar;
+  if (T) {
+    T.t += dt;
+    if (!T.solto && T.t >= TACAR.solta) { T.solto = true; lancarPego(T.g); }
+    if (T.t >= TACAR.fim || jog.morto >= 0) jog.tacar = null;
+  }
+  for (let i = voando.length - 1; i >= 0; i--) {
+    const f = voando[i], p = f.p, r = f.r;
+    f.tempo += dt; f.v.y += FIS.gravidade * dt;
+    p.addScaledVector(f.v, dt);
+    let apoio = false;
+    if (p.y < r) { p.y = r; apoio = true; if (f.v.y < 0) { if (f.v.y < -2) som('quique', Math.min(1, -f.v.y / 12)); f.v.y *= -0.3; f.v.x *= 0.6; f.v.z *= 0.6; f.giro *= 0.5; } }
+    for (const s of solidos) {
+      if (p.x < s.min.x - r || p.x > s.max.x + r || p.y < s.min.y - r || p.y > s.max.y + r || p.z < s.min.z - r || p.z > s.max.z + r) continue;
+      const pens = [p.x - (s.min.x - r), (s.max.x + r) - p.x, p.y - (s.min.y - r), (s.max.y + r) - p.y, p.z - (s.min.z - r), (s.max.z + r) - p.z];
+      let k = 0; for (let j = 1; j < 6; j++) if (pens[j] < pens[k]) k = j;
+      const eixo = ['x', 'x', 'y', 'y', 'z', 'z'][k], sinal = k % 2 === 0 ? -1 : 1;
+      p[eixo] += sinal * pens[k];
+      if (f.v[eixo] * sinal < 0) { if (Math.abs(f.v[eixo]) > 2) som('quique', Math.min(1, Math.abs(f.v[eixo]) / 12)); f.v[eixo] *= -0.3; f.giro *= 0.6; }
+      if (k === 3) { apoio = true; f.v.x *= 0.7; f.v.z *= 0.7; }
+    }
+    // gira no ar, de ponta a ponta
+    _dq.setFromAxisAngle(f.eixo, -f.giro * dt);
+    f.g.obj.quaternion.premultiply(_dq); f.off.applyQuaternion(_dq);
+    f.g.obj.position.copy(p).add(f.off);
+    // parou (ou demorou demais): fica de pé no lugar onde caiu, e dá para pegar de novo
+    if ((apoio && Math.hypot(f.v.x, f.v.y, f.v.z) < 1.2) || f.tempo > 8) {
+      const g = f.g, L = g.local, a = new THREE.Euler().setFromQuaternion(g.obj.quaternion, 'YXZ').y;
+      _off.set(L.cx, 0, L.cz).applyAxisAngle(EIXO_Y, a);
+      g.obj.rotation.set(0, a, 0);
+      g.obj.position.set(p.x - _off.x, p.y - r - L.baixo + 0.005, p.z - _off.z);
+      g.onde = 'mundo'; centroDoPegavel(g); voando.splice(i, 1);
+    }
+  }
 }
 function voltarAoLugar(g) {
   g.obj.position.copy(g.inicio.pos); g.obj.rotation.copy(g.inicio.rot);
@@ -711,7 +789,7 @@ function guardarPego(onde) {
   const g = pegando; pegando = null;
   if (onde === 'mao' && pegos.mao.length < MAO_LIVRES) {
     g.onde = 'mao'; pegos.mao.push(g); mao.sel = 2 + pegos.mao.length - 1; arma.estado.pronta = 0;
-    mensagem('Na mão: ' + g.nome + '. Clique (ou "Largar") para largar.', 2600);
+    mensagem('Na mão: ' + g.nome + '. Clique para tacar longe; Z larga no chão.', 2600);
   } else {
     g.onde = 'mochila'; pegos.mochila.push(g);
     mensagem(g.nome + ' guardado na mochila.', 2000);
@@ -861,7 +939,7 @@ function atualizarBolas(dt) {
   const A = jog.arremesso;
   if (A) {
     A.t += dt * ARREMESSO.rapidez;
-    if (!A.solto && A.t >= ARREMESSO.solta) { A.solto = true; soltarBola(); }
+    if (!A.solto && A.t >= ARREMESSO.solta) { A.solto = true; if (A.objeto) lancarPego(A.objeto); else soltarBola(); }
     if (A.t >= ARREMESSO.fim || jog.morto >= 0 || jog.nadando || jog.carro) jog.arremesso = null;
   }
   const r = 0.12;
@@ -1184,7 +1262,7 @@ function reiniciarJogo() {
   inimigo.reiniciar();
   soldado.reiniciar();
   portas.reiniciar(); jog.porta = null;
-  jog.pegar = null; pegos.mao.length = 0; pegos.mochila.length = 0;
+  jog.pegar = null; jog.tacar = null; voando.length = 0; pegos.mao.length = 0; pegos.mochila.length = 0;
   for (const g of predio.pegaveis) voltarAoLugar(g); // as coisas do prédio voltam para onde estavam
   if (jog.carro) sairDoCarro();
   for (const c of carros) c.reiniciar(c.inicio);
@@ -1563,6 +1641,7 @@ function animarBoneco(dt) {
       especiais: especiais(), puloCorrendo: !!jog.puloCorrendo,
       maoEAlvo: jog.carro && jog.morto < 0 ? (armaEsquerda() ? carro.pegaVolanteDireita() : carro.pegaVolante()) : null,
       maoLeme: null,
+      carregar: carregandoGrande(),
       armaEsquerda: armaEsquerda(), maoFora: jog.carro && carro.motoristaNoMeio && jog.ladoJanela ? maoForaDaJanela() : null,
       umaMao: pq.aberto || jog.carro || jog.nadando, coice: arma.estado.coice, // no paraquedas e no carro, atira com uma mão só (a outra segura a corda ou o volante)
       saindo: jog.escada && jog.escada.modo === 'saindo' && jog.escada.clip ? jog.escada.clip : null,
@@ -1646,7 +1725,7 @@ function atualizarMao() {
   for (const id of ['mira', 'municao', 'btn-toque-atirar', 'btn-toque-recarregar']) if ($(id).hidden === comArma) $(id).hidden = !comArma;
   const bu = $('btn-toque-usar');
   if (bu.hidden === usa) bu.hidden = !usa;
-  if (usa) bu.textContent = n === 'Granada' ? 'Jogar' : obj ? 'Largar' : n === 'Garrafa de água' ? 'Beber' : 'Comer';
+  if (usa) bu.textContent = n === 'Granada' ? 'Jogar' : obj ? 'Tacar' : n === 'Garrafa de água' ? 'Beber' : 'Comer';
   // correndo, aparece a opção da cambalhota (no celular, o botão Mortal vira Cambalhota)
   const caindo = !jog.noChao && quedaPerigosa() && !jog.rolarPouso && !pq.aberto && !jog.carro && !jog.escada && !jog.nadando;
   const camb = estado === 'jogando' && (correndoRapido() || caindo) && !jog.rolar && !jog.mortal && jog.morto < 0;
@@ -1939,7 +2018,7 @@ function quadro(agora) {
   }
   arma.atualizar(estado === 'jogando' ? dt : 0, { maoD, direcaoMao: dirMao, mira: cam.miraArma, primeira: cam.primeira, alvoMira: pontoDaMira() });
   alvos.atualizar(estado === 'jogando' ? dt : 0);
-  if (estado === 'jogando') { atualizarPorta(dt); atualizarPegar(dt); portas.atualizar(dt); }
+  if (estado === 'jogando') { atualizarPorta(dt); atualizarPegar(dt); atualizarVoando(dt); portas.atualizar(dt); }
   segurarPegos(modelo ? modelo.maoD() : maoD, modelo ? modelo.maoE() : maoD);
   for (const c of carros) {
     c.atualizarFumaca(estado === 'jogando' ? dt : 0);
@@ -1959,4 +2038,4 @@ function quadro(agora) {
 requestAnimationFrame(quadro);
 
 // para testes automáticos
-window.__ermo = { pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, torre, tomarDano, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };
+window.__ermo = { voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, torre, tomarDano, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };
