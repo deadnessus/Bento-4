@@ -58,6 +58,18 @@
       "js": "setTimeout(() => { window.__ermo.camFixa = { pos: [-1, 10.8, 41], alvo: [-6, 9.6, 45] }; }, 2500)",
       "esperar": 8000,
       "descricao": "o último andar que dá para chegar pela escada (4º piso): parede de dentro, piso e teto de perto"
+    },
+    {
+      "nome": "predio-escombros",
+      "js": "setTimeout(() => { window.__ermo.camFixa = { pos: [20, 2.2, 40], alvo: [12, 1, 44] }; }, 2500)",
+      "esperar": 8000,
+      "descricao": "o monte de entulho do lado que desabou, de perto: forma de encosta, pedaços de concreto e tijolo por cima, escada de concreto caída e a parede com topo quebrado em zigue-zague"
+    },
+    {
+      "nome": "predio-escada-caida",
+      "js": "setTimeout(() => { window.__ermo.camFixa = { pos: [-1, 4.9, 44], alvo: [5, 4.5, 47] }; }, 2500)",
+      "esperar": 8000,
+      "descricao": "1º andar: a escada caída encostada no buraco do 2º andar, beiradas da laje recortadas e pendendo, rombo com tijolos lascados"
     }
   ]
 }

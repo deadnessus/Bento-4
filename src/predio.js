@@ -92,6 +92,68 @@ export function criarPredio(cena, solidos, malhasSolidas) {
     baldes.clear();
   }
 
+  // forma qualquer, já no lugar certo do mundo: cada triângulo vai para o balde do material escolhido pela direção dele
+  const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), nT = new THREE.Vector3();
+  function forma(g, escolher) {
+    const tom = 0.78 + rnd() * 0.27, quente = (rnd() - 0.5) * 0.06;
+    const cr = tom * (1 + quente), cg = tom, cb = tom * (1 - quente);
+    const gg = g.index ? g.toNonIndexed() : g, p = gg.attributes.position;
+    for (let i = 0; i + 2 < p.count; i += 3) {
+      va.fromBufferAttribute(p, i); vb.fromBufferAttribute(p, i + 1); vc.fromBufferAttribute(p, i + 2);
+      nT.crossVectors(e1.subVectors(vb, va), e2.subVectors(vc, va));
+      if (nT.lengthSq() < 1e-12) continue;
+      nT.normalize();
+      const mt = escolher(nT), m = mt.userData.metros || 2;
+      if (!baldes.has(mt)) baldes.set(mt, { p: [], n: [], u: [], c: [] });
+      const bd = baldes.get(mt), ax = Math.abs(nT.x), ay = Math.abs(nT.y), az = Math.abs(nT.z);
+      for (const v of [va, vb, vc]) {
+        if (ax >= ay && ax >= az) bd.u.push(v.z / m, v.y / m); else if (ay >= az) bd.u.push(v.x / m, v.z / m); else bd.u.push(v.x / m, v.y / m);
+        bd.p.push(v.x, v.y, v.z); bd.n.push(nT.x, nT.y, nT.z); bd.c.push(cr, cg, cb);
+      }
+    }
+    if (gg !== g) gg.dispose();
+  }
+  const extrudar = (pts, grossura) => new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([a, b]) => new THREE.Vector2(a, b))), { depth: grossura, bevelEnabled: false, curveSegments: 1 });
+  // polígono no plano de uma parede (pontos [a, y]), com a grossura da parede
+  function placaParede(eixo, c, pts, grossura, escolher) {
+    const g = extrudar(pts, grossura);
+    g.applyMatrix4(eixo === 'x' ? new THREE.Matrix4().makeTranslation(0, 0, c - grossura / 2)
+      : new THREE.Matrix4().set(0, 0, -1, c + grossura / 2, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1));
+    forma(g, escolher); g.dispose();
+  }
+  const escolherLaje = (n) => (n.y > 0.7 ? M.chao : M.teto);
+  // polígono deitado (pontos [x, z]) de y0 até y1; `cair(x, z)` = quanto aquele ponto desce (a beirada quebrada pendendo)
+  function placaLaje(pts, y0, y1, cair = null) {
+    const g = extrudar(pts.map(([x, z]) => [x, -z]), y1 - y0);
+    g.applyMatrix4(new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, 1, y0, 0, -1, 0, 0, 0, 0, 0, 1));
+    if (cair) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) - cair(p.getX(i), p.getZ(i))); }
+    forma(g, escolherLaje); g.dispose();
+  }
+  // contorno de um retângulo w x h todo lascado nas bordas (para pedaços caídos)
+  function contornoQuebrado(w, h, fundo = 0.25) {
+    const pts = [], lados = [[-w / 2, -h / 2, w / 2, -h / 2], [w / 2, -h / 2, w / 2, h / 2], [w / 2, h / 2, -w / 2, h / 2], [-w / 2, h / 2, -w / 2, -h / 2]];
+    for (const [x0, y0, x1, y1] of lados) {
+      const len = Math.hypot(x1 - x0, y1 - y0), n = Math.max(2, Math.round(len / 0.28)), nx = -(y1 - y0) / len, ny = (x1 - x0) / len;
+      for (let j = 0; j < n; j++) { const t = j / n, d = rnd() * fundo * (j === 0 ? 1.6 : 1); pts.push([x0 + (x1 - x0) * t + nx * d, y0 + (y1 - y0) * t + ny * d]); }
+    }
+    return pts;
+  }
+  // beirada quebrada de laje: do segmento (xa,za)-(xb,zb) sai uma língua recortada para o lado (dx,dz), pendendo para baixo
+  function lingua(xa, za, xb, zb, dx, dz, y0, fundo = 0.6) {
+    const len = Math.hypot(xb - xa, zb - za), n = Math.max(2, Math.round(len / 0.22)), pts = [];
+    const recuo = 0.03, pend = 0.15 + rnd() * 0.45;
+    pts.push([xa - dx * recuo, za - dz * recuo]);
+    for (let j = 0; j <= n; j++) {
+      const t = j / n, ponta = Math.sin(Math.PI * t), d = (0.08 + rnd() * fundo) * (0.35 + 0.65 * ponta);
+      pts.push([xa + (xb - xa) * t + dx * d, za + (zb - za) * t + dz * d]);
+    }
+    pts.push([xb - dx * recuo, zb - dz * recuo]);
+    // a ordem dos pontos precisa girar no sentido certo: confere pela área
+    let area = 0; for (let i = 0; i < pts.length; i++) { const [x1, z1] = pts[i], [x2, z2] = pts[(i + 1) % pts.length]; area += x1 * -z2 - x2 * -z1; }
+    if (area < 0) pts.reverse();
+    placaLaje(pts, y0, y0 + L * (0.6 + rnd() * 0.4), (x, z) => Math.max(0, (x - xa) * dx + (z - za) * dz) * pend);
+  }
+
   // ---------------------------------------------------------------- paredes com janelas e topo quebrado
   // eixo 'x': a parede corre em x na linha z = c; eixo 'z': corre em z na linha x = c.
   // buracos: [a, b, y0, y1]; topo(a) = até onde a parede vai naquele ponto (quebrada em degraus no lado que caiu)
@@ -106,15 +168,55 @@ export function criarPredio(cena, solidos, malhasSolidas) {
     for (const [a, b] of buracos) { if (a > a0 && a < a1) cortes.add(a); if (b > a0 && b < a1) cortes.add(b); }
     for (let a = a0 + 1.1; a < a1 - 0.3; a += 0.9 + rnd() * 0.9) cortes.add(a); // pedaços para o topo quebrar irregular
     const cs = [...cortes].sort((p, q) => p - q);
+    const hc = cs.map((a) => topo(a)), hMax = Math.max(...hc);   // a altura em cada corte: os pedaços vizinhos se encontram
+    const sinal = foraPositivo ? 1 : -1;
+    const escolher = (n) => { const d = (eixo === 'x' ? n.z : n.x) * sinal; return d > 0.7 ? fora : d < -0.7 ? M.dentro : fora; };
     for (let i = 0; i < cs.length - 1; i++) {
-      const a = cs[i], b = cs[i + 1], meio = (a + b) / 2, alto = topo(meio);
+      const a = cs[i], b = cs[i + 1], meio = (a + b) / 2, ha = hc[i], hb = hc[i + 1];
+      const quebrada = ha < hMax - 0.01 || hb < hMax - 0.01;
+      // o topo quebrado: uma linha em zigue-zague de ha até hb, sem cantos retos
+      const linha = [];
+      if (quebrada) {
+        const n = Math.max(2, Math.round((b - a) / 0.2));
+        for (let j = 0; j <= n; j++) {
+          const t = j / n; let h = ha + (hb - ha) * t;
+          if (j > 0 && j < n) h += (rnd() - 0.62) * 0.75;
+          linha.push([a + (b - a) * t + (j > 0 && j < n ? (rnd() - 0.5) * 0.06 : 0), h]);
+        }
+      }
+      const baixo = quebrada ? Math.min(...linha.map((q) => q[1])) : ha;
+      const alto = quebrada ? Math.max(0.05, baixo - 0.05) : ha;
       // os buracos que passam por este pedaço viram vãos na altura
       const vaos = buracos.filter(([ba, bb]) => ba < meio && bb > meio).map(([, , y0, y1]) => [y0, y1]).sort((p, q) => p[0] - q[0]);
       let y = 0;
-      for (const [y0, y1] of vaos) { if (y0 > y + 0.02) pedaco(a, b, y, Math.min(y0, alto)); y = Math.max(y, y1); }
-      if (alto > y + 0.02) pedaco(a, b, y, alto);
+      for (const [y0, y1] of vaos) { if (y0 >= alto) break; if (y0 > y + 0.02) pedaco(a, b, y, Math.min(y0, alto)); y = Math.max(y, y1); }
+      if (!quebrada) { if (alto > y + 0.02) pedaco(a, b, y, alto); continue; }
+      if (y >= Math.max(...linha.map((q) => q[1])) - 0.15) continue;
+      const base = y;
+      const pts = [[a, base], [b, base], ...linha.slice().reverse().map(([q, h]) => [q, Math.max(h, base + 0.12)])];
+      placaParede(eixo, c, pts, E, escolher);
+      const yb = Math.max(base + 0.05, baixo);
+      pecas.push({ eixo, c, a, b, ya: base, yb });
+      if (eixo === 'x') solidos.push({ min: V(a, base, c - E / 2), max: V(b, yb, c + E / 2) });
+      else solidos.push({ min: V(c - E / 2, base, a), max: V(c + E / 2, yb, b) });
     }
-    if (!interna) for (const [ba, bb, by0, by1] of buracos) janelasFora.push({ eixo, c, a: ba, b: bb, y0: by0, y1: by1, fora: foraPositivo ? 1 : -1 });
+    // rombos (buracos de explosão): as bordas ficam com os tijolos lascados para dentro do buraco
+    const existeAqui = (q, y) => pecas.some((pc) => pc.eixo === eixo && Math.abs(pc.c - c) < 0.01 && q >= pc.a - 0.01 && q <= pc.b + 0.01 && y >= pc.ya - 0.01 && y <= pc.yb + 0.01);
+    for (const [ba, bb, by0, by1, rombo] of buracos) {
+      if (!rombo) continue;
+      const bordas = [[ba, by1, bb, by1, 0, -1, existeAqui((ba + bb) / 2, by1 + 0.1)], [ba, by0, ba, by1, 1, 0, existeAqui(ba - 0.1, (by0 + by1) / 2)], [bb, by1, bb, by0, -1, 0, existeAqui(bb + 0.1, (by0 + by1) / 2)]];
+      if (by0 > 0.05) bordas.push([bb, by0, ba, by0, 0, 1, existeAqui((ba + bb) / 2, by0 - 0.1)]);
+      for (const [a0_, y0_, a1_, y1_, da, dy, tem] of bordas) {
+        if (!tem) continue;
+        const len = Math.hypot(a1_ - a0_, y1_ - y0_), n = Math.max(3, Math.round(len / 0.18)), pts = [[a0_ - da * 0.02, y0_ - dy * 0.02]];
+        for (let j = 0; j <= n; j++) { const t = j / n, d = (0.05 + rnd() * 0.5) * (0.3 + 0.7 * Math.sin(Math.PI * t)); pts.push([a0_ + (a1_ - a0_) * t + da * d, y0_ + (y1_ - y0_) * t + dy * d]); }
+        pts.push([a1_ - da * 0.02, y1_ - dy * 0.02]);
+        let area = 0; for (let k = 0; k < pts.length; k++) { const [x1, y1] = pts[k], [x2, y2] = pts[(k + 1) % pts.length]; area += x1 * y2 - x2 * y1; }
+        if (area < 0) pts.reverse();
+        placaParede(eixo, c, pts, E * 0.96, escolher);
+      }
+    }
+    if (!interna) for (const [ba, bb, by0, by1, rombo] of buracos) if (!rombo) janelasFora.push({ eixo, c, a: ba, b: bb, y0: by0, y1: by1, fora: foraPositivo ? 1 : -1 });
     function pedaco(a, b, ya, yb) {
       if (yb - ya < 0.02) return;
       pecas.push({ eixo, c, a, b, ya, yb });
@@ -137,10 +239,10 @@ export function criarPredio(cena, solidos, malhasSolidas) {
   // frente (z = Z0): porta e duas vitrines de loja no térreo; um rombo de explosão no 2º e 3º andar
   parede('x', Z0, X0, X1, [
     [P.x - 1.1, P.x + 1.1, 0, 2.6], [P.x - 6.2, P.x - 2.8, 0.6, 2.7], [P.x + 2.8, P.x + 6.2, 0.6, 2.7],
-    ...andaresDeCima(janelasX, 1.4), [P.x + 2.2, P.x + 6.0, H + 1.0, 2 * H + 2.0],
+    ...andaresDeCima(janelasX, 1.4), [P.x + 2.2, P.x + 6.0, H + 1.0, 2 * H + 2.0, true],
   ], ruina, false);
   // fundo (z = Z1): a parede do térreo caiu num pedaço grande
-  parede('x', Z1, X0, X1, [[P.x + 1.0, P.x + 5.5, 0, 2.9], [P.x - 1.5, P.x - 0.3, 0, 2.3], ...andaresDeCima(janelasX, 1.4)], ruina, true);
+  parede('x', Z1, X0, X1, [[P.x + 1.0, P.x + 5.5, 0, 2.9, true], [P.x - 1.5, P.x - 0.3, 0, 2.3], ...andaresDeCima(janelasX, 1.4)], ruina, true);
   // lados: o esquerdo inteiro; o direito quebrado bem mais baixo (foi o lado que caiu)
   const portaAnexo = (k) => [P.z + 2.8, P.z + 4.0, k * H, k * H + 2.3];
   parede('z', X0, Z0 + E / 2, Z1 - E / 2, [...fileira(janelasZ.slice(0, 2), 1.4, 0), portaAnexo(0), ...fileira(janelasZ.slice(0, 2), 1.4, 1), portaAnexo(1),
@@ -154,7 +256,7 @@ export function criarPredio(cena, solidos, malhasSolidas) {
   parede('x', A.z1, A.x0, A.x1 - E / 2, [...fileira([A.x0 + 2, A.x0 + 5.2], 1.4, 0), ...fileira([A.x0 + 2, A.x0 + 5.2], 1.4, 1)], (a) => (a < A.x0 + 3.5 ? AT - 0.9 - rnd() * 0.8 : AT), true);
   parede('z', A.x0, A.z0 + E / 2, A.z1 - E / 2, [...fileira([P.z + 1.5, P.z + 5.5], 1.4, 0), ...fileira([P.z + 1.5, P.z + 5.5], 1.4, 1)], () => AT, false);
 
-  parede('z', X1, Z0 + E / 2, Z1 - E / 2, [...fileira(janelasZ, 1.4, 0), ...andaresDeCima(janelasZ, 1.4), [P.z - 1.8, P.z + 2.4, H + 0.4, 2 * H + 1.2]],
+  parede('z', X1, Z0 + E / 2, Z1 - E / 2, [...fileira(janelasZ, 1.4, 0), ...andaresDeCima(janelasZ, 1.4), [P.z - 1.8, P.z + 2.4, H + 0.4, 2 * H + 1.2, true]],
     () => 2 * H + 0.4 + rnd() * 2.2, true);
 
   // pisos do anexo (o telhado dele tem um rombo)
@@ -266,6 +368,21 @@ export function criarPredio(cena, solidos, malhasSolidas) {
     }
     for (const chave of [...abertos.keys()]) fecharTira(chave, zi1);
   }
+  // beiradas quebradas: em vez de degraus retos, a laje termina recortada e pendendo
+  const naEscada = (x, z, k) => k <= ULTIMO && z > S.zB0 - 0.35 && Math.abs(x - S.x0) < 0.35;
+  const noBuraco = (x, z, k) => BUR[k] && Math.abs(x - BUR[k].x0) < 0.05 && z > BUR[k].z0 && z < BUR[k].z1;
+  for (const [x, y0, zm, k] of pontasLaje) if (!naEscada(x, zm, k) && !noBuraco(x, zm, k)) lingua(x, zm - 0.32, x, zm + 0.32, 1, 0, y0);
+  function bordaDeBuraco(x0, z0, x1, z1, y0, lados = [true, true, true, true]) {
+    const pedacos = (a, b, f) => { const n = Math.max(1, Math.round((b - a) / 0.7)); for (let j = 0; j < n; j++) f(a + (b - a) * j / n, a + (b - a) * (j + 1) / n); };
+    if (lados[0]) pedacos(x0, x1, (a, b) => lingua(a, z0, b, z0, 0, 1, y0, 0.45));
+    if (lados[1]) pedacos(x0, x1, (a, b) => lingua(a, z1, b, z1, 0, -1, y0, 0.45));
+    if (lados[2]) pedacos(z0, z1, (a, b) => lingua(x0, a, x0, b, 1, 0, y0, 0.45));
+    if (lados[3]) pedacos(z0, z1, (a, b) => lingua(x1, a, x1, b, -1, 0, y0, 0.45));
+  }
+  bordaDeBuraco(BUR[1].x0, BUR[1].z0, BUR[1].x1, BUR[1].z1, H - L);
+  bordaDeBuraco(BUR[2].x0, BUR[2].z0, BUR[2].x1, BUR[2].z1, 2 * H - L, [true, true, false, true]); // (o lado da escada caída fica livre)
+  bordaDeBuraco(P.x - 6, P.z - 1, P.x - 3.5, P.z + 1.5, N * H - L);
+  bordaDeBuraco(A.x0 + 3.0, P.z + 2.5, A.x0 + 5.6, az1, 2 * H - L, [true, false, true, true]);
 
   // ---------------------------------------------------------------- escada (do térreo até o 4º piso)
   for (let k = 0; k < ULTIMO; k++) {
@@ -296,24 +413,36 @@ export function criarPredio(cena, solidos, malhasSolidas) {
 
   // ---------------------------------------------------------------- entulho
   function monte(cx, cy, cz, rx, rz, alto, semente, fisica = true) {
-    const r2 = sorteio(semente);
+    const r2 = sorteio(semente), s1 = r2() * 9, s2 = r2() * 9, s3 = r2() * 9;
     const g = new THREE.SphereGeometry(1, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2);
     const p = g.attributes.position, uv = g.attributes.uv;
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-      const ruido = 1 + (r2() - 0.5) * 0.18 * Math.min(1, y * 3 + 0.2);
-      p.setXYZ(i, x * rx * ruido, Math.max(0, y * alto * ruido * (0.9 + 0.2 * r2())), z * rz * ruido);
+      // ruído suave (somando ondas): os pontos vizinhos sobem e descem juntos, sem lascas pontudas
+      const ruido = 1 + (0.16 * Math.sin(x * 3.1 + s1) * Math.sin(z * 2.7 + s2) + 0.1 * Math.sin(x * 6.3 + z * 5.1 + s3) * Math.sin(y * 4 + s1)
+        + 0.06 * Math.sin(x * 13.7 + s2) * Math.sin(z * 11.3 + s3) * Math.sin(y * 9 + s2)) * Math.min(1, y * 3 + 0.2);
+      // forma de monte de verdade (encosta inclinada, não meia bola): a altura cai até a borda
+      const rr = Math.min(1, Math.hypot(x, z));
+      p.setXYZ(i, x * rx * ruido, Math.max(0, alto * Math.pow(1 - rr, 0.8) * ruido), z * rz * ruido);
     }
     // a textura segue a superfície do monte (em volta e de cima para baixo), sem esticar nos lados
     const raioMedio = (rx + rz) / 2, arco = Math.hypot(raioMedio * Math.PI / 2, alto);
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * Math.PI * 2 * raioMedio / 2, uv.getY(i) * arco / 2);
-    const cores = []; for (let i = 0; i < p.count; i++) { const t = 0.8 + r2() * 0.2; cores.push(t, t, t); }
+    const cores = []; for (let i = 0; i < p.count; i++) { const t = 0.86 + 0.1 * Math.sin(p.getX(i) * 1.7 + s2) * Math.sin(p.getZ(i) * 1.3 + s3); cores.push(t, t, t); }
     g.setAttribute('color', new THREE.Float32BufferAttribute(cores, 3));
     g.computeVertexNormals();
     const m = new THREE.Mesh(g, M.entulho); m.position.set(cx, cy + 0.02, cz); m.castShadow = m.receiveShadow = true;
     grupo.add(m); malhas.push(m); malhasSolidas.push(m);
+    // pedaços de concreto e de tijolo espalhados por cima do monte
+    const nPed = Math.round(rx * rz * 5);
+    for (let j = 0; j < nPed; j++) {
+      const ang = r2() * Math.PI * 2, r = Math.sqrt(r2()) * 0.92, px = Math.cos(ang) * r, pz = Math.sin(ang) * r;
+      const py = alto * Math.pow(1 - r, 0.8) * 0.95;
+      const tam = 0.2 + r2() * r2() * 1.1, fina = 0.1 + r2() * 0.25;
+      placa(cx + px * rx, cy + py, cz + pz * rz, tam * (0.7 + r2() * 0.6), fina, tam * (0.6 + r2() * 0.6), (r2() - 0.5) * 1.6, r2() * 6, (r2() - 0.5) * 1.6, r2() < 0.35 ? M.fora : M.teto);
+    }
     if (fisica) for (let k = 1; k <= 6; k++) { // degraus invisíveis subindo até o topo do monte
-      const f = Math.sqrt(1 - Math.pow(k / 6.5, 2));
+      const f = 1 - Math.pow(k / 6 * 0.88, 1.25);  // a encosta do monte, em degraus invisíveis
       solidos.push({ min: V(cx - rx * f, cy, cz - rz * f), max: V(cx + rx * f, cy + alto * k / 6 * 0.88, cz + rz * f) });
     }
   }
@@ -327,9 +456,16 @@ export function criarPredio(cena, solidos, malhasSolidas) {
   monte(P.x + 1.8, 3 * H, P.z + 1.0, 1.6, 2.6, 0.8, 29, false); // em cima da beirada do 4º piso
   monte(P.x + 5.5, 2 * H, P.z - 2.5, 2.0, 2.4, 0.8, 31, false);
   // pedaços de laje caídos, inclinados (enfeite; a câmera e as balas batem neles)
-  function placa(cx, cy, cz, lx, ly, lz, rx, ry, rz) {
+  function placa(cx, cy, cz, lx, ly, lz, rx, ry, rz, mat = M.teto) {
     const matriz = new THREE.Matrix4().compose(V(cx, cy, cz), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), V(1, 1, 1));
-    caixa(-lx / 2, -ly / 2, -lz / 2, lx / 2, ly / 2, lz / 2, M.teto, { solida: false, lados: LAJE, matriz });
+    // o lado mais fino vira a grossura; os outros dois formam um contorno todo lascado
+    const dims = [lx, ly, lz], eixos = [V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)];
+    const t = dims.indexOf(Math.min(...dims)), [u, v] = [0, 1, 2].filter((i) => i !== t);
+    const g = extrudar(contornoQuebrado(dims[u], dims[v], 0.3), dims[t]);
+    g.translate(0, 0, -dims[t] / 2);
+    const ew = eixos[t].clone(); if (new THREE.Vector3().crossVectors(eixos[u], eixos[v]).dot(ew) < 0) ew.negate();
+    g.applyMatrix4(new THREE.Matrix4().makeBasis(eixos[u], eixos[v], ew)); g.applyMatrix4(matriz);
+    forma(g, () => mat); g.dispose();
   }
   placa(b1x + 0.7, 1.2, b1z - 0.2, 2.6, 0.24, 1.7, 0.25, 0.4, 0.75);
   placa(b1x - 1.3, 0.6, b1z + 1.0, 1.7, 0.22, 1.1, -0.35, 1.1, 0.2);
@@ -449,7 +585,7 @@ export function criarPredio(cena, solidos, malhasSolidas) {
       const pe = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.95, 0.04), metal); pe.position.set(px, y + 0.47, pz); junto(pe);
     }
     // o lance de escada até o patamar de cima
-    if (k < N - 1) {
+    if (k < N - 1 && k !== 1) { // (o lance do 1º para o 2º patamar caiu: está no chão, embaixo)
       const sobe = (k % 2) ? 1 : -1, za = sobe > 0 ? fz0 + 0.3 : fz1 - 0.3, zb = za + sobe * 2.8, comp = Math.hypot(2.8, H);
       const ang = Math.atan2(H, 2.8);
       for (const dx of [0.12, 0.62]) {
@@ -476,6 +612,50 @@ export function criarPredio(cena, solidos, malhasSolidas) {
     const pe = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.6, 0.14), metal); pe.position.set(P.x - 6.3 + dx, N * H + 0.8, P.z - 3.3 + dz); junto(pe);
   }
   solidos.push({ min: V(P.x - 7.7, N * H, P.z - 4.7), max: V(P.x - 4.9, N * H + 4.4, P.z - 1.9) });
+
+  // ---------------------------------------------------------------- escadas derrubadas
+  // um lance de escada de concreto num sistema próprio (x = para a frente, subindo), depois girado e posto no lugar
+  function lanceCaido(pos, rotY, incl, giro, nDeg, larg, run = 0.28, rise = 0.19, quebraFim = true) {
+    const matriz = new THREE.Matrix4().compose(pos, new THREE.Quaternion().setFromEuler(new THREE.Euler(giro, rotY, incl, 'YZX')), V(1, 1, 1));
+    for (let i = 0; i < nDeg; i++) {
+      if (quebraFim && i === nDeg - 1 && rnd() < 0.5) continue;
+      const fim = quebraFim && i >= nDeg - 2 ? 0.55 + rnd() * 0.4 : 1;          // os últimos degraus quebrados pela metade
+      caixa(i * run, i * rise - 0.12, -larg / 2, (i + 1) * run, (i + 1) * rise, -larg / 2 + larg * fim, M.chao, { solida: false, lados: LAJE, matriz });
+    }
+    // a laje de baixo da escada, inclinada, com a ponta lascada
+    const ang = Math.atan2(rise, run), comp = Math.hypot(nDeg * run, nDeg * rise);
+    const g = extrudar(contornoQuebrado(comp, larg, 0.12).map(([a, b]) => [a + comp / 2, b]), 0.16);
+    g.applyMatrix4(new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, 1, -0.28, 0, -1, 0, 0, 0, 0, 0, 1));
+    g.applyMatrix4(new THREE.Matrix4().makeRotationZ(ang)); g.applyMatrix4(matriz);
+    forma(g, () => M.teto); g.dispose();
+    // ferros saindo da ponta quebrada
+    for (let j = 0; j < 4; j++) {
+      const z0 = -larg / 2 + 0.15 + j * (larg - 0.3) / 3, x0 = nDeg * run, y0 = nDeg * rise - 0.2;
+      const pts = []; for (let k = 0; k <= 4; k++) pts.push(V(x0 + k * 0.09, y0 + k * 0.04 - k * k * 0.02 * rnd(), z0 + (rnd() - 0.5) * 0.05));
+      const tg = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 6, 0.012, 4); tg.applyMatrix4(matriz);
+      junto(new THREE.Mesh(tg, ferro));
+    }
+  }
+  // 1) dentro: o lance que caiu do 2º andar ficou encostado no buraco, em cima do entulho. Dá para subir por ele!
+  {
+    const n = 16, run = (BUR[2].x1 - 0.1 - (BUR[2].x0 - 0.15)) / n, rise = (H - 0.16) / n, x0 = BUR[2].x1 - 0.1, zc = b2z + 0.1, larg = 1.15;
+    lanceCaido(V(x0, H + 0.02, zc), Math.PI, 0, 0.05, n, larg, run, rise, false);
+    for (let i = 0; i < n; i++) solidos.push({ min: V(x0 - (i + 1) * run, H + (i + 1) * rise - 0.3, zc - larg * 0.45), max: V(x0 - i * run, H + (i + 1) * rise + 0.02, zc + larg * 0.45) });
+  }
+  // 2) fora: um lance inteiro caído de lado em cima do monte de entulho do lado que desabou
+  lanceCaido(V(X1 + 1.6, 1.1, P.z + 2.8), -0.7, -0.42, 0.55, 12, 1.15);
+  lanceCaido(V(X1 + 5.6, 0.5, P.z - 4.6), 2.3, -0.2, -0.9, 7, 1.1);
+  // 3) térreo: um pedaço de escada tombado perto do primeiro buraco
+  lanceCaido(V(b1x + 2.0, 0.55, b1z + 1.9), 2.2, -0.5, 1.15, 6, 1.0);
+  // 4) o lance da escada de incêndio que caiu, deitado no chão embaixo dela
+  {
+    const matriz = new THREE.Matrix4().compose(V(X0 - E / 2 - 2.0, 0.35, P.z - 4.2), new THREE.Quaternion().setFromEuler(new THREE.Euler(1.25, 0.35, 0.12, 'YZX')), V(1, 1, 1));
+    const pecaFerro = (geo, x, y, z, rz = 0) => { geo.applyMatrix4(new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, rz)), V(1, 1, 1))); geo.applyMatrix4(matriz); junto(new THREE.Mesh(geo, metal)); };
+    const ang = Math.atan2(H, 2.8), comp = Math.hypot(2.8, H);
+    for (const z of [-0.25, 0.25]) pecaFerro(new THREE.BoxGeometry(comp, 0.18, 0.03), 1.4, H / 2, z, ang);
+    for (let i = 1; i < 14; i++) pecaFerro(new THREE.BoxGeometry(0.18, 0.02, 0.5), i * 2.8 / 14, i * H / 14, 0);
+    solidos.push({ min: V(X0 - E / 2 - 3.6, 0, P.z - 5.4), max: V(X0 - E / 2 - 0.6, 0.35, P.z - 3.0) });
+  }
 
   juntarTudo();
   fechar();
