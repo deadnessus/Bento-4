@@ -34,7 +34,7 @@ export function criarPredio(cena, solidos, malhasSolidas) {
     return t;
   };
   const material = (nome, metros, extra = {}) => {
-    const mt = new THREE.MeshStandardMaterial({ map: tex(nome + '-cor.jpg', true), normalMap: tex(nome + '-relevo.jpg'), roughness: 0.93, metalness: 0, ...extra });
+    const mt = new THREE.MeshStandardMaterial({ map: tex(nome + '-cor.jpg', true), normalMap: tex(nome + '-relevo.jpg'), roughness: 0.93, metalness: 0, vertexColors: true, ...extra });
     mt.userData.metros = metros; // o tamanho de verdade da foto, para a textura não esticar
     return mt;
   };
@@ -55,13 +55,16 @@ export function criarPredio(cena, solidos, malhasSolidas) {
   const baldes = new Map(); // material -> { p: [], n: [], u: [] }
   const tmp = new THREE.Vector3(), tmpN = new THREE.Vector3(), mN = new THREE.Matrix3();
   function caixa(x0, y0, z0, x1, y1, z1, mat, { solida = true, lados = null, matriz = null } = {}) {
+    // cada caixa recebe um tom um pouco diferente (sujeira, sol, umidade): quebra a repetição da foto de longe
+    const tom = 0.78 + rnd() * 0.27, quente = (rnd() - 0.5) * 0.06;
+    const cr = tom * (1 + quente), cg = tom, cb = tom * (1 - quente);
     const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).toNonIndexed();
     const pos = g.attributes.position, nor = g.attributes.normal;
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2;
     if (matriz) mN.getNormalMatrix(matriz);
     for (let f = 0; f < 6; f++) {
       const mt = (lados && lados[f]) || mat, m = mt.userData.metros || 2;
-      if (!baldes.has(mt)) baldes.set(mt, { p: [], n: [], u: [] });
+      if (!baldes.has(mt)) baldes.set(mt, { p: [], n: [], u: [], c: [] });
       const bd = baldes.get(mt);
       for (let k = 0; k < 6; k++) {
         const i = f * 6 + k;
@@ -69,7 +72,7 @@ export function criarPredio(cena, solidos, malhasSolidas) {
         if (f < 2) bd.u.push(z / m, y / m); else if (f < 4) bd.u.push(x / m, z / m); else bd.u.push(x / m, y / m);
         tmp.set(x, y, z); tmpN.set(nor.getX(i), nor.getY(i), nor.getZ(i));
         if (matriz) { tmp.applyMatrix4(matriz); tmpN.applyMatrix3(mN).normalize(); }
-        bd.p.push(tmp.x, tmp.y, tmp.z); bd.n.push(tmpN.x, tmpN.y, tmpN.z);
+        bd.p.push(tmp.x, tmp.y, tmp.z); bd.n.push(tmpN.x, tmpN.y, tmpN.z); bd.c.push(cr, cg, cb);
       }
     }
     g.dispose();
@@ -81,6 +84,7 @@ export function criarPredio(cena, solidos, malhasSolidas) {
       g.setAttribute('position', new THREE.Float32BufferAttribute(bd.p, 3));
       g.setAttribute('normal', new THREE.Float32BufferAttribute(bd.n, 3));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(bd.u, 2));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(bd.c, 3));
       g.computeBoundingSphere(); g.computeBoundingBox();
       const m = new THREE.Mesh(g, mt); m.castShadow = true; m.receiveShadow = true;
       grupo.add(m); malhas.push(m); malhasSolidas.push(m);
@@ -91,6 +95,7 @@ export function criarPredio(cena, solidos, malhasSolidas) {
   // ---------------------------------------------------------------- paredes com janelas e topo quebrado
   // eixo 'x': a parede corre em x na linha z = c; eixo 'z': corre em z na linha x = c.
   // buracos: [a, b, y0, y1]; topo(a) = até onde a parede vai naquele ponto (quebrada em degraus no lado que caiu)
+  const pecas = [], janelasFora = [];   // pedaços de parede que existem (para os enfeites) e as janelas de fora
   function parede(eixo, c, a0, a1, buracos, topo, foraPositivo, interna = false) {
     const fora = interna ? M.dentro : M.fora;
     const lados = eixo === 'x'
@@ -109,8 +114,10 @@ export function criarPredio(cena, solidos, malhasSolidas) {
       for (const [y0, y1] of vaos) { if (y0 > y + 0.02) pedaco(a, b, y, Math.min(y0, alto)); y = Math.max(y, y1); }
       if (alto > y + 0.02) pedaco(a, b, y, alto);
     }
+    if (!interna) for (const [ba, bb, by0, by1] of buracos) janelasFora.push({ eixo, c, a: ba, b: bb, y0: by0, y1: by1, fora: foraPositivo ? 1 : -1 });
     function pedaco(a, b, ya, yb) {
       if (yb - ya < 0.02) return;
+      pecas.push({ eixo, c, a, b, ya, yb });
       if (eixo === 'x') caixa(a, ya, c - E / 2, b, yb, c + E / 2, M.dentro, { lados });
       else caixa(c - E / 2, ya, a, c + E / 2, yb, b, M.dentro, { lados });
     }
@@ -135,9 +142,82 @@ export function criarPredio(cena, solidos, malhasSolidas) {
   // fundo (z = Z1): a parede do térreo caiu num pedaço grande
   parede('x', Z1, X0, X1, [[P.x + 1.0, P.x + 5.5, 0, 2.9], [P.x - 1.5, P.x - 0.3, 0, 2.3], ...andaresDeCima(janelasX, 1.4)], ruina, true);
   // lados: o esquerdo inteiro; o direito quebrado bem mais baixo (foi o lado que caiu)
-  parede('z', X0, Z0 + E / 2, Z1 - E / 2, [...fileira(janelasZ, 1.4, 0), ...andaresDeCima(janelasZ, 1.4)], cheia, false);
+  const portaAnexo = (k) => [P.z + 2.8, P.z + 4.0, k * H, k * H + 2.3];
+  parede('z', X0, Z0 + E / 2, Z1 - E / 2, [...fileira(janelasZ.slice(0, 2), 1.4, 0), portaAnexo(0), ...fileira(janelasZ.slice(0, 2), 1.4, 1), portaAnexo(1),
+    ...(() => { const r = []; for (let k = 2; k < N; k++) r.push(...fileira(janelasZ, 1.4, k)); return r; })()], cheia, false);
+
+  // ---------------------------------------------------------------- anexo de 2 andares do lado esquerdo (o prédio fica em L)
+  const A = { x0: X0 - 7.5, x1: X0, z0: P.z - 1.0, z1: Z1 + 2.5 };
+  const AT = 2 * H + 0.7;
+  const ax0 = A.x0 + E / 2, az0 = A.z0 + E / 2, az1 = A.z1 - E / 2;
+  parede('x', A.z0, A.x0, A.x1 - E / 2, [[A.x0 + 2.4, A.x0 + 3.6, 0, 2.4], [A.x0 + 5.0, A.x0 + 6.4, 0.9, 2.4], ...fileira([A.x0 + 1.6, A.x0 + 5.6], 1.4, 1)], () => AT, false);
+  parede('x', A.z1, A.x0, A.x1 - E / 2, [...fileira([A.x0 + 2, A.x0 + 5.2], 1.4, 0), ...fileira([A.x0 + 2, A.x0 + 5.2], 1.4, 1)], (a) => (a < A.x0 + 3.5 ? AT - 0.9 - rnd() * 0.8 : AT), true);
+  parede('z', A.x0, A.z0 + E / 2, A.z1 - E / 2, [...fileira([P.z + 1.5, P.z + 5.5], 1.4, 0), ...fileira([P.z + 1.5, P.z + 5.5], 1.4, 1)], () => AT, false);
+
   parede('z', X1, Z0 + E / 2, Z1 - E / 2, [...fileira(janelasZ, 1.4, 0), ...andaresDeCima(janelasZ, 1.4), [P.z - 1.8, P.z + 2.4, H + 0.4, 2 * H + 1.2]],
     () => 2 * H + 0.4 + rnd() * 2.2, true);
+
+  // pisos do anexo (o telhado dele tem um rombo)
+  caixa(ax0, 0, az0, A.x1 - E / 2, 0.01, az1, M.chao, { solida: false });
+  caixa(ax0, H - L, az0, A.x1 - E / 2, H, az1, M.chao, { lados: LAJE });
+  caixa(ax0, 2 * H - L, az0, A.x0 + 3.0, 2 * H, az1, M.teto);
+  caixa(A.x0 + 3.0, 2 * H - L, az0, A.x1 - E / 2, 2 * H, P.z + 2.5, M.teto);
+  caixa(A.x0 + 5.6, 2 * H - L, P.z + 2.5, A.x1 - E / 2, 2 * H, az1, M.teto);
+
+  // ---------------------------------------------------------------- enfeites da fachada (como nos prédios comerciais antigos de tijolo)
+  // só aparecem onde a parede ainda existe (no lado que desabou eles somem junto)
+  const noAnexo = (eixo, c, a, y) => eixo === 'z' && Math.abs(c - X0) < 0.01 && a > A.z0 - 0.2 && y < AT + 0.2; // a parede que fica dentro do anexo
+  const coberto = (eixo, c, a, y) => !noAnexo(eixo, c, a, y) && pecas.some((q) => q.eixo === eixo && Math.abs(q.c - c) < 0.01 && a >= q.a - 0.01 && a <= q.b + 0.01 && y >= q.ya - 0.01 && y <= q.yb + 0.01);
+  // uma faixa saliente na parede: de a0 a a1, de y0 a y1, saindo `prof` para fora
+  function saliencia(eixo, c, fora, a0, a1, y0, y1, prof, mat, conferir = true) {
+    const passo = 0.25, f0 = c + fora * (E / 2 - 0.02), f1 = c + fora * (E / 2 + prof);
+    const pz0 = Math.min(f0, f1), pz1 = Math.max(f0, f1);
+    let ini = null;
+    for (let a = a0; a <= a1 + 1e-6; a += passo) {
+      const am = Math.min(a + passo / 2, a1);
+      const ok = a < a1 - 1e-6 && (!conferir || (coberto(eixo, c, am, y0 + 0.01) && coberto(eixo, c, am, y1 - 0.01)));
+      if (ok && ini === null) ini = a;
+      if (!ok && ini !== null) { bloco(ini, Math.min(a, a1)); ini = null; }
+    }
+    function bloco(a, b) {
+      if (eixo === 'x') caixa(a, y0, pz0, b, y1, pz1, mat, { solida: false });
+      else caixa(pz0, y0, a, pz1, y1, b, mat, { solida: false });
+    }
+  }
+  const FACHADAS = [
+    { eixo: 'x', c: Z0, fora: -1, a0: X0 - 0.15, a1: X1 + 0.15, topo: TOPO },
+    { eixo: 'x', c: Z1, fora: 1, a0: X0 - 0.15, a1: X1 + 0.15, topo: TOPO },
+    { eixo: 'z', c: X0, fora: -1, a0: Z0 - 0.15, a1: Z1 + 0.15, topo: TOPO },
+    { eixo: 'z', c: X1, fora: 1, a0: Z0 - 0.15, a1: Z1 + 0.15, topo: TOPO },
+    { eixo: 'x', c: A.z0, fora: -1, a0: A.x0 - 0.15, a1: A.x1 - E / 2, topo: AT },
+    { eixo: 'x', c: A.z1, fora: 1, a0: A.x0 - 0.15, a1: A.x1 - E / 2, topo: AT },
+    { eixo: 'z', c: A.x0, fora: -1, a0: A.z0 - 0.15, a1: A.z1 + 0.15, topo: AT },
+  ];
+  for (const fc of FACHADAS) {
+    const { eixo, c, fora, a0, a1, topo } = fc;
+    // faixas de pedra entre os andares
+    for (let k = 1; k * H < topo - 1; k++) saliencia(eixo, c, fora, a0, a1, k * H - 0.18, k * H + 0.06, 0.09, M.teto);
+    // base mais grossa no térreo
+    saliencia(eixo, c, fora, a0, a1, 0, 0.5, 0.06, M.teto);
+    // cornija no alto: uma faixa de tijolo saliente e a pedra por cima
+    saliencia(eixo, c, fora, a0, a1, topo - 0.55, topo - 0.2, 0.14, M.fora);
+    saliencia(eixo, c, fora, a0, a1, topo - 0.2, topo, 0.24, M.teto);
+    saliencia(eixo, c, fora, a0, a1, topo, topo + 0.1, 0.1, M.teto);
+    // pilares de tijolo nas pontas e entre as janelas
+    const larg = Math.abs(a1 - a0), n = Math.max(2, Math.round(larg / 5.6));
+    for (let i = 0; i <= n; i++) {
+      const am = a0 + 0.15 + (larg - 0.3) * (i / n);
+      for (let y = 0.5; y < topo - 0.55 - 0.01; y += 0.4) {
+        const y2 = Math.min(y + 0.4, topo - 0.55);
+        saliencia(eixo, c, fora, Math.max(a0, am - 0.32), Math.min(a1, am + 0.32), y, y2, 0.11, M.fora);
+      }
+    }
+  }
+  // parapeito (embaixo) e verga (em cima) de cada janela
+  for (const j of janelasFora) {
+    if (j.y0 > 0.3) saliencia(j.eixo, j.c, j.fora, j.a - 0.12, j.b + 0.12, j.y0 - 0.1, j.y0, 0.13, M.teto);
+    saliencia(j.eixo, j.c, j.fora, j.a - 0.08, j.b + 0.08, j.y1, j.y1 + 0.22, 0.05, M.teto);
+  }
 
   // ---------------------------------------------------------------- lajes (pisos dos andares e o telhado)
   // escada em zigue-zague no canto de trás, à esquerda: duas faixas lado a lado e um patamar no meio
@@ -168,16 +248,23 @@ export function criarPredio(cena, solidos, malhasSolidas) {
   const pontasLaje = [];                                     // onde ficam as beiradas quebradas (para os ferros)
   for (let k = 1; k <= N; k++) {
     const y1 = k * H, y0 = y1 - L;
+    // acha os pedaços de cada tira e junta as tiras vizinhas que têm o mesmo pedaço (o piso fica sem emendas)
+    const abertos = new Map(); // "x0:x1" -> z inicial
+    const fecharTira = (chave, zFim) => { const [xa, xb] = chave.split(':').map(Number); caixa(xa, y0, abertos.get(chave), xb, y1, zFim, M.chao, { lados: LAJE }); abertos.delete(chave); };
     for (let z = zi0; z < zi1 - 0.01; z += PASSO) {
       const z2 = Math.min(zi1, z + PASSO), zm = (z + z2) / 2;
+      const runs = new Set();
       let ini = null;
       for (let x = xi0; x <= xi1 + 0.001; x += PASSO / 2) {
         const tem = x < xi1 && existe(k, x + PASSO / 4, zm);
         if (tem && ini === null) ini = x;
-        if (!tem && ini !== null) { caixa(ini, y0, z, Math.min(x, xi1), y1, z2, M.chao, { lados: LAJE }); if (x < xi1) pontasLaje.push([x, y0, zm, k]); ini = null; }
+        if (!tem && ini !== null) { runs.add(ini.toFixed(3) + ':' + Math.min(x, xi1).toFixed(3)); if (x < xi1) pontasLaje.push([x, y0, zm, k]); ini = null; }
       }
-      if (ini !== null) caixa(ini, y0, z, xi1, y1, z2, M.chao, { lados: LAJE }); // a tira vai até a parede
+      if (ini !== null) runs.add(ini.toFixed(3) + ':' + xi1.toFixed(3));
+      for (const chave of [...abertos.keys()]) if (!runs.has(chave)) fecharTira(chave, z);
+      for (const chave of runs) if (!abertos.has(chave)) abertos.set(chave, z);
     }
+    for (const chave of [...abertos.keys()]) fecharTira(chave, zi1);
   }
 
   // ---------------------------------------------------------------- escada (do térreo até o 4º piso)
@@ -216,8 +303,12 @@ export function criarPredio(cena, solidos, malhasSolidas) {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
       const ruido = 1 + (r2() - 0.5) * 0.18 * Math.min(1, y * 3 + 0.2);
       p.setXYZ(i, x * rx * ruido, Math.max(0, y * alto * ruido * (0.9 + 0.2 * r2())), z * rz * ruido);
-      uv.setXY(i, (cx + x * rx) / 2, (cz + z * rz) / 2);
     }
+    // a textura segue a superfície do monte (em volta e de cima para baixo), sem esticar nos lados
+    const raioMedio = (rx + rz) / 2, arco = Math.hypot(raioMedio * Math.PI / 2, alto);
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * Math.PI * 2 * raioMedio / 2, uv.getY(i) * arco / 2);
+    const cores = []; for (let i = 0; i < p.count; i++) { const t = 0.8 + r2() * 0.2; cores.push(t, t, t); }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(cores, 3));
     g.computeVertexNormals();
     const m = new THREE.Mesh(g, M.entulho); m.position.set(cx, cy + 0.02, cz); m.castShadow = m.receiveShadow = true;
     grupo.add(m); malhas.push(m); malhasSolidas.push(m);
@@ -252,7 +343,9 @@ export function criarPredio(cena, solidos, malhasSolidas) {
     m.updateMatrix();
     const chave = m.material.uuid + (sombra ? 's' : '');
     if (!juntos.has(chave)) juntos.set(chave, { mat: m.material, sombra, gs: [] });
-    juntos.get(chave).gs.push(m.geometry.clone().applyMatrix4(m.matrix));
+    const g = m.geometry.clone().applyMatrix4(m.matrix);
+    if (m.material.vertexColors && !g.attributes.color) { const t = 0.75 + rnd() * 0.3, c = new Float32Array(g.attributes.position.count * 3).fill(t); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
+    juntos.get(chave).gs.push(g);
   }
   function juntarTudo() {
     for (const { mat, sombra, gs } of juntos.values()) {
@@ -323,6 +416,67 @@ export function criarPredio(cena, solidos, malhasSolidas) {
     t.position.set(P.x + 1 + rnd() * 5, 0.04 + i * 0.03, P.z - 4.5 + rnd() * 3); t.rotation.y = rnd() * 3; junto(t);
   }
 
+  // ---------------------------------------------------------------- loja do térreo: placa e toldo rasgado
+  const metal = new THREE.MeshStandardMaterial({ color: 0x3a3632, roughness: 0.6, metalness: 0.7 });
+  const placaLoja = new THREE.MeshStandardMaterial({ color: 0x5d6b58, roughness: 0.8, metalness: 0.3 });
+  const tPlaca = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.7, 0.08), placaLoja);
+  tPlaca.position.set(P.x - 4.5, 3.0 - 0.05, Z0 - E / 2 - 0.2); tPlaca.rotation.z = 0.04; junto(tPlaca);
+  const lona = new THREE.MeshStandardMaterial({ color: 0x7a3b2a, roughness: 0.95, side: THREE.DoubleSide });
+  for (const [cx, rasgo] of [[P.x - 4.5, 0], [P.x + 4.5, 1]]) {
+    for (let i = 0; i < 5; i++) { // varetas do toldo
+      const v = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 1.4), metal);
+      v.position.set(cx - 1.7 + i * 0.85, 2.55, Z0 - E / 2 - 0.62); v.rotation.x = -0.45; junto(v);
+    }
+    const g = new THREE.PlaneGeometry(3.6, 1.45, 8, 3), pp = g.attributes.position;
+    for (let i = 0; i < pp.count; i++) pp.setZ(i, (rnd() - 0.5) * 0.05 + (rasgo && pp.getX(i) > 0.4 ? -0.4 * (pp.getX(i) - 0.4) : 0));
+    g.computeVertexNormals();
+    const t = new THREE.Mesh(g, lona); t.position.set(cx - (rasgo ? 0.6 : 0), 2.56, Z0 - E / 2 - 0.6); t.rotation.x = -Math.PI / 2 + 0.45 + (rasgo ? 0.25 : 0);
+    if (rasgo) t.scale.x = 0.6;
+    junto(t);
+  }
+
+  // ---------------------------------------------------------------- escada de incêndio de ferro no lado esquerdo (acima do anexo)
+  const fz0 = P.z - 5.6, fz1 = P.z - 1.4, fx0 = X0 - E / 2 - 1.2, fx1 = X0 - E / 2;
+  for (let k = 1; k < N; k++) {
+    const y = k * H;
+    caixa(fx0, y - 0.06, fz0, fx1, y, fz1, M.teto, { solida: true }); // o piso do patamar (dá para pisar, saindo pela janela)
+    const grade = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.04, fz1 - fz0), metal); grade.position.set((fx0 + fx1) / 2, y + 0.005, (fz0 + fz1) / 2); junto(grade);
+    for (const [px, pz, lx, lz] of [[fx0, (fz0 + fz1) / 2, 0.04, fz1 - fz0], [(fx0 + fx1) / 2, fz0, 1.2, 0.04], [(fx0 + fx1) / 2, fz1, 1.2, 0.04]]) {
+      const c = new THREE.Mesh(new THREE.BoxGeometry(lx, 0.04, lz), metal); c.position.set(px, y + 0.95, pz); junto(c);
+      const c2 = new THREE.Mesh(new THREE.BoxGeometry(lx, 0.03, lz), metal); c2.position.set(px, y + 0.5, pz); junto(c2);
+    }
+    for (const [px, pz] of [[fx0, fz0], [fx0, fz1], [fx0, (fz0 + fz1) / 2]]) {
+      const pe = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.95, 0.04), metal); pe.position.set(px, y + 0.47, pz); junto(pe);
+    }
+    // o lance de escada até o patamar de cima
+    if (k < N - 1) {
+      const sobe = (k % 2) ? 1 : -1, za = sobe > 0 ? fz0 + 0.3 : fz1 - 0.3, zb = za + sobe * 2.8, comp = Math.hypot(2.8, H);
+      const ang = Math.atan2(H, 2.8);
+      for (const dx of [0.12, 0.62]) {
+        const lat = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.18, comp), metal);
+        lat.position.set(fx0 + dx, y + H / 2, (za + zb) / 2); lat.rotation.x = sobe > 0 ? -ang : ang; junto(lat);
+      }
+      for (let i = 1; i < 14; i++) {
+        const d = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.02, 0.18), metal);
+        d.position.set(fx0 + 0.37, y + i * H / 14, za + sobe * i * 2.8 / 14); junto(d);
+      }
+    }
+  }
+  // escada de mão pendurada embaixo do primeiro patamar
+  for (const dx of [0.3, 0.75]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.03, 2.2, 0.03), metal); r.position.set(fx0 + dx, H - 1.1, fz1 - 0.3); junto(r); }
+  for (let i = 0; i < 7; i++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.025, 0.025), metal); r.position.set(fx0 + 0.525, H - 0.2 - i * 0.3, fz1 - 0.3); junto(r); }
+
+  // ---------------------------------------------------------------- caixa-d'água de madeira no telhado
+  const madeiraVelha = new THREE.MeshStandardMaterial({ color: 0x5b4632, roughness: 0.95 });
+  const caixaAgua = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.4, 2.4, 20, 1), madeiraVelha);
+  caixaAgua.position.set(P.x - 6.3, N * H + 1.6 + 1.2, P.z - 3.3); junto(caixaAgua);
+  const tampa = new THREE.Mesh(new THREE.ConeGeometry(1.45, 0.8, 20), madeiraVelha); tampa.position.set(P.x - 6.3, N * H + 1.6 + 2.8, P.z - 3.3); junto(tampa);
+  for (let i = 0; i < 3; i++) { const aro = new THREE.Mesh(new THREE.TorusGeometry(1.33 + i * 0.03, 0.025, 4, 24), metal); aro.rotation.x = Math.PI / 2; aro.position.set(P.x - 6.3, N * H + 1.9 + i * 0.8, P.z - 3.3); junto(aro); }
+  for (const [dx, dz] of [[-0.9, -0.9], [0.9, -0.9], [-0.9, 0.9], [0.9, 0.9]]) {
+    const pe = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.6, 0.14), metal); pe.position.set(P.x - 6.3 + dx, N * H + 0.8, P.z - 3.3 + dz); junto(pe);
+  }
+  solidos.push({ min: V(P.x - 7.7, N * H, P.z - 4.7), max: V(P.x - 4.9, N * H + 4.4, P.z - 1.9) });
+
   juntarTudo();
   fechar();
 
@@ -339,7 +493,7 @@ export function criarPredio(cena, solidos, malhasSolidas) {
     ['cardboard_box_01', 4.0, 2.6, 0, 2.5, 'virado', false], ['wooden_crate_01', -3.0, -5.2, 0, 0.2, 'em pé', false],
     ['plastic_crate_01', 2.6, -4.7, 0, 1.2, 'virado', false], ['trashbag', 0.5, 0.0, 0, 0, 'em pé', false],
     ['trashbag', 0.9, -0.3, 0, 2.0, 'em pé', false], ['trashbag', -8.0, -1.2, 0, 1.0, 'em pé', false],
-    ['metal_jerrycan', 7.6, 2.0, 0, 0.7, 'deitado', false], ['WetFloorSign_01', -0.8, -5.3, 0, 0.5, 'deitado', false],
+    ['metal_jerrycan', 7.6, 2.0, 0, 0.7, 'deitado', false],
     // 1º andar
     ['metal_office_desk', 5.5, 3.8, 1, 3.3, 'em pé', true], ['SchoolChair_01', 6.2, 2.9, 1, 0.8, 'deitado', false],
     ['drawer_cabinet', -8.1, -1.0, 1, 1.57, 'frente', true], ['Sofa_01', 6.0, -3.6, 1, 0.2, 'em pé', true],
@@ -368,7 +522,11 @@ export function criarPredio(cena, solidos, malhasSolidas) {
         o.rotation.set(rx, giro, rz, 'YXZ'); o.position.set(0, 0, 0); o.updateMatrixWorld(true);
         const b = new THREE.Box3().setFromObject(o);
         o.position.set(x - (b.min.x + b.max.x) / 2, k * H + 0.01 - b.min.y, z - (b.min.z + b.max.z) / 2);
-        o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+        o.traverse((m) => {
+          if (!m.isMesh) return;
+          m.castShadow = true; m.receiveShadow = true;
+          if (nome === 'Sofa_01') { m.material = m.material.clone(); m.material.color.setHex(0x7d7264); m.material.roughness = 1; } // sofá velho e sujo
+        });
         grupo.add(o);
         if (solida) { o.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(o); solidos.push({ min: bb.min.clone(), max: bb.max.clone() }); }
       }
@@ -376,6 +534,7 @@ export function criarPredio(cena, solidos, malhasSolidas) {
   }
 
   // luz fraca lá dentro (o sol entra pelas janelas e pelos buracos; isto só tira o preto total)
+  { const l = new THREE.PointLight(0xffd9b0, 4, 10, 2); l.position.set(A.x0 + 3.5, 2.4, P.z + 2.5); grupo.add(l); }
   for (let k = 0; k <= ULTIMO; k++) {
     const l = new THREE.PointLight(0xffd9b0, 5, 12, 2); l.position.set(P.x - 2 + (k % 2) * 4, k * H + 2.5, P.z - 1); grupo.add(l);
   }

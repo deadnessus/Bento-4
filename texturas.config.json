@@ -46,6 +46,18 @@
       "js": "setTimeout(() => { window.__ermo.camFixa = { pos: [-7, 4.8, 42], alvo: [6, 3.4, 47] }; }, 2500)",
       "esperar": 8000,
       "descricao": "1º andar: buraco da escada, buraco no piso, mesa e cadeiras"
+    },
+    {
+      "nome": "predio-lado",
+      "js": "setTimeout(() => { window.__ermo.camFixa = { pos: [-26, 7, 30], alvo: [-4, 6, 46] }; }, 2500)",
+      "esperar": 8000,
+      "descricao": "o lado esquerdo do prédio: o anexo de 2 andares (prédio em L), escada de incêndio de ferro, pilares, faixas, parapeitos e cornija, caixa-d'água no telhado"
+    },
+    {
+      "nome": "predio-alto",
+      "js": "setTimeout(() => { window.__ermo.camFixa = { pos: [-1, 10.8, 41], alvo: [-6, 9.6, 45] }; }, 2500)",
+      "esperar": 8000,
+      "descricao": "o último andar que dá para chegar pela escada (4º piso): parede de dentro, piso e teto de perto"
     }
   ]
 }
