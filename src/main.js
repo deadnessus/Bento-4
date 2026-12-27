@@ -20,6 +20,7 @@ import { criarPortas } from './portas.js';
 import { criarInimigo } from './inimigo.js';
 import { criarPredio } from './predio.js';
 import { criarEspalhados } from './espalhados.js';
+import { reflexoPlanar } from './reflexo.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -90,6 +91,8 @@ const arena = criarArena(cena, solidos, malhasSolidas);
 const colina = criarColina(cena, solidos, malhasSolidas);
 // lago para nadar: um buraco cheio de água num barranco de terra (atrás e à esquerda do começo)
 const lago = criarLago(cena, malhasSolidas);
+// reflexo planar na água do lago (src/reflexo.js): imagem menor no celular, desliga na qualidade "baixo"
+reflexoPlanar(lago.agua, { resolucao: matchMedia('(pointer: coarse)').matches ? 256 : 512, ligado: () => gfx.nivel !== 'baixo' });
 // altura do chão feito por conta (colina, escorregador e o barranco do lago)
 const terreno = (x, z) => Math.max(colina.altura(x, z), lago.altura(x, z));
 const escadas = torre.escadas.concat(arena.escadas, colina.escadas);
@@ -146,7 +149,7 @@ const interativos = [];    // caixas, placas
 for (const p of portas.portas) interativos.push({ tipo: 'porta', get pos() { return p.centro; }, texto: () => (p.aberta ? 'Fechar a porta' : 'Abrir a porta'), agir: () => mexerPorta(p) });
 for (const c of carros) interativos.push({ tipo: 'carro', get pos() { return c.porta(); }, texto: () => 'Entrar no ' + c.nome, agir: () => entrarNoCarro(c) });
 // as caixas de itens: metal pintado com textura PBR (src/pbr.js)
-const mat = (cor, rough = 0.9, metal = 0) => materialPBR('metal-pintado', { metros: 0.8, cor, metal: metal > 0, relevo: 0.6 });
+const mat = (cor, rough = 0.9, metal = 0) => materialPBR('metal-pintado', { metros: 0.8, cor, metal: metal > 0, relevo: 0.6, local: true });
 
 // ---------------------------------------------------------------- Coisas para interagir
 const ITENS = ['Garrafa de água', 'Lata de feijão', 'Parafusos', 'Pilha', 'Fita adesiva', 'Bússola velha', 'Maçã', 'Corda'];

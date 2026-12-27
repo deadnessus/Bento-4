@@ -25,12 +25,22 @@ const VERTICE = `
     tpP = instanceMatrix * tpP;
     tpN = mat3(instanceMatrix) * tpN;
   #endif
-  vPosMundo = (modelMatrix * tpP).xyz;
-  vNorMundo = normalize(mat3(modelMatrix) * tpN);`;
+  #ifdef TP_LOCAL
+    vPosMundo = tpP.xyz; vNorMundo = normalize(tpN);   // presa à peça: anda e gira junto com ela
+    mat3 tpM = normalMatrix;
+    #ifdef USE_INSTANCING
+      tpM = normalMatrix * mat3(instanceMatrix);
+    #endif
+    tpEixoX = tpM * vec3(1.0, 0.0, 0.0); tpEixoY = tpM * vec3(0.0, 1.0, 0.0); tpEixoZ = tpM * vec3(0.0, 0.0, 1.0);
+  #else
+    vPosMundo = (modelMatrix * tpP).xyz;
+    vNorMundo = normalize(mat3(modelMatrix) * tpN);
+  #endif`;
 
 const FUNCOES = `
   varying vec3 vPosMundo;
   varying vec3 vNorMundo;
+  varying vec3 tpEixoX; varying vec3 tpEixoY; varying vec3 tpEixoZ;
   uniform float tpEscala;
   vec3 tpNormalMundo() {
     #ifdef FLAT_SHADED
@@ -41,29 +51,32 @@ const FUNCOES = `
     return n;
   }
   vec3 tpPesos(vec3 n) { vec3 w = pow(abs(n), vec3(4.0)); return w / (w.x + w.y + w.z); }
+  vec3 tpSinal(vec3 n) { return vec3(n.x < 0.0 ? -1.0 : 1.0, n.y < 0.0 ? -1.0 : 1.0, n.z < 0.0 ? -1.0 : 1.0); }
   vec4 tpAmostra(sampler2D t) {
-    vec3 n = tpNormalMundo(), w = tpPesos(n), p = vPosMundo * tpEscala;
-    return texture2D(t, p.zy) * w.x + texture2D(t, p.xz) * w.y + texture2D(t, p.xy) * w.z;
+    vec3 n = tpNormalMundo(), w = tpPesos(n), p = vPosMundo * tpEscala, sg = tpSinal(n);
+    return texture2D(t, vec2(p.z * sg.x, p.y)) * w.x + texture2D(t, vec2(p.x * sg.y, p.z)) * w.y + texture2D(t, vec2(-p.x * sg.z, p.y)) * w.z;
   }`;
 
 /**
  * Um material PBR com uma das texturas do jogo.
  * @param {string} nome  concreto, piso, madeira, tabuas, metal, ferrugem, metal-pintado, terra, lama, tecido ou reboco
  * @param {object} op    cor (tom por cima da foto), metros (tamanho de uma repetição), metal (usa o mapa de metal),
- *                       relevo (força do relevo) e qualquer outra opção do MeshStandardMaterial
+ *                       relevo (força do relevo), local (a foto presa à peça, para o que anda ou gira),
+ *                       aspereza e qualquer outra opção do MeshStandardMaterial
  */
-export function materialPBR(nome, { cor = 0xffffff, metros = 2, metal = false, relevo = 1, ...extra } = {}) {
+export function materialPBR(nome, { cor = 0xffffff, metros = 2, metal = false, relevo = 1, local = false, aspereza = 1, ...extra } = {}) {
   const base = 'texturas/' + nome;
   const arm = imagem(base + '-arm.jpg', false);
   const mat = new THREE.MeshStandardMaterial({
     color: cor, map: imagem(base + '-cor.jpg', true), normalMap: imagem(base + '-relevo.jpg', false),
-    roughnessMap: arm, roughness: 1, metalnessMap: metal ? arm : null, metalness: metal ? 1 : 0,
+    roughnessMap: arm, roughness: aspereza, metalnessMap: metal ? arm : null, metalness: metal ? 1 : 0,
     normalScale: new THREE.Vector2(relevo, relevo), ...extra,
   });
   mat.name = 'pbr-' + nome;
+  if (local) mat.defines = { TP_LOCAL: '' };
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.tpEscala = { value: 1 / metros };
-    sh.vertexShader = 'varying vec3 vPosMundo;\nvarying vec3 vNorMundo;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + VERTICE);
+    sh.vertexShader = 'varying vec3 vPosMundo;\nvarying vec3 vNorMundo;\nvarying vec3 tpEixoX; varying vec3 tpEixoY; varying vec3 tpEixoZ;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + VERTICE);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>' + FUNCOES)
       .replace('#include <map_fragment>', 'diffuseColor *= tpAmostra(map);')
@@ -71,16 +84,24 @@ export function materialPBR(nome, { cor = 0xffffff, metros = 2, metal = false, r
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness;\n#ifdef USE_METALNESSMAP\n metalnessFactor *= tpAmostra(metalnessMap).b;\n#endif')
       .replace('#include <normal_fragment_maps>', `{
         // relevo visto dos 3 lados, juntado do jeito "whiteout" e levado para a câmera
-        vec3 n = tpNormalMundo(), w = tpPesos(n), p = vPosMundo * tpEscala;
-        vec3 tx = texture2D(normalMap, p.zy).xyz * 2.0 - 1.0, ty = texture2D(normalMap, p.xz).xyz * 2.0 - 1.0, tz = texture2D(normalMap, p.xy).xyz * 2.0 - 1.0;
+        vec3 n = tpNormalMundo(), w = tpPesos(n), p = vPosMundo * tpEscala, sg = tpSinal(n);
+        vec3 tx = texture2D(normalMap, vec2(p.z * sg.x, p.y)).xyz * 2.0 - 1.0;
+        vec3 ty = texture2D(normalMap, vec2(p.x * sg.y, p.z)).xyz * 2.0 - 1.0;
+        vec3 tz = texture2D(normalMap, vec2(-p.x * sg.z, p.y)).xyz * 2.0 - 1.0;
         tx.xy *= normalScale; ty.xy *= normalScale; tz.xy *= normalScale;
-        tx = vec3(tx.xy + n.zy, abs(tx.z) * n.x);
+        // o relevo segue o mesmo lado da foto
+        tx.x *= sg.x; ty.x *= sg.y; tz.x *= -sg.z;
+        tx = vec3(tx.xy + n.zy, abs(tx.z) * n.x);  // whiteout: o relevo somado à direção da superfície
         ty = vec3(ty.xy + n.xz, abs(ty.z) * n.y);
         tz = vec3(tz.xy + n.xy, abs(tz.z) * n.z);
         vec3 nm = normalize(tx.zyx * w.x + ty.xzy * w.y + tz.xyz * w.z);
-        normal = normalize((viewMatrix * vec4(nm, 0.0)).xyz);
+        #ifdef TP_LOCAL
+          normal = normalize(tpEixoX * nm.x + tpEixoY * nm.y + tpEixoZ * nm.z);
+        #else
+          normal = normalize((viewMatrix * vec4(nm, 0.0)).xyz);
+        #endif
       }`);
   };
-  mat.customProgramCacheKey = () => 'triplanar';
+  mat.customProgramCacheKey = () => 'triplanar' + (local ? '-local' : '');
   return mat;
 }

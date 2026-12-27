@@ -6,7 +6,7 @@ import { materialPBR } from './pbr.js';
 const ALCANCE = 22, INTERVALO = 2.2, VEL_BALA = 16, DANO = 8;
 
 export function criarCanhao(cena, solidos, malhasSolidas, pos) {
-  const mCorpo = materialPBR('metal', { metros: 1, cor: 0x9aa0a8, metal: true });
+  const mCorpo = materialPBR('metal', { metros: 1, cor: 0xd0d4d8, metal: true, local: true });
   const mLuz = new THREE.MeshStandardMaterial({ color: 0x220000, emissive: 0xff3020, emissiveIntensity: 2 });
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 0.9, 16), mCorpo);
   base.position.set(pos.x, 0.45, pos.z); base.castShadow = true; cena.add(base);

@@ -147,8 +147,8 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
   cena.add(grupo);
   const mat = (cor, extra = {}) => new THREE.MeshStandardMaterial({ color: cor, roughness: 0.55, metalness: 0.1, ...extra });
   const pintura = tipo === 'super' ? mat(0x8ad615, { roughness: 0.25, metalness: 0.45 }) : mat(0xe8a020, { roughness: 0.35, metalness: 0.35 });
-  const escuro = materialPBR('metal', { metros: 0.6, cor: 0x3a3c40, metal: true, relevo: 0.4 });
-  const banco = materialPBR('tecido', { metros: 0.4, cor: 0x6a7080 });
+  const escuro = materialPBR('metal', { metros: 0.6, cor: 0x5a5c60, metal: true, relevo: 0.4, local: true });
+  const banco = materialPBR('tecido', { metros: 0.4, cor: 0x6a7080, local: true });
   const caixa = (lx, ly, lz, x, y, z, m = pintura) => {
     const b = new THREE.Mesh(new THREE.BoxGeometry(lx, ly, lz), m);
     b.position.set(x, y, z); b.castShadow = true; b.receiveShadow = true; grupo.add(b); return b;

@@ -13,7 +13,7 @@ export const TORRE = { x: -18, z: 0 };
 
 // texturas PBR (src/pbr.js): concreto nas paredes, piso de concreto gasto, madeira na escada e lona no colchão
 export const CORES = {
-  parede: materialPBR('concreto', { metros: 3, cor: 0xd6d4d0 }), piso: materialPBR('piso', { metros: 3, cor: 0xffffff }),
+  parede: materialPBR('concreto', { metros: 3, cor: 0xc8c8c6, relevo: 0.5 }), piso: materialPBR('piso', { metros: 3, cor: 0xffffff }),
   escada: materialPBR('madeira', { metros: 1.5, cor: 0xd8c4b0 }), colchao: materialPBR('tecido', { metros: 1, cor: 0x6f9be0 }),
 };
 

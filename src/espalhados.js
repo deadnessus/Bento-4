@@ -142,7 +142,7 @@ export function criarEspalhados(cena, { livre, altura, solidos, malhasSolidas, a
     // o concreto quebrado usa o material do entulho do prédio ("Rubble", já carregado e aprovado)
     // cópia do material (as mesmas imagens, sem carregar de novo), sem as cores por vértice que o prédio usa
     const matConcreto = materiaisPredio.entulho ? materiaisPredio.entulho.clone() : fosco(0.95);
-    matConcreto.vertexColors = false;
+    matConcreto.vertexColors = false; matConcreto.color.set(0xffffff); // o tom vem só da lista cinzas (não contar duas vezes)
     F.concreto = [1.3, 2.2, 3.7, 5.1].map((s) => formaSimples(geoConcreto(s), matConcreto));
     F.barril = formaSimples(new THREE.CylinderGeometry(0.3, 0.3, 0.9, 14), materialPBR('ferrugem', { metros: 1, metal: true }));
     const tem = (...ks) => ks.flatMap((k) => F[k] || []).filter(Boolean);

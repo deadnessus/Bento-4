@@ -26,7 +26,7 @@ const CAIXAS = [[-12, -8], [10, -14], [-4, 12], [14, 10], [-18, 16], [20, -4], [
 export function criarArena(cena, solidos, malhasSolidas) {
   const { caixa, escada, malhas, escadas } = construtor(cena, solidos, malhasSolidas);
   const { x: AX, z: AZ, meio: M, muro: H, entrada: E } = ARENA;
-  const mMuro = materialPBR('concreto', { metros: 4, cor: 0xcfc6ba });
+  const mMuro = materialPBR('concreto', { metros: 4, cor: 0xc4c0ba, relevo: 0.5 });
   const mCaixa = materialPBR('tabuas', { metros: 1.5 });
 
   // muros (o do sul tem a entrada no meio)

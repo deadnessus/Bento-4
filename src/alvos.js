@@ -68,7 +68,7 @@ export function criarAlvos(cena, solidos, malhasSolidas) {
   const coresLata = [0xb8322a, 0x3a6fb0, 0xd6b03a, 0x5a8a4a, 0xc0c0c0];
   for (let i = 0; i < 5; i++) {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.12, 16),
-      [materialPBR('metal-pintado', { metros: 0.3, cor: coresLata[i], metal: true, relevo: 0.5 }), new THREE.MeshStandardMaterial({ color: 0xcfcfcf, roughness: 0.3, metalness: 1 }), new THREE.MeshStandardMaterial({ color: 0xcfcfcf, roughness: 0.3, metalness: 1 })]);
+      [materialPBR('metal-pintado', { metros: 0.3, cor: coresLata[i], metal: true, relevo: 0.5, local: true }), new THREE.MeshStandardMaterial({ color: 0xcfcfcf, roughness: 0.3, metalness: 1 }), new THREE.MeshStandardMaterial({ color: 0xcfcfcf, roughness: 0.3, metalness: 1 })]);
     m.castShadow = true;
     const casa = V(mx - 0.8 + i * 0.4, alturaMesa + 0.06, mz);
     m.position.copy(casa); cena.add(m);
