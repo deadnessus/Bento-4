@@ -1,17 +1,18 @@
 // Gráficos: céu realista, névoa, luz do sol, reflexos do céu e efeitos de tela
-// (reflexos em espaço de tela, brilho das coisas que acendem, raios de luz do sol, profundidade de campo, desfoque de movimento,
+// (reflexos em espaço de tela, iluminação global, luz volumétrica, brilho das coisas que acendem, raios de luz do sol, profundidade de campo, desfoque de movimento,
 // correção de cor, sombra nos cantos e grão).
 // Tem 3 níveis: alto, médio e baixo; os efeitos ficam ligados nos 3 (no baixo, mais leves).
 import * as THREE from 'three';
 import { lerHDR } from './hdr.js';
 import { criarLente } from './lente.js';
 import { criarSSR } from './ssr.js';
+import { criarGI, criarVolumetrica } from './luzglobal.js';
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass, GTAOPass, ShaderPass } from '../vendor/three-extras.min.js';
 
 export const NIVEIS = {
-  alto: { pixel: 2, sombra: 4096, sombraLonge: 2048, ao: true, bloom: true, amostras: 4, raios: 48, foco: 16, movimento: 8, ssr: 36 },
-  medio: { pixel: 1.5, sombra: 2048, sombraLonge: 1024, ao: true, bloom: true, amostras: 4, raios: 32, foco: 12, movimento: 6, ssr: 28 },
-  baixo: { pixel: 1, sombra: 1024, sombraLonge: 1024, ao: false, bloom: true, amostras: 0, raios: 20, foco: 8, movimento: 5, ssr: 18 }, // efeitos ligados também no baixo (mais leves)
+  alto: { pixel: 2, sombra: 4096, sombraLonge: 2048, ao: true, bloom: true, amostras: 4, raios: 48, foco: 16, movimento: 8, ssr: 36, gi: [8, 6], vol: 32 },
+  medio: { pixel: 1.5, sombra: 2048, sombraLonge: 1024, ao: true, bloom: true, amostras: 4, raios: 32, foco: 12, movimento: 6, ssr: 28, gi: [6, 5], vol: 24 },
+  baixo: { pixel: 1, sombra: 1024, sombraLonge: 1024, ao: false, bloom: true, amostras: 0, raios: 20, foco: 8, movimento: 5, ssr: 18, gi: [4, 4], vol: 14 }, // efeitos ligados também no baixo (mais leves)
 };
 
 // direção do sol: baixo no horizonte, na frente de quem começa o jogo (para o norte, -z)
@@ -131,6 +132,9 @@ export function criarGraficos(canvas, cena, camera) {
   const lente = criarLente(camera);
   // reflexos em espaço de tela (src/ssr.js): a tinta com verniz e as poças refletem o que está na tela
   const ssr = criarSSR(cena, camera, lente.profundidade);
+  // iluminação global na tela e luz volumétrica com o mapa de sombras (src/luzglobal.js)
+  const gi = criarGI(ShaderPass, camera, lente.profundidade);
+  const volumetrica = criarVolumetrica(ShaderPass, camera, lente.profundidade, sol, solLonge, DIR_SOL);
 
   // Luz volumétrica ("raios de sol"): a partir de cada ponto da tela, o efeito caminha em direção ao sol
   // e soma o que é muito claro no caminho (o céu em volta do sol). Onde uma torre ou um prédio fica na
@@ -221,6 +225,8 @@ export function criarGraficos(canvas, cena, camera) {
         composer.addPass(aoPass);
       } else aoPass = null;
       ssr.qualidade(n.ssr); composer.addPass(ssr.passe);
+      gi.qualidade(n.gi[0], n.gi[1]); composer.addPass(gi.passe);
+      volumetrica.qualidade(n.vol); composer.addPass(volumetrica.passe);
       if (n.bloom) { bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.34, 0.55, 0.92); composer.addPass(bloomPass); }
       lente.qualidade(n.foco, n.movimento);
       composer.addPass(lente.foco); composer.addPass(lente.movimento);
@@ -238,6 +244,7 @@ export function criarGraficos(canvas, cena, camera) {
     camera.aspect = w / h; camera.updateProjectionMatrix();
     if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); }
     lente.tamanho(w, h, renderer.getPixelRatio());
+    gi.tamanho(w, h, renderer.getPixelRatio());
   }
 
   function desenhar(tempo) {
@@ -255,7 +262,7 @@ export function criarGraficos(canvas, cena, camera) {
       raios.uniforms.forca.value = RAIOS.forca * THREE.MathUtils.smoothstep(olha, 0.15, 0.6);
       const dt = tempoAntes ? Math.min(0.25, Math.max(0.001, tempo - tempoAntes)) : 1 / 60; tempoAntes = tempo;
       camera.updateMatrixWorld();
-      lente.antes(dt);
+      lente.antes(dt); gi.antes(tempo); volumetrica.antes(tempo);
       composer.render();
       lente.depois();
     }
@@ -279,5 +286,5 @@ export function criarGraficos(canvas, cena, camera) {
   // o céu anda junto com a câmera (fica sempre longe)
   function moverCeu(p) { ceu.position.copy(p); }
 
-  return { renderer, moverCeu, sol, solLonge, estado, aplicarNivel, ajustar, desenhar, seguir, correcao: CORRECAO, raios: RAIOS, lente: lente.config, ssr, passeRaios: raios, get composer() { return composer; }, get nivel() { return nivelAtual; } };
+  return { renderer, moverCeu, sol, solLonge, estado, aplicarNivel, ajustar, desenhar, seguir, correcao: CORRECAO, raios: RAIOS, lente: lente.config, ssr, gi: gi.config, volumetrica: volumetrica.config, passeRaios: raios, get composer() { return composer; }, get nivel() { return nivelAtual; } };
 }
