@@ -2,6 +2,7 @@
 // Controles: teclado + mouse, controle de PS4/PS5/Xbox (Gamepad API) e toque.
 // Three.js fica guardado em vendor/ (nada de fora). Gráficos em graficos.js, mundo em mundo.js, personagem em personagem.js, texturas em texturas.js.
 import * as THREE from 'three';
+import { materialPBR } from './pbr.js';
 import { criarGraficos, NIVEIS } from './graficos.js';
 import { criarMundo, solidos, malhasSolidas, lugaresCaixas } from './mundo.js';
 import { criarPersonagem } from './personagem.js';
@@ -144,7 +145,8 @@ const arma = criarArma(cena, camera, { acertaveis, acertar: (h, d) => inimigo.ac
 const interativos = [];    // caixas, placas
 for (const p of portas.portas) interativos.push({ tipo: 'porta', get pos() { return p.centro; }, texto: () => (p.aberta ? 'Fechar a porta' : 'Abrir a porta'), agir: () => mexerPorta(p) });
 for (const c of carros) interativos.push({ tipo: 'carro', get pos() { return c.porta(); }, texto: () => 'Entrar no ' + c.nome, agir: () => entrarNoCarro(c) });
-const mat = (cor, rough = 0.9, metal = 0) => new THREE.MeshStandardMaterial({ color: cor, roughness: rough, metalness: metal });
+// as caixas de itens: metal pintado com textura PBR (src/pbr.js)
+const mat = (cor, rough = 0.9, metal = 0) => materialPBR('metal-pintado', { metros: 0.8, cor, metal: metal > 0, relevo: 0.6 });
 
 // ---------------------------------------------------------------- Coisas para interagir
 const ITENS = ['Garrafa de água', 'Lata de feijão', 'Parafusos', 'Pilha', 'Fita adesiva', 'Bússola velha', 'Maçã', 'Corda'];

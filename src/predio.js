@@ -8,6 +8,7 @@
 //   Poly Haven em modelos/predio/entulho.glb).
 // As balas param nas paredes; o jogador e as granadas batem nelas (caixas sólidas, como o resto do jogo).
 import * as THREE from 'three';
+import { materialPBR } from './pbr.js';
 import { GLTFLoader, mergeGeometries } from '../vendor/three-extras.min.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -519,7 +520,7 @@ export function criarPredio(cena, solidos, malhasSolidas) {
     junto(m);
   }
   // ferros tortos saindo das beiradas quebradas das lajes
-  const ferro = new THREE.MeshStandardMaterial({ color: 0x5a3a26, roughness: 0.7, metalness: 0.6 });
+  const ferro = materialPBR('ferrugem', { metros: 1, metal: true, cor: 0xc8a898 });
   for (const [x, y, z] of pontasLaje) {
     if (rnd() < 0.35) continue;
     for (let j = 0; j < 2; j++) {
@@ -557,7 +558,7 @@ export function criarPredio(cena, solidos, malhasSolidas) {
     junto(m, false);
   }
   // tábuas pregadas numa vitrine e caídas no chão
-  const madeira = new THREE.MeshStandardMaterial({ color: 0x6b5238, roughness: 0.9 });
+  const madeira = materialPBR('madeira', { metros: 1.2, cor: 0xc8b098 });
   for (let i = 0; i < 4; i++) {
     const t = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.2, 0.03), madeira);
     t.position.set(P.x + 4.5, 1.0 + i * 0.45, Z0 - E / 2 - 0.03); t.rotation.z = (rnd() - 0.5) * 0.25; junto(t);
@@ -568,11 +569,11 @@ export function criarPredio(cena, solidos, malhasSolidas) {
   }
 
   // ---------------------------------------------------------------- loja do térreo: placa e toldo rasgado
-  const metal = new THREE.MeshStandardMaterial({ color: 0x3a3632, roughness: 0.6, metalness: 0.7 });
-  const placaLoja = new THREE.MeshStandardMaterial({ color: 0x5d6b58, roughness: 0.8, metalness: 0.3 });
+  const metal = materialPBR('metal', { metros: 1, cor: 0x6a6662, metal: true });
+  const placaLoja = materialPBR('metal-pintado', { metros: 1.5, cor: 0x9aa890, metal: true });
   const tPlaca = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.7, 0.08), placaLoja);
   tPlaca.position.set(P.x - 4.5, 3.0 - 0.05, Z0 - E / 2 - 0.2); tPlaca.rotation.z = 0.04; junto(tPlaca);
-  const lona = new THREE.MeshStandardMaterial({ color: 0x7a3b2a, roughness: 0.95, side: THREE.DoubleSide });
+  const lona = materialPBR('tecido', { metros: 1, cor: 0xb85a40, side: THREE.DoubleSide });
   for (const [cx, rasgo] of [[P.x - 4.5, 0], [P.x + 4.5, 1]]) {
     for (let i = 0; i < 5; i++) { // varetas do toldo
       const v = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 1.4), metal);
@@ -618,7 +619,7 @@ export function criarPredio(cena, solidos, malhasSolidas) {
   for (let i = 0; i < 7; i++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.025, 0.025), metal); r.position.set(fx0 + 0.525, H - 0.2 - i * 0.3, fz1 - 0.3); junto(r); }
 
   // ---------------------------------------------------------------- caixa-d'água de madeira no telhado
-  const madeiraVelha = new THREE.MeshStandardMaterial({ color: 0x5b4632, roughness: 0.95 });
+  const madeiraVelha = materialPBR('tabuas', { metros: 1.5, cor: 0xb0a090 });
   const caixaAgua = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.4, 2.4, 20, 1), madeiraVelha);
   caixaAgua.position.set(P.x - 6.3, N * H + 1.6 + 1.2, P.z - 3.3); junto(caixaAgua);
   const tampa = new THREE.Mesh(new THREE.ConeGeometry(1.45, 0.8, 20), madeiraVelha); tampa.position.set(P.x - 6.3, N * H + 1.6 + 2.8, P.z - 3.3); junto(tampa);

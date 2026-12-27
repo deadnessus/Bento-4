@@ -4,6 +4,7 @@
 // ganha velocidade; morro acima, perde.
 // O chão dos dois é uma "altura do terreno" (uma conta), e não caixas: altura(x, z) diz onde fica o chão ali.
 import * as THREE from 'three';
+import { materialPBR } from './pbr.js';
 import { construtor, CORES } from './torre.js';
 
 export const COLINA = { x: 45, z: 10, raio: 24, alto: 9 };
@@ -45,7 +46,7 @@ export function criarColina(cena, solidos, malhasSolidas) {
     pos.setY(i, h > 0 ? h : -0.05);
   }
   geo.computeVertexNormals();
-  const morro = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x9a7a52, roughness: 1, flatShading: true }));
+  const morro = new THREE.Mesh(geo, materialPBR('terra', { metros: 4, flatShading: true }));
   morro.position.set(C.x, 0, C.z); morro.receiveShadow = true; morro.castShadow = true;
   cena.add(morro); malhas.push(morro); malhasSolidas.push(morro);
 
@@ -53,7 +54,7 @@ export function criarColina(cena, solidos, malhasSolidas) {
   const perfil = new THREE.Shape();
   perfil.moveTo(0, 0); perfil.lineTo(0, E.alto); perfil.lineTo(E.z1 - E.z0, 0); perfil.lineTo(0, 0);
   const cunha = new THREE.ExtrudeGeometry(perfil, { depth: E.x1 - E.x0, bevelEnabled: false });
-  const rampa = new THREE.Mesh(cunha, new THREE.MeshStandardMaterial({ color: 0x4f86b8, roughness: 0.45 }));
+  const rampa = new THREE.Mesh(cunha, materialPBR('metal-pintado', { metros: 2, cor: 0x6a9ee8, metal: true, relevo: 0.6 }));
   // o perfil fica no plano x-y (x = distância na rampa); gira para a distância virar +z
   rampa.rotation.y = -Math.PI / 2;
   rampa.position.set(E.x1, 0, E.z0); // a espessura da cunha vai de x1 para x0

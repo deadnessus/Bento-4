@@ -15,6 +15,7 @@
 // Modelos de verdade do Poly Haven (CC0; os créditos estão em modelos/LEIA.txt), reduzidos para repetir
 // aos milhares, e os modelos das coisas do prédio. Até eles chegarem, nada aparece.
 import * as THREE from 'three';
+import { materialPBR } from './pbr.js';
 import { GLTFLoader, mergeGeometries } from '../vendor/three-extras.min.js';
 
 const QUADRADO = 256;   // tamanho de cada pedaço do mundo (camada de longe), em metros
@@ -137,13 +138,13 @@ export function criarEspalhados(cena, { livre, altura, solidos, malhasSolidas, a
       const f = formaDe(o); f.partes.forEach((pt) => { pt.mat = mats.get(pt.mat.name) || [...mats.values()][0] || pt.mat; }); F[k] = f;
     }
     F.capim = formaSimples(geoCapim(), fosco(1, true));
-    F.tabua = formaSimples(new THREE.BoxGeometry(1.7, 0.045, 0.2), fosco(0.9));
+    F.tabua = formaSimples(new THREE.BoxGeometry(1.7, 0.045, 0.2), materialPBR('tabuas', { metros: 1.2 }));
     // o concreto quebrado usa o material do entulho do prédio ("Rubble", já carregado e aprovado)
     // cópia do material (as mesmas imagens, sem carregar de novo), sem as cores por vértice que o prédio usa
     const matConcreto = materiaisPredio.entulho ? materiaisPredio.entulho.clone() : fosco(0.95);
     matConcreto.vertexColors = false;
     F.concreto = [1.3, 2.2, 3.7, 5.1].map((s) => formaSimples(geoConcreto(s), matConcreto));
-    F.barril = formaSimples(new THREE.CylinderGeometry(0.3, 0.3, 0.9, 14), fosco(0.7));
+    F.barril = formaSimples(new THREE.CylinderGeometry(0.3, 0.3, 0.9, 14), materialPBR('ferrugem', { metros: 1, metal: true }));
     const tem = (...ks) => ks.flatMap((k) => F[k] || []).filter(Boolean);
     const pedregulhos = tem('pedregulho1', 'pedregulho2', 'pedregulho3');
     const pedrinhas = F.pedrinhas.length ? F.pedrinhas : pedregulhos;
@@ -157,7 +158,7 @@ export function criarEspalhados(cena, { livre, altura, solidos, malhasSolidas, a
     // jeito: 'pedra' (gira em qualquer sentido, um pouco enterrada), 'emPe' (só gira em volta de si),
     //        'deitado' (tábua), 'tombado' (lixo: muitas vezes caído de lado)
     const CAPIM = [0xb59f6a, 0xa38f5c, 0xc2ad78, 0x8f8455, 0x8c8a4c, 0x9a9150];
-    const MADEIRA = [0x7a5c3e, 0x6a5038, 0x8c6c4a];
+    const MADEIRA = [0xffffff, 0xe8ddd0, 0xd8c8b8]; // tons por cima da foto das tábuas
     const LONGE = [
       { nome: 'pedregulho', formas: pedregulhos, densidade: 3, tam: [1.0, 3.2], jeito: 'pedra', cores: rocha, solido: true, sombra: true, grupos: 0.5 },
       { nome: 'planta', formas: tem('suculentas').slice(0, 3), densidade: 8, tam: [0.35, 0.9], jeito: 'emPe', cores: claros, grupos: 0.7 },
@@ -182,7 +183,7 @@ export function criarEspalhados(cena, { livre, altura, solidos, malhasSolidas, a
       { nome: 'lixo-predio', formas: lixoPredio, n: 70, tam: [0.45, 0.85], jeito: 'tombado', cores: claros },
       { nome: 'lixo-novo', formas: lixoNovo, n: 60, tam: [0.15, 0.4], jeito: 'tombado', cores: claros },
       { nome: 'pedrinha', formas: pedrinhas, n: 260, tam: [0.06, 0.35], jeito: 'pedra', cores: claros },
-      { nome: 'barril', formas: [F.barril], n: 14, tam: [0.6, 0.6], jeito: 'emPe', cores: [0x7d3b22, 0x6b4a2a, 0x4d5a3a, 0x7a6640], solido: true, sombra: true },
+      { nome: 'barril', formas: [F.barril], n: 14, tam: [0.6, 0.6], jeito: 'emPe', cores: [0xffffff, 0xe0c8b8, 0xb8c0a8, 0xd8d0b8], solido: true, sombra: true },
     ].filter((T) => T.formas.length);
 
     // ---------- pôr uma cópia: matriz e cor (o ponto mais baixo fica no chão, mesmo deitada)

@@ -1,6 +1,7 @@
 // Campo de tiro perto de onde o jogador começa: placas com anéis (8, 15 e 25 m) e latinhas numa mesa.
 // As placas mostram o furo da bala e dão pontos pelo anel; as latinhas voam quando acertadas e voltam depois.
 import * as THREE from 'three';
+import { materialPBR } from './pbr.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -21,7 +22,7 @@ function texturaAlvo() {
 }
 
 export function criarAlvos(cena, solidos, malhasSolidas) {
-  const mMadeira = new THREE.MeshStandardMaterial({ color: 0x7a5a3a, roughness: 0.9 });
+  const mMadeira = materialPBR('madeira', { metros: 1.2, cor: 0xd8c4b0 });
   const mAlvo = new THREE.MeshStandardMaterial({ map: texturaAlvo(), roughness: 0.95 });
   const mFuro = new THREE.MeshBasicMaterial({ color: 0x111111 });
   const geoFuro = new THREE.CircleGeometry(0.012, 10);
@@ -67,7 +68,7 @@ export function criarAlvos(cena, solidos, malhasSolidas) {
   const coresLata = [0xb8322a, 0x3a6fb0, 0xd6b03a, 0x5a8a4a, 0xc0c0c0];
   for (let i = 0; i < 5; i++) {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.12, 16),
-      [new THREE.MeshStandardMaterial({ color: coresLata[i], roughness: 0.35, metalness: 0.7 }), new THREE.MeshStandardMaterial({ color: 0xcfcfcf, roughness: 0.3, metalness: 1 }), new THREE.MeshStandardMaterial({ color: 0xcfcfcf, roughness: 0.3, metalness: 1 })]);
+      [materialPBR('metal-pintado', { metros: 0.3, cor: coresLata[i], metal: true, relevo: 0.5 }), new THREE.MeshStandardMaterial({ color: 0xcfcfcf, roughness: 0.3, metalness: 1 }), new THREE.MeshStandardMaterial({ color: 0xcfcfcf, roughness: 0.3, metalness: 1 })]);
     m.castShadow = true;
     const casa = V(mx - 0.8 + i * 0.4, alturaMesa + 0.06, mz);
     m.position.copy(casa); cena.add(m);

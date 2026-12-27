@@ -6,12 +6,16 @@
 //   Colchão: ao norte da torre, embaixo da beirada do topo. Cair nele não machuca (e quica).
 // As bordas não têm grade: dá para pular de qualquer andar para testar a queda.
 import * as THREE from 'three';
+import { materialPBR } from './pbr.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const TORRE = { x: -18, z: 0 };
 
-const cor = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 });
-export const CORES = { parede: cor(0x8a8478), piso: cor(0x6f6a60), escada: cor(0x7a5a3a), colchao: cor(0x3a6fb0) };
+// texturas PBR (src/pbr.js): concreto nas paredes, piso de concreto gasto, madeira na escada e lona no colchão
+export const CORES = {
+  parede: materialPBR('concreto', { metros: 3, cor: 0xd6d4d0 }), piso: materialPBR('piso', { metros: 3, cor: 0xffffff }),
+  escada: materialPBR('madeira', { metros: 1.5, cor: 0xd8c4b0 }), colchao: materialPBR('tecido', { metros: 1, cor: 0x6f9be0 }),
+};
 
 // Peças para montar construções simples: caixa sólida e escada de mão (usadas aqui e na arena)
 export function construtor(cena, solidos, malhasSolidas) {

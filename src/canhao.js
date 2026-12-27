@@ -1,11 +1,12 @@
 // Canhão de treino: fica perto da torre e atira bolinhas no jogador quando ele chega perto (para testar o dano de tiro).
 // Cada bolinha que acerta tira vida (o personagem nunca morre). Dá para desligar o canhão com 3 tiros; ele volta depois de 15 s.
 import * as THREE from 'three';
+import { materialPBR } from './pbr.js';
 
 const ALCANCE = 22, INTERVALO = 2.2, VEL_BALA = 16, DANO = 8;
 
 export function criarCanhao(cena, solidos, malhasSolidas, pos) {
-  const mCorpo = new THREE.MeshStandardMaterial({ color: 0x4a4f55, roughness: 0.6, metalness: 0.5 });
+  const mCorpo = materialPBR('metal', { metros: 1, cor: 0x9aa0a8, metal: true });
   const mLuz = new THREE.MeshStandardMaterial({ color: 0x220000, emissive: 0xff3020, emissiveIntensity: 2 });
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 0.9, 16), mCorpo);
   base.position.set(pos.x, 0.45, pos.z); base.castShadow = true; cena.add(base);

@@ -8,6 +8,7 @@
 //   do glTF, de Eric Chadwick / Darmstadt Graphics Group, licença CC-BY 4.0), sem marca de fábrica. O motorista
 //   senta no meio, como nos carros de corrida.
 import * as THREE from 'three';
+import { materialPBR } from './pbr.js';
 import { GLTFLoader } from '../vendor/three-extras.min.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -146,8 +147,8 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
   cena.add(grupo);
   const mat = (cor, extra = {}) => new THREE.MeshStandardMaterial({ color: cor, roughness: 0.55, metalness: 0.1, ...extra });
   const pintura = tipo === 'super' ? mat(0x8ad615, { roughness: 0.25, metalness: 0.45 }) : mat(0xe8a020, { roughness: 0.35, metalness: 0.35 });
-  const escuro = mat(0x24262b, { roughness: 0.8 });
-  const banco = mat(0x3a3f4a, { roughness: 0.9 });
+  const escuro = materialPBR('metal', { metros: 0.6, cor: 0x3a3c40, metal: true, relevo: 0.4 });
+  const banco = materialPBR('tecido', { metros: 0.4, cor: 0x6a7080 });
   const caixa = (lx, ly, lz, x, y, z, m = pintura) => {
     const b = new THREE.Mesh(new THREE.BoxGeometry(lx, ly, lz), m);
     b.position.set(x, y, z); b.castShadow = true; b.receiveShadow = true; grupo.add(b); return b;

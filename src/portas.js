@@ -2,6 +2,7 @@
 // A porta sempre abre para longe de quem abre (empurrando) e o personagem faz o movimento de abrir
 // ("Open Door") ou de fechar ("Interact", puxando), os dois do Mesh2Motion (domínio público, CC0).
 import * as THREE from 'three';
+import { materialPBR } from './pbr.js';
 
 // casinhas: centro (x, z); a porta fica na parede virada para -x (para o lado de onde o jogador começa)
 export const CASAS = [{ x: 12, z: 3 }, { x: 12, z: -6 }, { x: 18, z: -1.5 }];
@@ -11,7 +12,10 @@ const ABERTA = 1.65;                                       // quanto a porta gir
 
 export function criarPortas(cena, solidos, malhasSolidas) {
   const mat = (cor, r = 0.85, m = 0) => new THREE.MeshStandardMaterial({ color: cor, roughness: r, metalness: m });
-  const parede = mat(0xb8a68e), teto = mat(0x5a4436), madeira = mat(0x7a4a2a, 0.7), metal = mat(0xc8b070, 0.35, 0.9), batente = mat(0x4e3322, 0.8);
+  // texturas PBR (src/pbr.js): reboco nas paredes, tábuas no telhado, madeira na porta e no batente, metal na maçaneta
+  const parede = materialPBR('reboco', { metros: 2.5, cor: 0xf0e2cc }), teto = materialPBR('tabuas', { metros: 2, cor: 0xb8a090 });
+  const madeira = materialPBR('madeira', { metros: 1.2, cor: 0xd0a888 }), metal = materialPBR('metal', { metros: 0.2, cor: 0xe0c070, metal: true });
+  const batente = materialPBR('madeira', { metros: 1.2, cor: 0xa88a70 });
   const malhas = [], portas = [];
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   const caixa = (x0, y0, z0, x1, y1, z1, m) => {

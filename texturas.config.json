@@ -124,6 +124,78 @@
       "js": "setTimeout(() => { const E = window.__ermo; E.jog.pos.set(120, 0, 10); E.cam.yaw = -1.2; E.cam.pitch = -0.1; }, 2500)",
       "esperar": 9000,
       "descricao": "visão do deserto cheio: capim, plantas, pedras, galhos e lixo juntos (escala e repetição)"
+    },
+    {
+      "nome": "pbr-torre",
+      "js": "setTimeout(() => { window.__ermo.camFixa = { pos: [-12, 2.2, 5], alvo: [-18, 3, 0] }; }, 2500)",
+      "esperar": 8000,
+      "descricao": "torre: concreto (\"Rough Concrete\", Poly Haven CC0) nas paredes, 3 m por repetição; escada de mão de madeira (\"Rough Wood\"); colchão de lona (\"Rough Linen\" em cinza, tingido de azul). Todas as texturas PBR (cor, relevo, aspereza) em 512, postas pela posição no mundo (triplanar, src/pbr.js)"
+    },
+    {
+      "nome": "pbr-torre-alto",
+      "js": "setTimeout(() => { window.__ermo.camFixa = { pos: [-14, 9, 4], alvo: [-18, 8, 0] }; }, 2500)",
+      "esperar": 8000,
+      "descricao": "andar da torre: piso de concreto gasto (\"Concrete Floor Worn 001\") e paredes de concreto"
+    },
+    {
+      "nome": "pbr-arena",
+      "js": "setTimeout(() => { window.__ermo.camFixa = { pos: [8, 3, -70], alvo: [0, 2, -76] }; }, 2500)",
+      "esperar": 8000,
+      "descricao": "arena: muro de concreto (4 m por repetição, tom 0xcfc6ba) e torres da arena"
+    },
+    {
+      "nome": "pbr-arena-caixas",
+      "js": "setTimeout(() => { window.__ermo.camFixa = { pos: [-6, 2, -128], alvo: [-12, 0.8, -133] }; }, 2500)",
+      "esperar": 8000,
+      "descricao": "arena: caixas de madeira (\"Weathered Planks\") para se esconder"
+    },
+    {
+      "nome": "pbr-escorregador",
+      "js": "setTimeout(() => { window.__ermo.camFixa = { pos: [19, 6, 34], alvo: [25, 7, 42] }; }, 2500)",
+      "esperar": 8000,
+      "descricao": "escorregador: rampa de metal pintado (\"Painted Metal Shutter\", tingido de azul) e plataforma de concreto"
+    },
+    {
+      "nome": "pbr-colina",
+      "js": "setTimeout(() => { window.__ermo.camFixa = { pos: [30, 6, -20], alvo: [45, 3, 0] }; }, 2500)",
+      "esperar": 8000,
+      "descricao": "colina: terra com pedras (\"Dry Ground Rocks\", 4 m por repetição) com faces retas (flatShading)"
+    },
+    {
+      "nome": "pbr-lago",
+      "js": "setTimeout(() => { window.__ermo.camFixa = { pos: [-25, 4, 30], alvo: [-40, 0, 40] }; }, 2500)",
+      "esperar": 8000,
+      "descricao": "lago: barranco de terra (\"Dry Ground Rocks\"), parede de dentro e fundo de lama (\"Brown Mud Rocks 01\")"
+    },
+    {
+      "nome": "pbr-casinha",
+      "js": "setTimeout(() => { window.__ermo.camFixa = { pos: [15, 2, 9], alvo: [12, 1.5, 3] }; }, 2500)",
+      "esperar": 8000,
+      "descricao": "casinhas: paredes de reboco (\"Painted Plaster Wall\"), telhado de tábuas, porta e batente de madeira, maçaneta de metal (\"Metal Plate\")"
+    },
+    {
+      "nome": "pbr-alvos",
+      "js": "setTimeout(() => { window.__ermo.camFixa = { pos: [6.5, 1.5, 6.5], alvo: [4.5, 1, 4] }; }, 2500)",
+      "esperar": 8000,
+      "descricao": "mesa dos alvos de madeira (\"Rough Wood\") e latas de metal pintado (\"Painted Metal Shutter\", 0,3 m)"
+    },
+    {
+      "nome": "pbr-canhao",
+      "js": "setTimeout(() => { window.__ermo.camFixa = { pos: [-22.5, 1.8, 17.5], alvo: [-26, 1, 14] }; }, 2500)",
+      "esperar": 8000,
+      "descricao": "canhão de treino: metal (\"Metal Plate\")"
+    },
+    {
+      "nome": "pbr-predio-toldos",
+      "js": "setTimeout(() => { window.__ermo.camFixa = { pos: [8, 3.5, 32], alvo: [0, 3, 40] }; }, 2500)",
+      "esperar": 8000,
+      "descricao": "prédio: toldos de lona (\"Rough Linen\" cinza, tingido de vermelho), escada de incêndio de ferro enferrujado (\"Rusty Metal 02\"), placa da loja de metal pintado e caixa-d’água de tábuas"
+    },
+    {
+      "nome": "pbr-carro",
+      "js": "setTimeout(() => { window.__ermo.camFixa = { pos: [-4.2, 1.5, 4.2], alvo: [-6, 0.8, 3] }; }, 2500)",
+      "esperar": 8000,
+      "descricao": "carros: banco de tecido e peças escuras de metal (\"Metal Plate\"); a pintura, o vidro e as luzes continuam lisos"
     }
   ]
 }

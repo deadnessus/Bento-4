@@ -4,6 +4,7 @@
 // piscina. Para sair, o personagem nada até a beirada e sobe por ela (o mesmo movimento do alto da escada).
 // Como a colina, o chão do barranco é uma conta: altura(x, z) diz onde fica o chão ali.
 import * as THREE from 'three';
+import { materialPBR } from './pbr.js';
 
 export const LAGO = {
   x: -32, z: 45,      // o meio do lago (atrás e à esquerda de onde o jogador começa)
@@ -50,7 +51,7 @@ export function criarLago(cena, malhasSolidas) {
     pos.setY(i, naAgua(x, z) ? 0.02 : h > 0 ? h : -0.05);
   }
   geo.computeVertexNormals();
-  const barranco = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x7d6a4a, roughness: 1, flatShading: true }));
+  const barranco = new THREE.Mesh(geo, materialPBR('terra', { metros: 4, cor: 0xe8ddd0, flatShading: true }));
   barranco.position.set(L.x, 0, L.z); barranco.receiveShadow = true; barranco.castShadow = true;
   cena.add(barranco); malhas.push(barranco); malhasSolidas.push(barranco);
 
@@ -70,7 +71,7 @@ export function criarLago(cena, malhasSolidas) {
   // paredes de dentro (terra molhada), para não ver o chão verde do mundo por baixo da água
   const paredes = new THREE.Mesh(
     new THREE.CylinderGeometry(1, 1, L.beirada, N, 1, true),
-    new THREE.MeshStandardMaterial({ color: 0x4a3c28, roughness: 1, side: THREE.BackSide }));
+    materialPBR('lama', { metros: 2.5, cor: 0xb8ab98, side: THREE.BackSide }));
   const pp = paredes.geometry.attributes.position;
   for (let i = 0; i < pp.count; i++) {
     const r = raioEm(Math.atan2(pp.getZ(i), pp.getX(i)));
@@ -81,7 +82,7 @@ export function criarLago(cena, malhasSolidas) {
   paredes.geometry.computeVertexNormals();
   paredes.position.set(L.x, L.beirada / 2, L.z);
   cena.add(paredes);
-  const fundo = new THREE.Mesh(new THREE.CircleGeometry(L.raio * 1.4, 40), new THREE.MeshStandardMaterial({ color: 0x3d3424, roughness: 1 }));
+  const fundo = new THREE.Mesh(new THREE.CircleGeometry(L.raio * 1.4, 40), materialPBR('lama', { metros: 2.5, cor: 0x9a8f80 }));
   fundo.rotation.x = -Math.PI / 2; fundo.position.set(L.x, 0.03, L.z);
   cena.add(fundo);
 

@@ -3,6 +3,7 @@
 // Cada torre tem andares a cada 8 m: sacadas em volta do corpo da torre, uma de cada lado (girando),
 // ligadas por escadas de 8 m; a última escada sobe para o teto.
 import * as THREE from 'three';
+import { materialPBR } from './pbr.js';
 import { construtor, CORES } from './torre.js';
 
 export const ARENA = { x: 0, z: -125, meio: 50, muro: 6, entrada: 5 }; // quadrado de 100 m; entrada de 10 m
@@ -25,8 +26,8 @@ const CAIXAS = [[-12, -8], [10, -14], [-4, 12], [14, 10], [-18, 16], [20, -4], [
 export function criarArena(cena, solidos, malhasSolidas) {
   const { caixa, escada, malhas, escadas } = construtor(cena, solidos, malhasSolidas);
   const { x: AX, z: AZ, meio: M, muro: H, entrada: E } = ARENA;
-  const mMuro = new THREE.MeshStandardMaterial({ color: 0x7d7468, roughness: 0.95 });
-  const mCaixa = new THREE.MeshStandardMaterial({ color: 0x6b5a44, roughness: 0.9 });
+  const mMuro = materialPBR('concreto', { metros: 4, cor: 0xcfc6ba });
+  const mCaixa = materialPBR('tabuas', { metros: 1.5 });
 
   // muros (o do sul tem a entrada no meio)
   caixa(AX - M - 1, 0, AZ - M - 1, AX + M + 1, H, AZ - M, mMuro);            // norte
