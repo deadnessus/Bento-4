@@ -82,3 +82,14 @@ Prédio em ruínas (desde 23/12/2026), ao sul do começo (src/predio.js):
   Metal Office Desk, Drawer Cabinet, Old Bed Frame, Cardboard Box 01, Metal Trash Can, Old Tyre, Wooden Crate 01,
   Trash Bag, Television 02, Plastic Crate 01, Wooden Chair 01, Metal Jerrycan, Wet Floor Sign 01.
   Texturas de cor em 512 (as coisas pequenas em 256) e os outros mapas em 256.
+
+Coisas espalhadas pelo mundo (pasta modelos/espalhados/, usadas em src/espalhados.js):
+todas do Poly Haven (https://polyhaven.com), licença CC0 (domínio público), reduzidas para repetir
+aos milhares (poucos triângulos e texturas de 512 ou 256).
+- pedregulho-1.glb, pedregulho-2.glb, pedregulho-3.glb: "Namaqualand Boulder 03", "04" e "05".
+- pedras.glb: "Namaqualand Stones 01" (cada pedra do arquivo vira uma pedrinha diferente).
+- galhos-secos.glb: "Dry Branches Medium 01".
+- planta-suculenta.glb: "Crystalline Iceplant" (8 plantinhas; cada uma vira uma planta diferente).
+- lata.glb: "Can Rusted"; galao-plastico.glb: "Plastic Bottle Gallon"; galao-metal.glb: "Metal Jerrycan".
+- lixo.glb: versão leve (texturas 256) de Trash Bag, Cardboard Box 01, Old Tyre, Television 02 e
+  School Chair 01, os mesmos do entulho.glb do prédio.

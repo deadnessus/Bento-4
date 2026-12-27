@@ -70,6 +70,54 @@
       "js": "setTimeout(() => { window.__ermo.camFixa = { pos: [-1, 4.9, 44], alvo: [5, 4.5, 47] }; }, 2500)",
       "esperar": 8000,
       "descricao": "1º andar: a escada caída encostada no buraco do 2º andar, beiradas da laje recortadas e pendendo, rombo com tijolos lascados"
+    },
+    {
+      "nome": "espalhados-pedregulho",
+      "js": "setTimeout(() => { const E = window.__ermo; E.jog.pos.set(120, 0, 10); E.jog.vel.set(0, 0, 0); setTimeout(() => { const T = E.THREE, M = new T.Matrix4(), P = new T.Vector3(), j = E.jog.pos; let a = null, md = 1e9; for (const m of E.espalhados.grupo.children) if (m.name === 'pedregulho') for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); P.setFromMatrixPosition(M); const d = Math.hypot(P.x - j.x, P.z - j.z); if (d < md) { md = d; a = P.clone(); } } if (a) E.camFixa = { pos: [a.x + 3.2, a.y + 1.6, a.z + 1.92], alvo: [a.x, a.y + 0.4, a.z] }; }, 2500); }, 2500)",
+      "esperar": 9000,
+      "descricao": "pedregulho do deserto (\"Namaqualand Boulder 03/04/05\", Poly Haven CC0): cor, relevo e aspereza 512, tom 0.88 a 1.12 por cópia, instanciado; modelos/espalhados/pedregulho-*.glb"
+    },
+    {
+      "nome": "espalhados-pedrinhas",
+      "js": "setTimeout(() => { const E = window.__ermo; E.jog.pos.set(60, 0, -40); E.jog.vel.set(0, 0, 0); setTimeout(() => { const T = E.THREE, M = new T.Matrix4(), P = new T.Vector3(), j = E.jog.pos; let a = null, md = 1e9; for (const m of E.espalhados.grupo.children) if (m.name === 'perto-pedrinha') for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); P.setFromMatrixPosition(M); const d = Math.hypot(P.x - j.x, P.z - j.z); if (d < md) { md = d; a = P.clone(); } } if (a) E.camFixa = { pos: [a.x + 0.9, a.y + 0.7, a.z + 0.54], alvo: [a.x, a.y + 0.175, a.z] }; }, 2500); }, 2500)",
+      "esperar": 9000,
+      "descricao": "pedrinhas soltas no chão perto do jogador (\"Namaqualand Stones 01\", Poly Haven CC0): cor, relevo e aspereza 256; modelos/espalhados/pedras.glb"
+    },
+    {
+      "nome": "espalhados-planta",
+      "js": "setTimeout(() => { const E = window.__ermo; E.jog.pos.set(60, 0, -40); E.jog.vel.set(0, 0, 0); setTimeout(() => { const T = E.THREE, M = new T.Matrix4(), P = new T.Vector3(), j = E.jog.pos; let a = null, md = 1e9; for (const m of E.espalhados.grupo.children) if (m.name === 'perto-suculenta') for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); P.setFromMatrixPosition(M); const d = Math.hypot(P.x - j.x, P.z - j.z); if (d < md) { md = d; a = P.clone(); } } if (a) E.camFixa = { pos: [a.x + 1.0, a.y + 0.8, a.z + 0.6], alvo: [a.x, a.y + 0.2, a.z] }; }, 2500); }, 2500)",
+      "esperar": 9000,
+      "descricao": "planta rasteira do deserto (\"Crystalline Iceplant\", Poly Haven CC0): cor com transparência (MASK), relevo e aspereza 512; modelos/espalhados/planta-suculenta.glb"
+    },
+    {
+      "nome": "espalhados-galhos",
+      "js": "setTimeout(() => { const E = window.__ermo; E.jog.pos.set(60, 0, -40); E.jog.vel.set(0, 0, 0); setTimeout(() => { const T = E.THREE, M = new T.Matrix4(), P = new T.Vector3(), j = E.jog.pos; let a = null, md = 1e9; for (const m of E.espalhados.grupo.children) if (m.name === 'perto-galhos') for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); P.setFromMatrixPosition(M); const d = Math.hypot(P.x - j.x, P.z - j.z); if (d < md) { md = d; a = P.clone(); } } if (a) E.camFixa = { pos: [a.x + 1.8, a.y + 1.0, a.z + 1.08], alvo: [a.x, a.y + 0.25, a.z] }; }, 2500); }, 2500)",
+      "esperar": 9000,
+      "descricao": "galhos secos no chão (\"Dry Branches Medium 01\", Poly Haven CC0): cor, relevo e aspereza 512; modelos/espalhados/galhos-secos.glb"
+    },
+    {
+      "nome": "espalhados-lixo",
+      "js": "setTimeout(() => { const E = window.__ermo; E.jog.pos.set(0, 0, 80); E.jog.vel.set(0, 0, 0); setTimeout(() => { const T = E.THREE, M = new T.Matrix4(), P = new T.Vector3(), j = E.jog.pos; let a = null, md = 1e9; for (const m of E.espalhados.grupo.children) if (m.name === 'lixo-predio-predio') for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); P.setFromMatrixPosition(M); const d = Math.hypot(P.x - j.x, P.z - j.z); if (d < md) { md = d; a = P.clone(); } } if (a) E.camFixa = { pos: [a.x + 2.0, a.y + 1.1, a.z + 1.2], alvo: [a.x, a.y + 0.275, a.z] }; }, 2500); }, 2500)",
+      "esperar": 9000,
+      "descricao": "lixo em volta do prédio: versão leve (texturas 256 webp) do saco de lixo, caixa, pneu, televisão e cadeira do entulho.glb; modelos/espalhados/lixo.glb"
+    },
+    {
+      "nome": "espalhados-latas",
+      "js": "setTimeout(() => { const E = window.__ermo; E.jog.pos.set(0, 0, 80); E.jog.vel.set(0, 0, 0); setTimeout(() => { const T = E.THREE, M = new T.Matrix4(), P = new T.Vector3(), j = E.jog.pos; let a = null, md = 1e9; for (const m of E.espalhados.grupo.children) if (m.name === 'lixo-novo-predio') for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); P.setFromMatrixPosition(M); const d = Math.hypot(P.x - j.x, P.z - j.z); if (d < md) { md = d; a = P.clone(); } } if (a) E.camFixa = { pos: [a.x + 1.0, a.y + 0.6, a.z + 0.6], alvo: [a.x, a.y + 0.15, a.z] }; }, 2500); }, 2500)",
+      "esperar": 9000,
+      "descricao": "latas enferrujadas e galões (\"Can Rusted\", \"Plastic Bottle Gallon\", \"Metal Jerrycan\", Poly Haven CC0): texturas 256; modelos/espalhados/lata.glb, galao-*.glb"
+    },
+    {
+      "nome": "espalhados-concreto",
+      "js": "setTimeout(() => { const E = window.__ermo; E.jog.pos.set(0, 0, 80); E.jog.vel.set(0, 0, 0); setTimeout(() => { const T = E.THREE, M = new T.Matrix4(), P = new T.Vector3(), j = E.jog.pos; let a = null, md = 1e9; for (const m of E.espalhados.grupo.children) if (m.name === 'concreto-predio') for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); P.setFromMatrixPosition(M); const d = Math.hypot(P.x - j.x, P.z - j.z); if (d < md) { md = d; a = P.clone(); } } if (a) E.camFixa = { pos: [a.x + 2.2, a.y + 1.0, a.z + 1.32], alvo: [a.x, a.y + 0.25, a.z] }; }, 2500); }, 2500)",
+      "esperar": 9000,
+      "descricao": "pedaços de concreto quebrado (forma feita pelo código) com a textura do teto do prédio (\"Concrete Wall 008\", já aprovada), em tom claro por cópia; src/espalhados.js"
+    },
+    {
+      "nome": "espalhados-deserto",
+      "js": "setTimeout(() => { const E = window.__ermo; E.jog.pos.set(120, 0, 10); E.cam.yaw = -1.2; E.cam.pitch = -0.1; }, 2500)",
+      "esperar": 9000,
+      "descricao": "visão do deserto cheio: capim, plantas, pedras, galhos e lixo juntos (escala e repetição)"
     }
   ]
 }
