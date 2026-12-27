@@ -111,7 +111,10 @@ function geoConcreto(semente) {
   return g;
 }
 
-export function criarEspalhados(cena, { livre, altura, solidos, malhasSolidas, acertaveis, predio, modelosPredio, materiaisPredio = {}, densidade = 1 }) {
+// so: só estes tipos (pelo nome; por exemplo ['capim']). Sem "so", todos.
+export function criarEspalhados(cena, { livre, altura, solidos, malhasSolidas, acertaveis, predio, modelosPredio, materiaisPredio = {}, densidade = 1, so = null }) {
+  const usa = (T) => !so || so.includes(T.nome);
+  const soCapim = !!so && so.every((n) => n === 'capim');
   const grupo = new THREE.Group(); grupo.name = 'espalhados'; cena.add(grupo);
   const info = { total: 0, contagem: {}, pronto: false };
   const pedacos = [];
@@ -122,7 +125,8 @@ export function criarEspalhados(cena, { livre, altura, solidos, malhasSolidas, a
   const carregar = (url) => carregador.loadAsync(url).then((g) => g.scene).catch(() => null);
   // espera também as coisas do prédio: o lixo espalhado usa os materiais delas (as imagens não são carregadas duas vezes)
   const pronto = Promise.all([
-    Promise.all(Object.entries(ARQUIVOS).map(([k, u]) => carregar(u).then((s) => [k, s]))).then(Object.fromEntries),
+    // só o capim: não precisa carregar os arquivos das pedras, plantas e lixo (o capim é feito pelo jogo)
+    Promise.all(Object.entries(soCapim ? {} : ARQUIVOS).map(([k, u]) => carregar(u).then((s) => [k, s]))).then(Object.fromEntries),
     (modelosPredio || Promise.resolve({})).catch(() => ({})),
   ]).then(([M, P]) => { montar(M, P || {}); info.pronto = true; });
 
@@ -170,7 +174,7 @@ export function criarEspalhados(cena, { livre, altura, solidos, malhasSolidas, a
       { nome: 'planta', formas: tem('suculentas').slice(0, 3), densidade: 8, tam: [0.35, 0.9], jeito: 'emPe', cores: claros, grupos: 0.7 },
       { nome: 'galhos', formas: tem('galhosSecos').slice(-1), densidade: 1.2, tam: [1.0, 2.0], jeito: 'emPe', cores: claros, grupos: 0.6 },
       { nome: 'capim', formas: [F.capim], densidade: 45, tam: [0.3, 0.65], jeito: 'emPe', cores: CAPIM, grupos: 0.85, semSombra: true },
-    ].filter((T) => T.formas.length);
+    ].filter((T) => T.formas.length && usa(T));
     const PERTO = [
       { nome: 'capim', formas: [F.capim], por: 9, tam: [0.3, 0.65], jeito: 'emPe', cores: CAPIM, semSombra: true },
       { nome: 'pedrinha', formas: pedrinhas.slice(0, 3), por: 4, tam: [0.06, 0.32], jeito: 'pedra', cores: claros },
@@ -182,7 +186,7 @@ export function criarEspalhados(cena, { livre, altura, solidos, malhasSolidas, a
       { nome: 'lixo-predio', formas: lixoPredio, por: 0.07, tam: [0.45, 0.8], jeito: 'tombado', cores: claros },
       { nome: 'concreto', formas: F.concreto, por: 0.08, tam: [0.3, 1.2], jeito: 'pedra', cores: cinzas },
       { nome: 'tabua', formas: [F.tabua], por: 0.05, tam: [1.0, 1.8], jeito: 'deitado', cores: MADEIRA },
-    ].filter((T) => T.formas.length);
+    ].filter((T) => T.formas.length && usa(T));
     const PREDIO = [
       { nome: 'concreto', formas: F.concreto, n: 110, tam: [0.3, 1.6], jeito: 'pedra', cores: cinzas },
       { nome: 'tabua', formas: [F.tabua], n: 60, tam: [1.0, 2.0], jeito: 'deitado', cores: MADEIRA },
@@ -190,7 +194,7 @@ export function criarEspalhados(cena, { livre, altura, solidos, malhasSolidas, a
       { nome: 'lixo-novo', formas: lixoNovo, n: 60, tam: [0.15, 0.4], jeito: 'tombado', cores: claros },
       { nome: 'pedrinha', formas: pedrinhas, n: 260, tam: [0.06, 0.35], jeito: 'pedra', cores: claros },
       { nome: 'barril', formas: [F.barril], n: 14, tam: [0.6, 0.6], jeito: 'emPe', cores: [0xffffff, 0xe0c8b8, 0xb8c0a8, 0xd8d0b8], solido: true, sombra: true },
-    ].filter((T) => T.formas.length);
+    ].filter((T) => T.formas.length && usa(T));
 
     // ---------- pôr uma cópia: matriz e cor (o ponto mais baixo fica no chão, mesmo deitada)
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3(), cor = new THREE.Color(), cant = new THREE.Vector3();

@@ -7,24 +7,11 @@ import { criarGraficos, NIVEIS } from './graficos.js';
 import { criarMundo, solidos, malhasSolidas, lugaresCaixas } from './mundo.js';
 import { criarPersonagem } from './personagem.js';
 import { carregarModelo } from './modelo.js';
-import { criarAlvos } from './alvos.js';
 import { criarArma, PENTE, criarModeloGranada } from './arma.js';
-import { criarTorre, TORRE } from './torre.js';
-import { criarCanhao } from './canhao.js';
-import { criarCarro } from './carro.js';
 import { criarParaquedas, desenharParaquedas } from './paraquedas.js';
-import { criarArena } from './arena.js';
-import { criarEmissivos } from './emissivos.js';
 import { criarParticulas } from './particulas.js';
-import { criarPocas } from './ssr.js';
 import { criarAmbiente } from './ambiente.js';
-import { criarColina } from './colina.js';
-import { criarLago } from './lago.js';
-import { criarPortas } from './portas.js';
-import { criarInimigo } from './inimigo.js';
-import { criarPredio } from './predio.js';
 import { criarEspalhados } from './espalhados.js';
-import { reflexoPlanar } from './reflexo.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -86,86 +73,49 @@ const cena = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 1500);
 const gfx = criarGraficos(canvas, cena, camera);
 const mundo = criarMundo(cena);
-const alvos = criarAlvos(cena, solidos, malhasSolidas);
-const torre = criarTorre(cena, solidos, malhasSolidas);
-const canhao = criarCanhao(cena, solidos, malhasSolidas, { x: TORRE.x - 8, z: TORRE.z + 14 });
-// arena de batalha (o quadrado grande ao norte) e o inimigo que fica lá dentro
-const arena = criarArena(cena, solidos, malhasSolidas);
-// materiais emissivos: postes de luz, faixas de luz nas torres da arena e a placa de neon (src/emissivos.js)
-criarEmissivos(cena, solidos, malhasSolidas, { torresArena: arena.torres, ANDAR: arena.ANDAR });
+// ---- O mundo limpo (27/12/2026, a pedido do dono): sobraram o personagem, as coisas dele (pistola, granadas,
+// paraquedas e as roupas de guerreiro) e todos os efeitos de luz e de câmera. O chão é plano no meio, com
+// colinas em volta e montanhas no fundo (src/mundo.js). A torre, a arena, o inimigo, o soldado, os carros,
+// o barco, o lago, a colina torta, o escorregador, o prédio, as casinhas, as poças, os alvos, o canhão, os
+// postes, as caixas e as coisas espalhadas saíram do jogo: estão guardados na branch, no commit bd4bcad
+// (a versão completa). Os "vazios" abaixo ficam no lugar deles, para o resto do jogo continuar igual.
+const vazioQueAcerta = { acertaveis: [], acertar: () => null, atualizar() {} };
+const alvos = vazioQueAcerta, canhao = vazioQueAcerta;
+const arena = { ANDAR: 4, torres: [], escadas: [], malhas: [], dentro: () => false };
+const colina = { escadas: [], malhas: [], altura: mundo.altura, inclinacao: mundo.inclinacao };
+const lago = { agua: null, superficie: -1000, altura: () => -1000, naAgua: () => false, paraFora: () => ({ x: 0, z: 0 }) };
+const portas = { portas: [], malhas: [], mexer() {}, atualizar() {}, reiniciar() {} };
+const predio = { pegaveis: [], malhas: [], materiais: {}, centro: new THREE.Vector3(), carregar: () => Promise.resolve({}) };
+const ninguem = () => ({ acertaveis: [], acertar: () => null, atualizar() {}, carregar: () => Promise.resolve(), reiniciar() {}, explosao: () => false, batalha: false, carregado: false, vida: 0 });
 // partículas na placa de vídeo: poeira levada pelo vento e faíscas da granada (src/particulas.js)
 const particulas = criarParticulas(cena, { quantidade: matchMedia('(pointer: coarse)').matches ? 2000 : 4000 });
-// colina torta e escorregador, para deslizar ganhando velocidade na descida
-const colina = criarColina(cena, solidos, malhasSolidas);
-// lago para nadar: um buraco cheio de água num barranco de terra (atrás e à esquerda do começo)
-const lago = criarLago(cena, malhasSolidas);
-// reflexo planar na água do lago (src/reflexo.js): imagem menor no celular
-reflexoPlanar(lago.agua, { resolucao: matchMedia('(pointer: coarse)').matches ? 256 : 512 }); // ligado em todas as qualidades
-// altura do chão feito por conta (colina, escorregador e o barranco do lago)
-const terreno = (x, z) => Math.max(colina.altura(x, z), lago.altura(x, z));
-const escadas = torre.escadas.concat(arena.escadas, colina.escadas);
-// casinhas com portas que abrem e fecham
-const portas = criarPortas(cena, solidos, malhasSolidas);
-// prédio abandonado, destruído por dentro (ao sul do começo, entre o lago e a colina)
-const predio = criarPredio(cena, solidos, malhasSolidas);
-const modelosPredio = predio.carregar();
-modelosPredio.then(registrarPegaveis).catch(() => { /* sem os móveis */ });
-// os carros: perto do começo, com a porta do motorista virada para quem chega
-const chaoCarros = (x, z) => terreno(x, z);
-const carros = [
-  criarCarro(cena, solidos, chaoCarros, { x: -6, z: 3, ang: 0 }, 'hatch'),
-  criarCarro(cena, solidos, chaoCarros, { x: -6, z: -4.5, ang: 0 }, 'super'),
-  criarCarro(cena, solidos, chaoCarros, { x: -6, z: -12, ang: 0 }, 'real'),
-  // o barco fica no lago, perto da beirada do lado de quem chega
-  criarCarro(cena, solidos, chaoCarros, { x: -29, z: 41.7, ang: 0.84, lago }, 'barco'),
-];
-let carro = carros[0];   // o carro que está sendo dirigido (ou o último)
-// reflexos em espaço de tela: a tinta com verniz dos carros reflete o que está em volta, e as poças d'água também
-const pocas = criarPocas(cena, gfx.ssr, terreno);
+// a altura do chão: o plano, as colinas e as montanhas
+const terreno = mundo.altura;
+const escadas = [];
+const modelosPredio = Promise.resolve({});
+const chaoCarros = terreno;
+const carros = [];
+let carro = null;   // o carro que está sendo dirigido (nenhum no mundo limpo)
+const pocas = [];
 // quanto o lugar é aberto para o céu (a luz e o olho mudam dentro de uma sala fechada)
 const ambiente = criarAmbiente(solidos);
 let aberturaMedida = 1, proximaMedida = 0;
 const cabeca = new THREE.Vector3();
-function marcarTinta() {
-  for (const c of carros) c.grupo.traverse((o) => {
-    if (!o.isMesh) return;
-    const ms = Array.isArray(o.material) ? o.material : [o.material];
-    if (ms.some((m) => m && m.userData && m.userData.tinta)) gfx.ssr.marcar(o, 'fraco');
-  });
-}
-marcarTinta();
-for (const t of [3000, 8000, 20000]) setTimeout(marcarTinta, t); // o carro realista chega depois (o arquivo é grande)
-const inimigo = criarInimigo(cena, { solidos, malhasSolidas, arena, som: (...a) => som(...a), mensagem: (...a) => mensagem(...a) });
-// o soldado de hoje em dia perto do começo: calmo, mas revida se levar tiro
-const soldado = criarInimigo(cena, { solidos, malhasSolidas, arena, som: (...a) => som(...a), mensagem: (...a) => mensagem(...a), soldado: { x: 6, z: 12.5, ang: Math.atan2(-6, 10 - 12.5) } });
-soldado.aoMorrer = () => mensagem('Você derrubou o soldado! Ele volta calmo em alguns segundos.', 3500);
+const inimigo = ninguem();
+const soldado = ninguem();
 const placar = { voce: 0, inimigo: 0 };
-inimigo.aoMorrer = () => { placar.voce++; mensagem('Você derrubou o inimigo! Ele volta em alguns segundos.', 3500); };
-// a bala para na torre, nos muros e nas torres da arena, pode desligar o canhão e acerta o inimigo
-const acertaveis = alvos.acertaveis.concat(torre.malhas, arena.malhas, colina.malhas, portas.malhas, canhao.acertaveis, inimigo.acertaveis, soldado.acertaveis, predio.malhas);
-for (const c of carros) c.registrarAcertaveis(acertaveis); // a bala também acerta os carros (menos o que você dirige)
-// o mundo cheio de coisas (pedras, pedregulhos, arbustos, capim, tábuas, concreto, barris e pneus), com instanciamento.
-// Nada é posto em cima do que já existe (torre, arena, colina, lago, prédio, casinhas, carros) nem perto do começo.
+// a bala para no chão (nas colinas e nas montanhas)
+const acertaveis = [mundo.chao];
+// só o capim continua espalhado pelo chão (com instanciamento); as pedras, as plantas e o lixo saíram.
+// Nada de capim no alto nem nas encostas íngremes.
 const espalhados = (() => {
-  const CEL = 20, grade = new Map(), FOLGA = 4.5, b = new THREE.Box3();
-  const marcar = (x0, x1, z0, z1) => {
-    const r = [x0, x1, z0, z1];
-    for (let i = Math.floor((x0 - FOLGA) / CEL); i <= Math.floor((x1 + FOLGA) / CEL); i++)
-      for (let j = Math.floor((z0 - FOLGA) / CEL); j <= Math.floor((z1 + FOLGA) / CEL); j++) {
-        const k = i + ',' + j; if (!grade.has(k)) grade.set(k, []); grade.get(k).push(r);
-      }
-  };
-  for (const m of malhasSolidas) { m.updateMatrixWorld(true); b.setFromObject(m); if (!b.isEmpty()) marcar(b.min.x, b.max.x, b.min.z, b.max.z); }
-  for (const so of solidos) marcar(so.min.x, so.max.x, so.min.z, so.max.z);
-  const livre = (x, z, f) => {
-    if (Math.hypot(x, z - 5) < (f > 0.5 ? 16 : 7)) return false;    // o começo e os carros (o capim chega mais perto)
-    if (arena.dentro({ x, z }, -4) || lago.naAgua(x, z) || Math.abs(terreno(x, z)) > 0.01) return false;
-    const l = grade.get(Math.floor(x / CEL) + ',' + Math.floor(z / CEL));
-    if (l) for (const r of l) if (x > r[0] - f - 1.5 && x < r[1] + f + 1.5 && z > r[2] - f - 1.5 && z < r[3] + f + 1.5) return false;
-    return true;
+  const livre = (x, z) => {
+    if (Math.hypot(x, z - 5) < 7) return false; // o começo
+    const h = terreno(x, z), { gx, gz } = mundo.inclinacao(x, z);
+    return h < 30 && Math.hypot(gx, gz) < 0.45;
   };
   const celular = matchMedia('(pointer: coarse)').matches;
-  return criarEspalhados(cena, { livre, altura: terreno, solidos, malhasSolidas, acertaveis, predio: predio.centro, modelosPredio, materiaisPredio: predio.materiais, densidade: celular ? 0.6 : 1 });
+  return criarEspalhados(cena, { so: ['capim'], livre, altura: terreno, solidos, malhasSolidas, acertaveis, predio: null, modelosPredio, materiaisPredio: {}, densidade: celular ? 0.6 : 1 });
 })();
 const arma = criarArma(cena, camera, { acertaveis, acertar: (h, d) => inimigo.acertar(h) || soldado.acertar(h) || canhao.acertar(h) || carros.reduce((r, c) => r || c.acertar(h), null) || alvos.acertar(h, d), som: (...a) => som(...a), aoAcertar: (r) => mostrarAcerto(r) });
 const interativos = [];    // caixas, placas
@@ -1607,7 +1557,9 @@ function atualizarCamera(dt) {
     raycaster.set(pivo, dir); raycaster.far = len + 0.2;
     const hit = raycaster.intersectObjects(malhasSolidas, false)[0];
     if (hit) alvo = pivo.clone().addScaledVector(dir, Math.max(0.3, hit.distance - 0.25));
-    if (alvo.y < 0.2) alvo.y = 0.2;
+    // nunca dentro do chão (das colinas e das montanhas): uns pontos no caminho do pivô até a câmera
+    for (let k = 1; k <= 4; k++) { const q = pivo.clone().lerp(alvo, k / 4), ch = terreno(q.x, q.z) + 0.3; if (q.y < ch) { alvo.y += ch - q.y; } }
+    if (alvo.y < terreno(alvo.x, alvo.z) + 0.3) alvo.y = terreno(alvo.x, alvo.z) + 0.3;
     if (lago.naAgua(alvo.x, alvo.z) && alvo.y < lago.superficie + 0.35) alvo.y = lago.superficie + 0.35; // nunca embaixo da água
     camera.position.copy(alvo);
     camera.lookAt(alvo.clone().add(frente));
@@ -2135,4 +2087,4 @@ function quadro(agora) {
 requestAnimationFrame(quadro);
 
 // para testes automáticos
-window.__ermo = { gfx, particulas, pocas, ambiente, portas, espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, torre, tomarDano, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };
+window.__ermo = { gfx, particulas, pocas, ambiente, portas, espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, tomarDano, mundo, terreno, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };

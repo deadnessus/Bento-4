@@ -101,7 +101,9 @@ export function criarGraficos(canvas, cena, camera) {
     estado.luzImagem = true;
   }).catch((e) => console.warn('Luz baseada em imagem: ficou o céu desenhado.', e.message));
 
-  cena.fog = new THREE.FogExp2(COR_NEVOA, 0.0085); // névoa que engrossa com a distância
+  // névoa que engrossa com a distância (mais fina desde que o mundo ganhou montanhas: elas ficam lá no fundo,
+  // apagadas pelo ar, como montanhas de verdade vistas de longe)
+  cena.fog = new THREE.FogExp2(COR_NEVOA, 0.0034);
 
   // ---- luzes
   const luzCeu = new THREE.HemisphereLight(0xd8c4d8, 0x8a705a, 1.1);

@@ -1,5 +1,12 @@
-// O mundo de teste: só um chão plano e enorme, sem nada em cima.
-// "solidos" fica vazio por enquanto; quando o mundo ganhar coisas, elas entram aqui para a física.
+// O mundo de teste: um chão plano no meio (onde se joga), colinas em volta e montanhas no fundo.
+// - plano: até uns 70 m do começo (centro do mapa);
+// - colinas: de 70 a 210 m, morros baixos e redondos (até uns 14 m), dá para subir andando;
+// - montanhas: depois de uns 230 m, sobem até 120 a 190 m, com cristas e vales.
+// O chão é uma grade de triângulos de 3 km x 3 km (um a cada 10 m). A física usa a MESMA conta dos
+// triângulos (altura()), então os pés ficam sempre em cima do chão que aparece.
+// A cor: a terra seca do deserto no plano e nas colinas; nas encostas íngremes e no alto, a rocha
+// "Cliff Side" (Poly Haven, CC0: paredões de Namaqualand, o mesmo deserto da foto do céu).
+// "solidos" e "malhasSolidas" ficam vazios: no mundo não há nada em cima do chão.
 import * as THREE from 'three';
 import { texTerra } from './texturas.js';
 
@@ -7,27 +14,131 @@ export const solidos = [];        // { min: Vector3, max: Vector3 }
 export const malhasSolidas = [];  // para a câmera não entrar nas paredes
 export const lugaresCaixas = [];  // onde ficariam caixas de itens (nenhuma por enquanto)
 
+const TAM = 3000, CEL = 10, N = TAM / CEL; // 300 x 300 quadradinhos
+const PLANO = 70, COLINAS_FIM = 210, MONTANHAS = 230;
+
+// ---- ruído (sempre igual: o mundo é o mesmo toda vez)
+function hash(i, j) { let h = (i * 374761393 + j * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; }
+function ruido(x, z) {
+  const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j;
+  const u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz);
+  const a = hash(i, j), b = hash(i + 1, j), c = hash(i, j + 1), d = hash(i + 1, j + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+function fbm(x, z, n) { let s = 0, a = 0.5, f = 1; for (let k = 0; k < n; k++) { s += ruido(x * f, z * f) * a; f *= 2.03; a *= 0.5; } return s; }
+// cristas: o ruído "dobrado" (as pontas viram arestas, como serras de verdade)
+function cristas(x, z) { let s = 0, a = 0.55, f = 1; for (let k = 0; k < 5; k++) { const r = 1 - Math.abs(ruido(x * f + 11, z * f - 7) * 2 - 1); s += r * r * a; f *= 2.1; a *= 0.48; } return s; }
+const suave = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// a altura "ideal" de cada ponto (os vértices da grade usam esta conta)
+function alturaIdeal(x, z) {
+  const r = Math.hypot(x, z);
+  if (r < PLANO) return 0;
+  // colinas: morros redondos
+  const kc = suave(PLANO, PLANO + 60, r) * (1 - suave(COLINAS_FIM, COLINAS_FIM + 60, r) * 0.6);
+  const colinas = Math.max(0, fbm(x / 70, z / 70, 3) - 0.38) * 34 * kc;
+  // montanhas: sobem depois de 230 m; a altura muda em volta (umas mais altas, uns vales)
+  const km = suave(MONTANHAS, MONTANHAS + 190, r);
+  const ang = Math.atan2(z, x);
+  const grandeza = 0.55 + 0.45 * fbm(Math.cos(ang) * 2.2 + 5, Math.sin(ang) * 2.2 + 5, 2) * 1.6;
+  const montanhas = cristas(x / 260, z / 260) * 230 * grandeza * km;
+  return colinas + montanhas;
+}
+
 export function criarMundo(cena) {
+  // ---- a grade (vértices a cada 10 m; o meio é plano de verdade)
+  const L = N + 1, alt = new Float32Array(L * L);
+  const pos = new Float32Array(L * L * 3), uv = new Float32Array(L * L * 2);
+  for (let j = 0; j < L; j++) for (let i = 0; i < L; i++) {
+    const x = -TAM / 2 + i * CEL, z = -TAM / 2 + j * CEL, h = alturaIdeal(x, z), k = j * L + i;
+    alt[k] = h; pos.set([x, h, z], k * 3); uv.set([x / 7.5, z / 7.5], k * 2); // uma repetição da foto da terra a cada 7,5 m
+  }
+  const ind = new Uint32Array(N * N * 6);
+  let n = 0;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const a = j * L + i, b = a + 1, c = a + L, d = c + 1; // a=(i,j) b=(i+1,j) c=(i,j+1) d=(i+1,j+1)
+    ind.set([a, c, b, c, d, b], n); n += 6;              // a diagonal vai de c a b (a mesma da altura())
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geo.setIndex(new THREE.BufferAttribute(ind, 1));
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+
+  // ---- o material: terra seca (com manchas grandes de cor) e a rocha nas encostas e no alto
   const t = texTerra();
-  for (const k in t) t[k].repeat.set(400, 400);
+  const carregador = new THREE.TextureLoader();
+  const foto = (nome, cor) => { const tx = carregador.load('texturas/' + nome); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.anisotropy = 8; if (cor) tx.colorSpace = THREE.SRGBColorSpace; return tx; };
+  const rocha = { cor: foto('rocha-cor.jpg', true), relevo: foto('rocha-relevo.jpg'), arm: foto('rocha-arm.jpg') };
   const mat = new THREE.MeshStandardMaterial({ ...t, roughness: 1, normalScale: new THREE.Vector2(1.4, 1.4) });
-  // variação grande de cor pelo chão (manchas mais claras e mais escuras), para não se ver a textura repetindo
   mat.onBeforeCompile = (sh) => {
-    sh.vertexShader = 'varying vec3 vPosMundo;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vPosMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = `varying vec3 vPosMundo;
+    sh.uniforms.rochaCor = { value: rocha.cor }; sh.uniforms.rochaRelevo = { value: rocha.relevo }; sh.uniforms.rochaArm = { value: rocha.arm };
+    sh.vertexShader = 'varying vec3 vPosMundo; varying vec3 vNorMundo;\n' + sh.vertexShader
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vPosMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;')
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n vNorMundo = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = `varying vec3 vPosMundo; varying vec3 vNorMundo;
+      uniform sampler2D rochaCor, rochaRelevo, rochaArm;
       float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float rn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
       float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += rn(p) * a; p *= 2.03; a *= 0.5; } return s; }
-      ` + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      // a rocha vista dos 3 lados (triplanar): nas encostas a foto não estica
+      vec3 pesos(vec3 n) { vec3 w = pow(abs(n), vec3(4.0)); return w / (w.x + w.y + w.z); }
+      vec4 tri(sampler2D t, vec3 p, vec3 w) { return texture2D(t, p.zy) * w.x + texture2D(t, p.xz) * w.y + texture2D(t, p.xy) * w.z; }
+      // quanto deste ponto é rocha: encosta íngreme e lugar alto (com manchas, para a borda não ficar reta)
+      float quantoRocha() {
+        vec3 n = normalize(vNorMundo);
+        float manchas = fbm(vPosMundo.xz * 0.02) - 0.5;
+        float ingreme = smoothstep(0.9, 0.72, n.y + manchas * 0.12);
+        float alto = smoothstep(45.0, 90.0, vPosMundo.y + manchas * 30.0);
+        return clamp(max(ingreme, alto * 0.85), 0.0, 1.0);
+      }
+      ` + sh.fragmentShader
+      .replace('#include <map_fragment>', `#include <map_fragment>
         float grande = fbm(vPosMundo.xz * 0.018);
         float medio = fbm(vPosMundo.xz * 0.09 + 7.0);
         diffuseColor.rgb *= mix(0.78, 1.18, grande) * mix(0.9, 1.08, medio);
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.92, 0.95, 0.9), smoothstep(0.55, 0.7, medio));`);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.92, 0.95, 0.9), smoothstep(0.55, 0.7, medio));
+        float kRocha = quantoRocha();
+        vec3 wR = pesos(normalize(vNorMundo)), pR = vPosMundo / 14.0; // uma repetição da rocha a cada 14 m
+        // a rocha ganha um tom mais acinzentado (a foto é bem laranja) e muda devagar de cor
+        vec3 corRocha = tri(rochaCor, pR, wR).rgb * vec3(0.86, 0.8, 0.76) * mix(0.8, 1.15, grande);
+        diffuseColor.rgb = mix(diffuseColor.rgb, corRocha, kRocha);`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = mix(roughnessFactor, tri(rochaArm, pR, wR).g, kRocha);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        if (kRocha > 0.01) {
+          // o relevo da rocha (whiteout dos 3 lados), levado para a câmera
+          vec3 nw = normalize(vNorMundo);
+          vec3 tx = texture2D(rochaRelevo, pR.zy).xyz * 2.0 - 1.0, ty = texture2D(rochaRelevo, pR.xz).xyz * 2.0 - 1.0, tz = texture2D(rochaRelevo, pR.xy).xyz * 2.0 - 1.0;
+          tx = vec3(tx.xy * 1.3 + nw.zy, abs(tx.z) * nw.x); ty = vec3(ty.xy * 1.3 + nw.xz, abs(ty.z) * nw.y); tz = vec3(tz.xy * 1.3 + nw.xy, abs(tz.z) * nw.z);
+          vec3 nr = normalize(tx.zyx * wR.x + ty.xzy * wR.y + tz.xyz * wR.z);
+          normal = normalize(mix(normal, normalize((viewMatrix * vec4(nr, 0.0)).xyz), kRocha));
+        }`)
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+        { float ao = mix(1.0, tri(rochaArm, pR, wR).r, kRocha); reflectedLight.indirectDiffuse *= ao; }`);
   };
-  const chao = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), mat);
-  chao.rotation.x = -Math.PI / 2;
-  chao.receiveShadow = true;
+  mat.customProgramCacheKey = () => 'chao-montanhas';
+  const chao = new THREE.Mesh(geo, mat);
+  chao.name = 'chao';
+  chao.receiveShadow = true; chao.castShadow = true; // as montanhas e as colinas fazem sombra
   cena.add(chao);
-  return {};
+
+  // ---- a altura do chão num ponto: a mesma conta dos triângulos da grade
+  function altura(x, z) {
+    const gx = (x + TAM / 2) / CEL, gz = (z + TAM / 2) / CEL;
+    const i = Math.floor(gx), j = Math.floor(gz);
+    if (i < 0 || j < 0 || i >= N || j >= N) return alturaIdeal(x, z);
+    const fx = gx - i, fz = gz - j;
+    const a = alt[j * L + i], b = alt[j * L + i + 1], c = alt[(j + 1) * L + i], d = alt[(j + 1) * L + i + 1];
+    if (fx + fz <= 1) return a + (b - a) * fx + (c - a) * fz;       // triângulo a, c, b
+    return d + (c - d) * (1 - fx) + (b - d) * (1 - fz);            // triângulo c, d, b
+  }
+  // a inclinação do chão (para escorregar morro abaixo): quanto sobe por metro em x e em z
+  function inclinacao(x, z) {
+    const e = 0.5;
+    return { gx: (altura(x + e, z) - altura(x - e, z)) / (2 * e), gz: (altura(x, z + e) - altura(x, z - e)) / (2 * e) };
+  }
+  return { chao, altura, inclinacao };
 }
