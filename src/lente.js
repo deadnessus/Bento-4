@@ -106,7 +106,7 @@ export function criarLente(camera) {
 
   const anterior = new THREE.Matrix4(), ultimo = { pos: new THREE.Vector3(), ok: false };
   return {
-    passeProf, foco, movimento, config: CONFIG,
+    passeProf, foco, movimento, config: CONFIG, profundidade: prof.texture,
     // amostras: menos no celular
     qualidade(nFoco, nMov) { foco.material.defines.AMOSTRAS = nFoco; movimento.material.defines.AMOSTRAS = nMov; foco.material.needsUpdate = movimento.material.needsUpdate = true; },
     tamanho(w, h, pr) { foco.uniforms.pixel.value.set(1 / (w * pr), 1 / (h * pr)); foco.uniforms.raioMax.value = 5 * pr; },

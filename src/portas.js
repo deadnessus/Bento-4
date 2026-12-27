@@ -14,7 +14,7 @@ export function criarPortas(cena, solidos, malhasSolidas) {
   const mat = (cor, r = 0.85, m = 0) => new THREE.MeshStandardMaterial({ color: cor, roughness: r, metalness: m });
   // texturas PBR (src/pbr.js): reboco nas paredes, tábuas no telhado, madeira na porta e no batente, metal na maçaneta
   const parede = materialPBR('reboco', { metros: 2.5, cor: 0xf0e2cc }), teto = materialPBR('tabuas', { metros: 2, cor: 0xb8a090 });
-  const madeira = materialPBR('madeira', { metros: 1.2, cor: 0xd0a888, local: true }), metal = materialPBR('metal', { metros: 0.2, cor: 0xe0c070, metal: true, local: true });
+  const madeira = materialPBR('madeira', { metros: 1.2, cor: 0xd0a888, local: true, verniz: 0.8 }) /* porta envernizada */, metal = materialPBR('metal', { metros: 0.2, cor: 0xe0c070, metal: true, local: true });
   const batente = materialPBR('madeira', { metros: 1.2, cor: 0xa88a70 });
   const malhas = [], portas = [];
   const V = (x, y, z) => new THREE.Vector3(x, y, z);

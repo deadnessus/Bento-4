@@ -146,7 +146,11 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
   const grupo = new THREE.Group(); grupo.rotation.order = 'YXZ';
   cena.add(grupo);
   const mat = (cor, extra = {}) => new THREE.MeshStandardMaterial({ color: cor, roughness: 0.55, metalness: 0.1, ...extra });
-  const pintura = tipo === 'super' ? mat(0x8ad615, { roughness: 0.25, metalness: 0.45 }) : mat(0xe8a020, { roughness: 0.35, metalness: 0.35 });
+  // tinta de carro de verdade: a cor metálica embaixo e uma camada de verniz (clearcoat) lisa por cima,
+  // que reflete o céu e as coisas em volta
+  const verniz = (cor, rough, metal) => new THREE.MeshPhysicalMaterial({ color: cor, roughness: rough, metalness: metal, clearcoat: 1, clearcoatRoughness: 0.03 });
+  const pintura = tipo === 'super' ? verniz(0x8ad615, 0.35, 0.5) : verniz(0xe8a020, 0.45, 0.4);
+  pintura.userData.tinta = true;
   const escuro = materialPBR('metal', { metros: 0.6, cor: 0x5a5c60, metal: true, relevo: 0.4, local: true });
   const banco = materialPBR('tecido', { metros: 0.4, cor: 0x6a7080, local: true });
   const caixa = (lx, ly, lz, x, y, z, m = pintura) => {
@@ -488,6 +492,8 @@ function carregarCarroReal(C, grupo, rodas, janelas, pronto) {
       if (!mt) return;
       // vidro: transparente simples (o vidro "de verdade" do arquivo pesa muito no celular)
       if (mt.transmission > 0) { mt.transmission = 0; mt.transparent = true; mt.opacity = 0.28; mt.roughness = 0.05; mt.metalness = 0; mt.depthWrite = false; }
+      // tinta: com verniz (clearcoat) liso por cima
+      if (/Paint|BodyMat/i.test(mt.name) && mt.isMeshPhysicalMaterial) { mt.clearcoat = 1; mt.clearcoatRoughness = 0.03; mt.userData.tinta = true; }
       // lateral do pneu: sem as letras do arquivo
       if (mt.name === 'Tireside') { mt.map = null; mt.color.set(0x1a1a1c); mt.needsUpdate = true; }
     });

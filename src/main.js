@@ -16,6 +16,7 @@ import { criarParaquedas, desenharParaquedas } from './paraquedas.js';
 import { criarArena } from './arena.js';
 import { criarEmissivos } from './emissivos.js';
 import { criarParticulas } from './particulas.js';
+import { criarPocas } from './ssr.js';
 import { criarColina } from './colina.js';
 import { criarLago } from './lago.js';
 import { criarPortas } from './portas.js';
@@ -118,6 +119,17 @@ const carros = [
   criarCarro(cena, solidos, chaoCarros, { x: -29, z: 41.7, ang: 0.84, lago }, 'barco'),
 ];
 let carro = carros[0];   // o carro que está sendo dirigido (ou o último)
+// reflexos em espaço de tela: a tinta com verniz dos carros reflete o que está em volta, e as poças d'água também
+const pocas = criarPocas(cena, gfx.ssr, terreno);
+function marcarTinta() {
+  for (const c of carros) c.grupo.traverse((o) => {
+    if (!o.isMesh) return;
+    const ms = Array.isArray(o.material) ? o.material : [o.material];
+    if (ms.some((m) => m && m.userData && m.userData.tinta)) gfx.ssr.marcar(o, 'fraco');
+  });
+}
+marcarTinta();
+for (const t of [3000, 8000, 20000]) setTimeout(marcarTinta, t); // o carro realista chega depois (o arquivo é grande)
 const inimigo = criarInimigo(cena, { solidos, malhasSolidas, arena, som: (...a) => som(...a), mensagem: (...a) => mensagem(...a) });
 // o soldado de hoje em dia perto do começo: calmo, mas revida se levar tiro
 const soldado = criarInimigo(cena, { solidos, malhasSolidas, arena, som: (...a) => som(...a), mensagem: (...a) => mensagem(...a), soldado: { x: 6, z: 12.5, ang: Math.atan2(-6, 10 - 12.5) } });
@@ -2111,4 +2123,4 @@ function quadro(agora) {
 requestAnimationFrame(quadro);
 
 // para testes automáticos
-window.__ermo = { gfx, particulas, espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, torre, tomarDano, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };
+window.__ermo = { gfx, particulas, pocas, espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, torre, tomarDano, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };

@@ -63,13 +63,17 @@ const FUNCOES = `
  * @param {string} nome  concreto, piso, madeira, tabuas, metal, ferrugem, metal-pintado, terra, lama, tecido ou reboco
  * @param {object} op    cor (tom por cima da foto), metros (tamanho de uma repetição), metal (usa o mapa de metal),
  *                       relevo (força do relevo), local (a foto presa à peça, para o que anda ou gira),
- *                       aspereza e qualquer outra opção do MeshStandardMaterial
+ *                       aspereza, verniz (0 a 1: uma camada brilhante e transparente por cima, como madeira
+ *                       envernizada) e qualquer outra opção do MeshStandardMaterial
  */
-export function materialPBR(nome, { cor = 0xffffff, metros = 2, metal = false, relevo = 1, local = false, aspereza = 1, ...extra } = {}) {
+export function materialPBR(nome, { cor = 0xffffff, metros = 2, metal = false, relevo = 1, local = false, aspereza = 1, verniz = 0, ...extra } = {}) {
   const base = 'texturas/' + nome;
   const arm = imagem(base + '-arm.jpg', false);
-  const mat = new THREE.MeshStandardMaterial({
-    color: cor, map: imagem(base + '-cor.jpg', true), normalMap: imagem(base + '-relevo.jpg', false),
+  // com verniz, o material ganha a camada de verniz (clearcoat) por cima da foto
+  const Classe = verniz > 0 ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
+  const vern = verniz > 0 ? { clearcoat: verniz, clearcoatRoughness: 0.08 } : {};
+  const mat = new Classe({
+    ...vern, color: cor, map: imagem(base + '-cor.jpg', true), normalMap: imagem(base + '-relevo.jpg', false),
     roughnessMap: arm, roughness: aspereza, metalnessMap: metal ? arm : null, metalness: metal ? 1 : 0,
     normalScale: new THREE.Vector2(relevo, relevo), ...extra,
   });
