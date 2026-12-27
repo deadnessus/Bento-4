@@ -90,6 +90,7 @@ aos milhares (poucos triângulos e texturas de 512 ou 256).
 - pedras.glb: "Namaqualand Stones 01" (cada pedra do arquivo vira uma pedrinha diferente).
 - galhos-secos.glb: "Dry Branches Medium 01".
 - planta-suculenta.glb: "Crystalline Iceplant" (8 plantinhas; cada uma vira uma planta diferente).
-- lata.glb: "Can Rusted"; galao-plastico.glb: "Plastic Bottle Gallon"; galao-metal.glb: "Metal Jerrycan".
-- lixo.glb: versão leve (texturas 256) de Trash Bag, Cardboard Box 01, Old Tyre, Television 02 e
-  School Chair 01, os mesmos do entulho.glb do prédio.
+- lata.glb: "Can Rusted"; galao-plastico.glb: "Plastic Bottle Gallon".
+- lixo.glb: só a forma, mais leve e sem imagens, de Trash Bag, Cardboard Box 01, Old Tyre, Television 02,
+  School Chair 01 e Metal Jerrycan, os mesmos do entulho.glb do prédio; o jogo usa os materiais que o
+  prédio já carregou (as imagens não são carregadas duas vezes).

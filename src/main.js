@@ -96,7 +96,8 @@ const escadas = torre.escadas.concat(arena.escadas, colina.escadas);
 const portas = criarPortas(cena, solidos, malhasSolidas);
 // prédio abandonado, destruído por dentro (ao sul do começo, entre o lago e a colina)
 const predio = criarPredio(cena, solidos, malhasSolidas);
-predio.carregar().then(registrarPegaveis).catch(() => { /* sem os móveis */ });
+const modelosPredio = predio.carregar();
+modelosPredio.then(registrarPegaveis).catch(() => { /* sem os móveis */ });
 // os carros: perto do começo, com a porta do motorista virada para quem chega
 const chaoCarros = (x, z) => terreno(x, z);
 const carros = [
@@ -137,7 +138,7 @@ const espalhados = (() => {
     return true;
   };
   const celular = matchMedia('(pointer: coarse)').matches;
-  return criarEspalhados(cena, { livre, altura: terreno, solidos, malhasSolidas, acertaveis, predio: predio.centro, densidade: celular ? 0.6 : 1 });
+  return criarEspalhados(cena, { livre, altura: terreno, solidos, malhasSolidas, acertaveis, predio: predio.centro, modelosPredio, materiaisPredio: predio.materiais, densidade: celular ? 0.6 : 1 });
 })();
 const arma = criarArma(cena, camera, { acertaveis, acertar: (h, d) => inimigo.acertar(h) || soldado.acertar(h) || canhao.acertar(h) || carros.reduce((r, c) => r || c.acertar(h), null) || alvos.acertar(h, d), som: (...a) => som(...a), aoAcertar: (r) => mostrarAcerto(r) });
 const interativos = [];    // caixas, placas

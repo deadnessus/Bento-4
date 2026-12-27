@@ -740,6 +740,7 @@ export function criarPredio(cena, solidos, malhasSolidas) {
         if (solida) { o.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(o); solidos.push({ min: bb.min.clone(), max: bb.max.clone() }); }
         else if (NOMES[nome]) pegaveis.push({ nome: NOMES[nome], obj: o, onde: 'mundo', inicio: { pos: o.position.clone(), rot: o.rotation.clone() } });
       }
+      return modelos; // o mundo usa os materiais destas coisas para o lixo espalhado (sem carregar as imagens de novo)
     });
   }
 
@@ -749,5 +750,5 @@ export function criarPredio(cena, solidos, malhasSolidas) {
     const l = new THREE.PointLight(0xffd9b0, 5, 12, 2); l.position.set(P.x - 2 + (k % 2) * 4, k * H + 2.5, P.z - 1); grupo.add(l);
   }
 
-  return { malhas, carregar, pegaveis, centro: V(P.x, 0, P.z) };
+  return { malhas, carregar, pegaveis, materiais: M, centro: V(P.x, 0, P.z) };
 }

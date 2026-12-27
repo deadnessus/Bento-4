@@ -26,7 +26,7 @@ const ARQUIVOS = {
   pedregulho1: 'modelos/espalhados/pedregulho-1.glb', pedregulho2: 'modelos/espalhados/pedregulho-2.glb',
   pedregulho3: 'modelos/espalhados/pedregulho-3.glb', pedras: 'modelos/espalhados/pedras.glb',
   galhos: 'modelos/espalhados/galhos-secos.glb', suculenta: 'modelos/espalhados/planta-suculenta.glb',
-  lixo: 'modelos/espalhados/lixo.glb', lata: 'modelos/espalhados/lata.glb', galaoPlastico: 'modelos/espalhados/galao-plastico.glb', galaoMetal: 'modelos/espalhados/galao-metal.glb',
+  lixo: 'modelos/espalhados/lixo.glb', lata: 'modelos/espalhados/lata.glb', galaoPlastico: 'modelos/espalhados/galao-plastico.glb',
 };
 
 // sorteio sempre igual (o mundo sai igual toda vez que o jogo abre)
@@ -90,16 +90,23 @@ function geoCapim() {
   return g;
 }
 function geoConcreto(semente) {
-  const g = new THREE.BoxGeometry(1, 0.55, 0.8, 2, 1, 2), p = g.attributes.position;
+  // um pedaço de laje quebrado: mais divisões, beiradas lascadas e um canto arrancado
+  const g = new THREE.BoxGeometry(1, 0.35, 0.8, 6, 2, 5), p = g.attributes.position;
+  const fino = (x, y, z, s) => ruido(x * 2.3, y * 2.3, z * 2.3, s) * 0.5 + ruido(x * 5.1, y * 5.1, z * 5.1, s + 9) * 0.25;
   for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    p.setXYZ(i, x + 0.18 * ruido(x, y, z, semente), y + 0.12 * ruido(z, x, y, semente + 1), z + 0.16 * ruido(y, z, x, semente + 2));
+    let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const borda = Math.max(Math.abs(x) / 0.5, Math.abs(z) / 0.4);
+    x += 0.14 * ruido(x, y, z, semente) + 0.06 * fino(x, y, z, semente);
+    z += 0.12 * ruido(y, z, x, semente + 2) + 0.06 * fino(z, x, y, semente);
+    y += 0.08 * fino(x, z, y, semente + 1) - (borda > 0.8 ? 0.1 * (borda - 0.8) / 0.2 * (0.6 + 0.4 * ruido(x, 0, z, semente + 5)) : 0);
+    if (x > 0.2 && z > 0.15) { x -= (x - 0.2) * 0.6; z -= (z - 0.15) * 0.5; } // canto arrancado
+    p.setXYZ(i, x, y, z);
   }
   g.computeVertexNormals();
   return g;
 }
 
-export function criarEspalhados(cena, { livre, altura, solidos, malhasSolidas, acertaveis, predio, densidade = 1 }) {
+export function criarEspalhados(cena, { livre, altura, solidos, malhasSolidas, acertaveis, predio, modelosPredio, materiaisPredio = {}, densidade = 1 }) {
   const grupo = new THREE.Group(); grupo.name = 'espalhados'; cena.add(grupo);
   const info = { total: 0, contagem: {}, pronto: false };
   const pedacos = [];
@@ -108,33 +115,43 @@ export function criarEspalhados(cena, { livre, altura, solidos, malhasSolidas, a
 
   const carregador = new GLTFLoader();
   const carregar = (url) => carregador.loadAsync(url).then((g) => g.scene).catch(() => null);
-  const pronto = Promise.all(Object.entries(ARQUIVOS).map(([k, u]) => carregar(u).then((s) => [k, s])))
-    .then((l) => { montar(Object.fromEntries(l)); info.pronto = true; });
+  // espera também as coisas do prédio: o lixo espalhado usa os materiais delas (as imagens não são carregadas duas vezes)
+  const pronto = Promise.all([
+    Promise.all(Object.entries(ARQUIVOS).map(([k, u]) => carregar(u).then((s) => [k, s]))).then(Object.fromEntries),
+    (modelosPredio || Promise.resolve({})).catch(() => ({})),
+  ]).then(([M, P]) => { montar(M, P || {}); info.pronto = true; });
 
-  function montar(M) {
+  function montar(M, P) {
     const fosco = (r = 0.95, dupla = false) => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: r, metalness: 0, side: dupla ? THREE.DoubleSide : THREE.FrontSide });
     const F = {};
-    for (const k of ['pedregulho1', 'pedregulho2', 'pedregulho3', 'lata', 'galaoPlastico', 'galaoMetal']) if (M[k]) F[k] = formaDe(M[k]);
+    for (const k of ['pedregulho1', 'pedregulho2', 'pedregulho3', 'lata', 'galaoPlastico']) if (M[k]) F[k] = formaDe(M[k]);
     // as pedras, as plantas e os galhos do Poly Haven vêm vários num arquivo só, lado a lado:
     // cada um vira uma forma diferente
     const cada = (cena) => { const r = []; if (cena) cena.traverse((o) => { if (o.isMesh) r.push(formaDe(o)); }); return r; };
     F.pedrinhas = cada(M.pedras); F.suculentas = cada(M.suculenta); F.galhosSecos = cada(M.galhos);
-    // as coisas de dentro do prédio (as mesmas, numa versão mais leve para espalhar: modelos/espalhados/lixo.glb)
-    if (M.lixo) for (const k of ['trashbag', 'cardboard_box_01', 'old_tyre', 'television_02', 'SchoolChair_01']) { const o = M.lixo.getObjectByName(k); if (o) F[k] = formaDe(o); }
+    // as coisas de dentro do prédio: a forma é a versão leve (modelos/espalhados/lixo.glb, sem imagens) e o
+    // material é o mesmo que o prédio já carregou (achado pelo nome do material)
+    if (M.lixo) for (const k of ['trashbag', 'cardboard_box_01', 'old_tyre', 'television_02', 'SchoolChair_01', 'metal_jerrycan']) {
+      const o = M.lixo.getObjectByName(k), orig = P[k]; if (!o || !orig) continue;
+      const mats = new Map(); orig.traverse((m) => { if (m.isMesh) for (const x of [].concat(m.material)) mats.set(x.name, x); });
+      const f = formaDe(o); f.partes.forEach((pt) => { pt.mat = mats.get(pt.mat.name) || [...mats.values()][0] || pt.mat; }); F[k] = f;
+    }
     F.capim = formaSimples(geoCapim(), fosco(1, true));
     F.tabua = formaSimples(new THREE.BoxGeometry(1.7, 0.045, 0.2), fosco(0.9));
-    // o concreto quebrado usa a textura do concreto do prédio (teto: "Concrete Wall 008", já aprovada)
-    const tl = new THREE.TextureLoader(), tex = (a, cor) => { const t = tl.load(a); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (cor) t.colorSpace = THREE.SRGBColorSpace; return t; };
-    const matConcreto = new THREE.MeshStandardMaterial({ map: tex('modelos/predio/teto-cor.jpg', true), normalMap: tex('modelos/predio/teto-relevo.jpg'), roughness: 0.95 });
-    F.concreto = [1.3, 2.2, 3.7].map((s) => formaSimples(geoConcreto(s), matConcreto));
+    // o concreto quebrado usa o material do entulho do prédio ("Rubble", já carregado e aprovado)
+    // cópia do material (as mesmas imagens, sem carregar de novo), sem as cores por vértice que o prédio usa
+    const matConcreto = materiaisPredio.entulho ? materiaisPredio.entulho.clone() : fosco(0.95);
+    matConcreto.vertexColors = false;
+    F.concreto = [1.3, 2.2, 3.7, 5.1].map((s) => formaSimples(geoConcreto(s), matConcreto));
     F.barril = formaSimples(new THREE.CylinderGeometry(0.3, 0.3, 0.9, 14), fosco(0.7));
     const tem = (...ks) => ks.flatMap((k) => F[k] || []).filter(Boolean);
     const pedregulhos = tem('pedregulho1', 'pedregulho2', 'pedregulho3');
     const pedrinhas = F.pedrinhas.length ? F.pedrinhas : pedregulhos;
     const lixoPredio = tem('trashbag', 'cardboard_box_01', 'old_tyre', 'television_02', 'SchoolChair_01');
-    const lixoNovo = tem('lata', 'galaoPlastico', 'galaoMetal');
+    const lixoNovo = tem('lata', 'galaoPlastico', 'metal_jerrycan');
     const claros = [0xffffff, 0xf2ebe2, 0xe0d8cc, 0xd2c8bb]; // tons por cima da textura
-    const cinzas = [0xd8d4cc, 0xc8c4bb, 0xe4e0d8, 0xbdb9b0]; // tons por cima da textura do concreto
+    const cinzas = [0xb9b3aa, 0xa8a399, 0xc4bfb5, 0x9d978d]; // tons por cima do material do entulho
+    const rocha = [0xa9aeb2, 0xb3b5b4, 0x9fa5aa, 0xbdbcb8]; // tons acinzentados por cima da rocha laranja: ficam bege-acinzentadas, como o chão
 
     // ---------- os tipos
     // jeito: 'pedra' (gira em qualquer sentido, um pouco enterrada), 'emPe' (só gira em volta de si),
@@ -142,7 +159,7 @@ export function criarEspalhados(cena, { livre, altura, solidos, malhasSolidas, a
     const CAPIM = [0xb59f6a, 0xa38f5c, 0xc2ad78, 0x8f8455, 0x8c8a4c, 0x9a9150];
     const MADEIRA = [0x7a5c3e, 0x6a5038, 0x8c6c4a];
     const LONGE = [
-      { nome: 'pedregulho', formas: pedregulhos, densidade: 3, tam: [1.0, 3.2], jeito: 'pedra', cores: claros, solido: true, sombra: true, grupos: 0.5 },
+      { nome: 'pedregulho', formas: pedregulhos, densidade: 3, tam: [1.0, 3.2], jeito: 'pedra', cores: rocha, solido: true, sombra: true, grupos: 0.5 },
       { nome: 'planta', formas: tem('suculentas').slice(0, 3), densidade: 8, tam: [0.35, 0.9], jeito: 'emPe', cores: claros, grupos: 0.7 },
       { nome: 'galhos', formas: tem('galhosSecos').slice(-1), densidade: 1.2, tam: [1.0, 2.0], jeito: 'emPe', cores: claros, grupos: 0.6 },
       { nome: 'capim', formas: [F.capim], densidade: 45, tam: [0.3, 0.65], jeito: 'emPe', cores: CAPIM, grupos: 0.85, semSombra: true },
@@ -150,11 +167,11 @@ export function criarEspalhados(cena, { livre, altura, solidos, malhasSolidas, a
     const PERTO = [
       { nome: 'capim', formas: [F.capim], por: 9, tam: [0.3, 0.65], jeito: 'emPe', cores: CAPIM, semSombra: true },
       { nome: 'pedrinha', formas: pedrinhas.slice(0, 3), por: 4, tam: [0.06, 0.32], jeito: 'pedra', cores: claros },
-      { nome: 'pedra', formas: pedregulhos, por: 0.25, tam: [0.3, 0.8], jeito: 'pedra', cores: claros },
+      { nome: 'pedra', formas: pedregulhos, por: 0.25, tam: [0.3, 0.8], jeito: 'pedra', cores: rocha },
       { nome: 'suculenta', formas: tem('suculentas').slice(0, 5), por: 1.2, tam: [0.3, 0.8], jeito: 'emPe', cores: claros },
       { nome: 'galhos', formas: tem('galhosSecos'), por: 0.09, tam: [0.9, 1.9], jeito: 'emPe', cores: claros },
       { nome: 'lata', formas: tem('lata'), por: 0.05, tam: [0.12, 0.16], jeito: 'tombado', cores: claros },
-      { nome: 'galao', formas: tem('galaoPlastico', 'galaoMetal'), por: 0.05, tam: [0.25, 0.4], jeito: 'tombado', cores: claros },
+      { nome: 'galao', formas: tem('galaoPlastico', 'metal_jerrycan'), por: 0.05, tam: [0.25, 0.4], jeito: 'tombado', cores: claros },
       { nome: 'lixo-predio', formas: lixoPredio, por: 0.07, tam: [0.45, 0.8], jeito: 'tombado', cores: claros },
       { nome: 'concreto', formas: F.concreto, por: 0.08, tam: [0.3, 1.2], jeito: 'pedra', cores: cinzas },
       { nome: 'tabua', formas: [F.tabua], por: 0.05, tam: [1.0, 1.8], jeito: 'deitado', cores: MADEIRA },
