@@ -18,6 +18,7 @@ import { criarLago } from './lago.js';
 import { criarPortas } from './portas.js';
 import { criarInimigo } from './inimigo.js';
 import { criarPredio } from './predio.js';
+import { criarEspalhados } from './espalhados.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -115,6 +116,29 @@ inimigo.aoMorrer = () => { placar.voce++; mensagem('Você derrubou o inimigo! El
 // a bala para na torre, nos muros e nas torres da arena, pode desligar o canhão e acerta o inimigo
 const acertaveis = alvos.acertaveis.concat(torre.malhas, arena.malhas, colina.malhas, portas.malhas, canhao.acertaveis, inimigo.acertaveis, soldado.acertaveis, predio.malhas);
 for (const c of carros) c.registrarAcertaveis(acertaveis); // a bala também acerta os carros (menos o que você dirige)
+// o mundo cheio de coisas (pedras, pedregulhos, arbustos, capim, tábuas, concreto, barris e pneus), com instanciamento.
+// Nada é posto em cima do que já existe (torre, arena, colina, lago, prédio, casinhas, carros) nem perto do começo.
+const espalhados = (() => {
+  const CEL = 20, grade = new Map(), FOLGA = 4.5, b = new THREE.Box3();
+  const marcar = (x0, x1, z0, z1) => {
+    const r = [x0, x1, z0, z1];
+    for (let i = Math.floor((x0 - FOLGA) / CEL); i <= Math.floor((x1 + FOLGA) / CEL); i++)
+      for (let j = Math.floor((z0 - FOLGA) / CEL); j <= Math.floor((z1 + FOLGA) / CEL); j++) {
+        const k = i + ',' + j; if (!grade.has(k)) grade.set(k, []); grade.get(k).push(r);
+      }
+  };
+  for (const m of malhasSolidas) { m.updateMatrixWorld(true); b.setFromObject(m); if (!b.isEmpty()) marcar(b.min.x, b.max.x, b.min.z, b.max.z); }
+  for (const so of solidos) marcar(so.min.x, so.max.x, so.min.z, so.max.z);
+  const livre = (x, z, f) => {
+    if (Math.hypot(x, z - 5) < (f > 0.5 ? 16 : 7)) return false;    // o começo e os carros (o capim chega mais perto)
+    if (arena.dentro({ x, z }, -4) || lago.naAgua(x, z) || Math.abs(terreno(x, z)) > 0.01) return false;
+    const l = grade.get(Math.floor(x / CEL) + ',' + Math.floor(z / CEL));
+    if (l) for (const r of l) if (x > r[0] - f - 1.5 && x < r[1] + f + 1.5 && z > r[2] - f - 1.5 && z < r[3] + f + 1.5) return false;
+    return true;
+  };
+  const celular = matchMedia('(pointer: coarse)').matches;
+  return criarEspalhados(cena, { livre, altura: terreno, solidos, malhasSolidas, acertaveis, predio: predio.centro, densidade: celular ? 0.6 : 1 });
+})();
 const arma = criarArma(cena, camera, { acertaveis, acertar: (h, d) => inimigo.acertar(h) || soldado.acertar(h) || canhao.acertar(h) || carros.reduce((r, c) => r || c.acertar(h), null) || alvos.acertar(h, d), som: (...a) => som(...a), aoAcertar: (r) => mostrarAcerto(r) });
 const interativos = [];    // caixas, placas
 for (const p of portas.portas) interativos.push({ tipo: 'porta', get pos() { return p.centro; }, texto: () => (p.aberta ? 'Fechar a porta' : 'Abrir a porta'), agir: () => mexerPorta(p) });
@@ -2036,6 +2060,7 @@ function quadro(agora) {
     centro: jog.pos, ang: jog.angCorpo, inclina: pq.aberto ? 1 : 0,
   });
   atualizarCamera(dt);
+  espalhados.atualizar(camera.position, jog.pos);
   // a arma vai na mão direita (no boneco de código, perto do cotovelo direito)
   const maoD = modelo ? (armaEsquerda() ? modelo.maoE() : modelo.maoD()) : boneco.cotoveloD.localToWorld(new THREE.Vector3(0, -0.28, 0));
   const dirMao = modelo ? (armaEsquerda() ? modelo.direcaoMaoE() : modelo.direcaoMao()) : new THREE.Vector3(Math.sin(jog.angCorpo), -0.6, Math.cos(jog.angCorpo)).normalize();
@@ -2072,4 +2097,4 @@ function quadro(agora) {
 requestAnimationFrame(quadro);
 
 // para testes automáticos
-window.__ermo = { voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, torre, tomarDano, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };
+window.__ermo = { espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, torre, tomarDano, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };
