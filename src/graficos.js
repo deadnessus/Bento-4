@@ -73,6 +73,7 @@ export function criarGraficos(canvas, cena, camera) {
   cenaCeu.add(criarCeu(false));
   cena.environment = pmrem.fromScene(cenaCeu, 0, 1, 2000).texture;
   cena.environmentIntensity = 0.6;
+  let baseCeu = 1.1, baseAmbiente = 0.6; // a luz do céu em campo aberto (numa sala fechada entra menos)
   const estado = { luzImagem: false };
   // Luz baseada em imagem: assim que a foto HDR de um deserto de verdade chega (texturas/ceu-deserto.hdr,
   // "Aarfontein Pan", Poly Haven, CC0), a luz ambiente e os reflexos passam a vir dela: o céu azul
@@ -96,8 +97,7 @@ export function criarGraficos(canvas, cena, camera) {
     cena.environment = env;
     // o sol da foto está a 0,629 rad (de x para z); o do jogo, na direção DIR_SOL
     cena.environmentRotation.set(0, Math.atan2(DIR_SOL.z, DIR_SOL.x) - 0.629, 0);
-    cena.environmentIntensity = 0.35;
-    luzCeu.intensity = 0.6; // a luz do céu agora vem quase toda da foto
+    baseAmbiente = 0.35; baseCeu = 0.6; // a luz do céu agora vem quase toda da foto
     estado.luzImagem = true;
   }).catch((e) => console.warn('Luz baseada em imagem: ficou o céu desenhado.', e.message));
 
@@ -283,8 +283,29 @@ export function criarGraficos(canvas, cena, camera) {
     }
   }
 
+  // Brilho HDR e a luz de dentro e de fora:
+  // a cena é desenhada com a luz "de verdade" (HDR: o sol, o céu e as lâmpadas passam muito do branco), e o
+  // olho do jogador se acostuma (a exposição, como numa câmera). Numa sala fechada entra pouca luz do céu,
+  // então a sala fica mais escura e o olho abre aos poucos (uns 2 s): aí, o que se vê lá fora pela porta ou
+  // pela janela fica claríssimo e brilha (o brilho só pega o que passa do branco depois do olho aberto).
+  // Ao sair para o sol, o olho ainda está aberto: tudo estoura de claro e vai voltando ao normal em meio
+  // segundo. "abertura" vem de src/ambiente.js (0 = sala toda fechada, 1 = campo aberto).
+  const ADAPTA = { ligado: true, abertura: 1, olho: 1, maximo: 1.7 };
+  function adaptar(abertura, dt) {
+    if (!ADAPTA.ligado) abertura = 1;
+    ADAPTA.abertura += (abertura - ADAPTA.abertura) * (1 - Math.exp(-dt * 3));
+    const a = ADAPTA.abertura;
+    luzCeu.intensity = baseCeu * (0.2 + 0.8 * a);
+    cena.environmentIntensity = baseAmbiente * (0.3 + 0.7 * a);
+    const alvo = THREE.MathUtils.lerp(ADAPTA.maximo, 1, a);
+    const tau = alvo > ADAPTA.olho ? 1.4 : 0.45; // o olho abre devagar e fecha depressa
+    ADAPTA.olho += (alvo - ADAPTA.olho) * (1 - Math.exp(-dt / tau));
+    renderer.toneMappingExposure = 0.78 * ADAPTA.olho;
+    if (bloomPass) { bloomPass.threshold = 0.92 / Math.sqrt(ADAPTA.olho); bloomPass.strength = 0.34 + 0.14 * (ADAPTA.olho - 1); }
+  }
+
   // o céu anda junto com a câmera (fica sempre longe)
   function moverCeu(p) { ceu.position.copy(p); }
 
-  return { renderer, moverCeu, sol, solLonge, estado, aplicarNivel, ajustar, desenhar, seguir, correcao: CORRECAO, raios: RAIOS, lente: lente.config, ssr, gi: gi.config, volumetrica: volumetrica.config, passeRaios: raios, get composer() { return composer; }, get nivel() { return nivelAtual; } };
+  return { renderer, moverCeu, adaptar, adaptacao: ADAPTA, sol, solLonge, estado, aplicarNivel, ajustar, desenhar, seguir, correcao: CORRECAO, raios: RAIOS, lente: lente.config, ssr, gi: gi.config, volumetrica: volumetrica.config, passeRaios: raios, get composer() { return composer; }, get nivel() { return nivelAtual; } };
 }
