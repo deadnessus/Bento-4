@@ -2,6 +2,7 @@
 // (brilho das coisas que acendem, raios de luz do sol, correção de cor, sombra nos cantos e grão).
 // Tem 3 níveis: alto, médio e baixo; os efeitos ficam ligados nos 3 (no baixo, mais leves).
 import * as THREE from 'three';
+import { lerHDR } from './hdr.js';
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass, GTAOPass, ShaderPass } from '../vendor/three-extras.min.js';
 
 export const NIVEIS = {
@@ -68,6 +69,33 @@ export function criarGraficos(canvas, cena, camera) {
   cenaCeu.add(criarCeu(false));
   cena.environment = pmrem.fromScene(cenaCeu, 0, 1, 2000).texture;
   cena.environmentIntensity = 0.6;
+  const estado = { luzImagem: false };
+  // Luz baseada em imagem: assim que a foto HDR de um deserto de verdade chega (texturas/ceu-deserto.hdr,
+  // "Aarfontein Pan", Poly Haven, CC0), a luz ambiente e os reflexos passam a vir dela: o céu azul
+  // de cima, o chão claro de baixo (a luz que volta do chão) e o sol baixo no horizonte.
+  // A foto é girada para o sol dela ficar do mesmo lado do sol do jogo, e ganha um tom mais quente
+  // (o céu do jogo é rosado). Até ela chegar, vale o céu desenhado acima.
+  fetch('texturas/ceu-deserto.hdr').then((r) => { if (!r.ok) throw new Error('sem a foto do céu'); return r.arrayBuffer(); }).then((buf) => {
+    const { largura: W, altura: H, dados } = lerHDR(buf);
+    const TOM = [1.12, 0.96, 0.82];
+    const meio = new Uint16Array(W * H * 4);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const de = ((H - 1 - y) * W + x) * 4, para = (y * W + x) * 4; // de cabeça para cima (a foto vem de cima para baixo)
+      for (let c = 0; c < 3; c++) meio[para + c] = THREE.DataUtils.toHalfFloat(Math.min(dados[de + c] * TOM[c], 60000));
+      meio[para + 3] = THREE.DataUtils.toHalfFloat(1);
+    }
+    const t = new THREE.DataTexture(meio, W, H, THREE.RGBAFormat, THREE.HalfFloatType);
+    t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.LinearSRGBColorSpace;
+    t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+    const env = pmrem.fromEquirectangular(t).texture;
+    t.dispose();
+    cena.environment = env;
+    // o sol da foto está a 0,629 rad (de x para z); o do jogo, na direção DIR_SOL
+    cena.environmentRotation.set(0, Math.atan2(DIR_SOL.z, DIR_SOL.x) - 0.629, 0);
+    cena.environmentIntensity = 0.35;
+    luzCeu.intensity = 0.6; // a luz do céu agora vem quase toda da foto
+    estado.luzImagem = true;
+  }).catch((e) => console.warn('Luz baseada em imagem: ficou o céu desenhado.', e.message));
 
   cena.fog = new THREE.FogExp2(COR_NEVOA, 0.0085); // névoa que engrossa com a distância
 
@@ -234,5 +262,5 @@ export function criarGraficos(canvas, cena, camera) {
   // o céu anda junto com a câmera (fica sempre longe)
   function moverCeu(p) { ceu.position.copy(p); }
 
-  return { renderer, moverCeu, sol, solLonge, aplicarNivel, ajustar, desenhar, seguir, correcao: CORRECAO, raios: RAIOS, passeRaios: raios, get composer() { return composer; }, get nivel() { return nivelAtual; } };
+  return { renderer, moverCeu, sol, solLonge, estado, aplicarNivel, ajustar, desenhar, seguir, correcao: CORRECAO, raios: RAIOS, passeRaios: raios, get composer() { return composer; }, get nivel() { return nivelAtual; } };
 }

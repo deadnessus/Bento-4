@@ -7,3 +7,7 @@ Todas do Poly Haven (https://polyhaven.com), licença CC0 (domínio público), r
 - lama: "Brown Mud Rocks 01"            - reboco: "Painted Plaster Wall"
 - tecido: "Rough Linen" (a cor foi passada para cinza, para o jogo tingir com a cor de cada coisa)
 Cada coisa usa a foto com um tom por cima (a cor dela no código).
+
+Luz baseada em imagem (src/graficos.js, lida por src/hdr.js):
+- ceu-deserto.hdr: "Aarfontein Pan" (HDRI 1k), de Poly Haven (https://polyhaven.com/a/aarfontein_pan), licença CC0.
+  É a foto de 360 graus de um deserto seco com o sol baixo; dá a luz ambiente e os reflexos do jogo.
