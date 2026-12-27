@@ -42,6 +42,7 @@ const FUNCOES = `
   varying vec3 vNorMundo;
   varying vec3 tpEixoX; varying vec3 tpEixoY; varying vec3 tpEixoZ;
   uniform float tpEscala;
+  uniform float tpAO;
   vec3 tpNormalMundo() {
     #ifdef FLAT_SHADED
       vec3 n = normalize(cross(dFdx(vPosMundo), dFdy(vPosMundo)));
@@ -76,11 +77,14 @@ export function materialPBR(nome, { cor = 0xffffff, metros = 2, metal = false, r
   if (local) mat.defines = { TP_LOCAL: '' };
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.tpEscala = { value: 1 / metros };
+    sh.uniforms.tpAO = { value: 1 };
     sh.vertexShader = 'varying vec3 vPosMundo;\nvarying vec3 vNorMundo;\nvarying vec3 tpEixoX; varying vec3 tpEixoY; varying vec3 tpEixoZ;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + VERTICE);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>' + FUNCOES)
       .replace('#include <map_fragment>', 'diffuseColor *= tpAmostra(map);')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * tpAmostra(roughnessMap).g;')
+      // oclusão ambiental da própria foto (o canal vermelho do mapa "arm"): as frestas e os cantos recebem menos luz do céu
+      .replace('#include <aomap_fragment>', '{ float ambientOcclusion = (tpAmostra(roughnessMap).r - 1.0) * tpAO + 1.0;\n reflectedLight.indirectDiffuse *= ambientOcclusion;\n reflectedLight.indirectSpecular *= mix(1.0, ambientOcclusion, 0.6); }')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness;\n#ifdef USE_METALNESSMAP\n metalnessFactor *= tpAmostra(metalnessMap).b;\n#endif')
       .replace('#include <normal_fragment_maps>', `{
         // relevo visto dos 3 lados, juntado do jeito "whiteout" e levado para a câmera

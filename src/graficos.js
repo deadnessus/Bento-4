@@ -7,7 +7,7 @@ import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass, GTAOPass, Shad
 
 export const NIVEIS = {
   alto: { pixel: 2, sombra: 4096, sombraLonge: 2048, ao: true, bloom: true, amostras: 4, raios: 48 },
-  medio: { pixel: 1.5, sombra: 2048, sombraLonge: 1024, ao: false, bloom: true, amostras: 4, raios: 32 },
+  medio: { pixel: 1.5, sombra: 2048, sombraLonge: 1024, ao: true, bloom: true, amostras: 4, raios: 32 },
   baixo: { pixel: 1, sombra: 1024, sombraLonge: 1024, ao: false, bloom: true, amostras: 0, raios: 20 }, // efeitos ligados também no baixo (mais leves)
 };
 

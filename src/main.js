@@ -14,6 +14,7 @@ import { criarCanhao } from './canhao.js';
 import { criarCarro } from './carro.js';
 import { criarParaquedas, desenharParaquedas } from './paraquedas.js';
 import { criarArena } from './arena.js';
+import { criarEmissivos } from './emissivos.js';
 import { criarColina } from './colina.js';
 import { criarLago } from './lago.js';
 import { criarPortas } from './portas.js';
@@ -87,6 +88,8 @@ const torre = criarTorre(cena, solidos, malhasSolidas);
 const canhao = criarCanhao(cena, solidos, malhasSolidas, { x: TORRE.x - 8, z: TORRE.z + 14 });
 // arena de batalha (o quadrado grande ao norte) e o inimigo que fica lá dentro
 const arena = criarArena(cena, solidos, malhasSolidas);
+// materiais emissivos: postes de luz, faixas de luz nas torres da arena e a placa de neon (src/emissivos.js)
+criarEmissivos(cena, solidos, malhasSolidas, { torresArena: arena.torres, ANDAR: arena.ANDAR });
 // colina torta e escorregador, para deslizar ganhando velocidade na descida
 const colina = criarColina(cena, solidos, malhasSolidas);
 // lago para nadar: um buraco cheio de água num barranco de terra (atrás e à esquerda do começo)
