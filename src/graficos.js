@@ -1,12 +1,13 @@
 // Gráficos: céu realista, névoa, luz do sol, reflexos do céu e efeitos de tela
-// (brilho do sol, sombra nos cantos, cor de filme). Tem 3 níveis: alto, médio e baixo.
+// (brilho das coisas que acendem, raios de luz do sol, correção de cor, sombra nos cantos e grão).
+// Tem 3 níveis: alto, médio e baixo.
 import * as THREE from 'three';
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass, GTAOPass, ShaderPass } from '../vendor/three-extras.min.js';
 
 export const NIVEIS = {
-  alto: { pixel: 2, sombra: 4096, ao: true, bloom: true, amostras: 4 },
-  medio: { pixel: 1.5, sombra: 2048, ao: false, bloom: true, amostras: 4 },
-  baixo: { pixel: 1, sombra: 1024, ao: false, bloom: false, amostras: 0 },
+  alto: { pixel: 2, sombra: 4096, ao: true, bloom: true, amostras: 4, raios: 48 },
+  medio: { pixel: 1.5, sombra: 2048, ao: false, bloom: true, amostras: 4, raios: 32 },
+  baixo: { pixel: 1, sombra: 1024, ao: false, bloom: false, amostras: 0, raios: 0 },
 };
 
 // direção do sol: baixo no horizonte, na frente de quem começa o jogo (para o norte, -z)
@@ -82,23 +83,69 @@ export function criarGraficos(canvas, cena, camera) {
 
   // ---- efeitos de tela
   let composer = null, aoPass = null, bloomPass = null, nivelAtual = null;
-  // cor de filme: sombras puxando para o roxo, um pouco menos de saturação, cantos escuros e um grão leve
-  const filme = new ShaderPass({
-    uniforms: { tDiffuse: { value: null }, tempo: { value: 0 } },
+
+  // Luz volumétrica ("raios de sol"): a partir de cada ponto da tela, o efeito caminha em direção ao sol
+  // e soma o que é muito claro no caminho (o céu em volta do sol). Onde uma torre ou um prédio fica na
+  // frente, o caminho fica escuro e aparece a sombra do raio; nas frestas, a luz passa em faixas.
+  const raios = new ShaderPass({
+    defines: { AMOSTRAS: 48 },
+    uniforms: { tDiffuse: { value: null }, solTela: { value: new THREE.Vector2(0.5, 0.5) }, forca: { value: 0 },
+      cor: { value: new THREE.Color(0xffc9a0) }, aspecto: { value: 1 }, limiar: { value: 1.0 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: `
-      uniform sampler2D tDiffuse; uniform float tempo; varying vec2 vUv;
+      uniform sampler2D tDiffuse; uniform vec2 solTela; uniform float forca, aspecto, limiar; uniform vec3 cor; varying vec2 vUv;
+      void main(){
+        vec4 base = texture2D(tDiffuse, vUv);
+        if (forca <= 0.0) { gl_FragColor = base; return; }
+        vec2 passo = (vUv - solTela) * (0.9 / float(AMOSTRAS));
+        // começa cada caminho num ponto um pouco diferente (tira os degraus)
+        float j = fract(sin(dot(vUv * 913.0, vec2(12.9898, 78.233))) * 43758.5453);
+        vec2 p = vUv - passo * j; float decai = 1.0, soma = 0.0;
+        for (int i = 0; i < AMOSTRAS; i++) {
+          p -= passo;
+          vec3 s = texture2D(tDiffuse, clamp(p, 0.001, 0.999)).rgb;
+          float lum = dot(s, vec3(0.2126, 0.7152, 0.0722));
+          vec2 d = (p - solTela) * vec2(aspecto, 1.0);
+          float perto = 1.0 - smoothstep(0.05, 0.45, length(d));     // só a luz do céu perto do sol vira raio
+          soma += smoothstep(limiar, limiar + 0.5, lum) * perto * decai;
+          decai *= 0.955;
+        }
+        soma /= float(AMOSTRAS);
+        gl_FragColor = vec4(base.rgb + cor * soma * forca, base.a);
+      }`,
+  });
+  const solTela = new THREE.Vector3(), frente = new THREE.Vector3();
+  const RAIOS = { forca: 0.9 };
+
+  // Correção de cor: exposição, contraste, saturação, temperatura (quente ou frio), sombras, meios-tons
+  // e luzes separados (lift, gamma e gain), cantos escuros e um grão leve. Os números ficam em CORRECAO
+  // (dá para mexer pelo console: __ermo.gfx.correcao).
+  const CORRECAO = { exposicao: 1.04, contraste: 1.1, saturacao: 0.92, vibracao: 0.18, temperatura: 0.06,
+    sombras: [0.02, 0.0, 0.045], meios: [1.0, 0.98, 0.97], luzes: [1.05, 1.0, 0.93], cantos: 0.45, grao: 0.025 };
+  // cor de filme: sombras puxando para o roxo, luzes quentes, cantos escuros e um grão leve
+  const filme = new ShaderPass({
+    uniforms: { tDiffuse: { value: null }, tempo: { value: 0 },
+      exposicao: { value: 1 }, contraste: { value: 1 }, saturacao: { value: 1 }, vibracao: { value: 0 }, temperatura: { value: 0 },
+      sombras: { value: new THREE.Vector3() }, meios: { value: new THREE.Vector3(1, 1, 1) }, luzes: { value: new THREE.Vector3(1, 1, 1) },
+      cantos: { value: 0 }, grao: { value: 0 } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: `
+      uniform sampler2D tDiffuse; uniform float tempo, exposicao, contraste, saturacao, vibracao, temperatura, cantos, grao;
+      uniform vec3 sombras, meios, luzes; varying vec2 vUv;
       float rnd(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)) + tempo) * 43758.5453); }
       void main(){
-        vec3 c = texture2D(tDiffuse, vUv).rgb;
-        float l = dot(c, vec3(0.299,0.587,0.114));
-        c = mix(vec3(l), c, 0.88);                          // menos saturado
-        c += vec3(0.035, 0.0, 0.05) * (1.0 - l);            // sombras arroxeadas
-        c = mix(c, c * vec3(1.04, 0.98, 0.95), l);          // luzes quentes
+        vec3 c = texture2D(tDiffuse, vUv).rgb * exposicao;
+        c *= vec3(1.0 + temperatura, 1.0, 1.0 - temperatura);           // temperatura: mais quente ou mais fria
+        c = (c - 0.5) * contraste + 0.5;                                 // contraste em volta do meio
+        c = clamp(c, 0.0, 1.0);
+        c = pow(c * luzes + sombras * (1.0 - c), 1.0 / meios);           // lift (sombras), gamma (meios) e gain (luzes)
+        float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        float sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+        c = mix(vec3(l), c, saturacao + vibracao * (1.0 - sat));         // saturação, mais forte no que tem pouca cor
         float d = distance(vUv, vec2(0.5));
-        c *= 1.0 - smoothstep(0.45, 0.95, d) * 0.45;        // cantos escuros
-        c += (rnd(vUv * 731.0) - 0.5) * 0.025;              // grão
-        gl_FragColor = vec4(c, 1.0);
+        c *= 1.0 - smoothstep(0.45, 0.95, d) * cantos;                   // cantos escuros
+        c += (rnd(vUv * 731.0) - 0.5) * grao;                            // grão
+        gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
       }`,
   });
 
@@ -120,7 +167,8 @@ export function criarGraficos(canvas, cena, camera) {
         aoPass.blendIntensity = 0.9;
         composer.addPass(aoPass);
       } else aoPass = null;
-      if (n.bloom) { bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.32, 0.7, 0.92); composer.addPass(bloomPass); }
+      if (n.bloom) { bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.34, 0.55, 0.92); composer.addPass(bloomPass); }
+      if (n.raios) { raios.material.defines.AMOSTRAS = n.raios; raios.material.needsUpdate = true; composer.addPass(raios); }
       composer.addPass(new OutputPass());
       composer.addPass(filme);
     }
@@ -136,7 +184,20 @@ export function criarGraficos(canvas, cena, camera) {
   }
 
   function desenhar(tempo) {
-    if (composer) { filme.uniforms.tempo.value = tempo % 100; composer.render(); }
+    if (composer) {
+      filme.uniforms.tempo.value = tempo % 100;
+      const u = filme.uniforms;
+      for (const k of ['exposicao', 'contraste', 'saturacao', 'vibracao', 'temperatura', 'cantos', 'grao']) u[k].value = CORRECAO[k];
+      u.sombras.value.fromArray(CORRECAO.sombras); u.meios.value.fromArray(CORRECAO.meios); u.luzes.value.fromArray(CORRECAO.luzes);
+      // onde o sol está na tela; os raios somem quando a câmera olha para longe dele
+      camera.getWorldDirection(frente);
+      const olha = frente.dot(DIR_SOL);
+      solTela.copy(camera.position).addScaledVector(DIR_SOL, 500).project(camera);
+      raios.uniforms.solTela.value.set(solTela.x * 0.5 + 0.5, solTela.y * 0.5 + 0.5);
+      raios.uniforms.aspecto.value = camera.aspect;
+      raios.uniforms.forca.value = RAIOS.forca * THREE.MathUtils.smoothstep(olha, 0.15, 0.6);
+      composer.render();
+    }
     else renderer.render(cena, camera);
   }
 
@@ -149,5 +210,5 @@ export function criarGraficos(canvas, cena, camera) {
   // o céu anda junto com a câmera (fica sempre longe)
   function moverCeu(p) { ceu.position.copy(p); }
 
-  return { renderer, moverCeu, sol, aplicarNivel, ajustar, desenhar, seguir, get nivel() { return nivelAtual; } };
+  return { renderer, moverCeu, sol, aplicarNivel, ajustar, desenhar, seguir, correcao: CORRECAO, raios: RAIOS, passeRaios: raios, get composer() { return composer; }, get nivel() { return nivelAtual; } };
 }

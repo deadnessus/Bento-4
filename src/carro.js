@@ -85,8 +85,8 @@ function corpoHatch(C, caixa, mat, pintura, escuro, banco, grupo) {
   caixa(C.larg - 0.2, 0.14, 0.5, 0, 0.6, -1.2, banco);
   caixa(C.larg - 0.2, 0.55, 0.12, 0, 0.92, -1.48, banco);
   // faróis e lanternas
-  const farol = mat(0xfff4cc, { emissive: 0xfff0b0, emissiveIntensity: 0.8 });
-  const lanterna = mat(0x8a1010, { emissive: 0xff2010, emissiveIntensity: 0.3 });
+  const farol = mat(0xfff4cc, { emissive: 0xfff0b0, emissiveIntensity: 3.5 }); // brilho emissivo: acima de 1, o brilho espalha
+  const lanterna = mat(0x8a1010, { emissive: 0xff2010, emissiveIntensity: 2.2 });
   for (const s of [1, -1]) {
     caixa(0.32, 0.12, 0.04, s * 0.62, 0.82, 2.16, farol);
     caixa(0.3, 0.14, 0.04, s * 0.65, 0.86, -2.16, lanterna);
@@ -131,8 +131,8 @@ function corpoSuper(C, caixa, mat, pintura, escuro, banco, grupo) {
   caixa(C.larg - 0.1, 0.05, 0.32, 0, 1.08, -2.2, escuro);
   for (const s of [1, -1]) caixa(0.05, 0.22, 0.12, s * 0.55, 0.96, -2.12, escuro);
   // faróis finos e lanternas
-  const farol = mat(0xfff4cc, { emissive: 0xfff0b0, emissiveIntensity: 0.9 });
-  const lanterna = mat(0x8a1010, { emissive: 0xff2010, emissiveIntensity: 0.4 });
+  const farol = mat(0xfff4cc, { emissive: 0xfff0b0, emissiveIntensity: 3.5 });
+  const lanterna = mat(0x8a1010, { emissive: 0xff2010, emissiveIntensity: 2.2 });
   for (const s of [1, -1]) {
     const f = caixa(0.42, 0.05, 0.25, s * 0.66, 0.4, 2.2, farol); f.rotation.x = 0.35;
     caixa(0.5, 0.06, 0.04, s * 0.6, 0.78, -2.41, lanterna);

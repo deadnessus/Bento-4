@@ -99,13 +99,13 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
           c.color = new THREE.Color(0x4a5560);          // escurece a armadura (a textura continua por baixo)
           c.metalness = 0.75; c.roughness = 0.35;        // brilho de metal
           c.emissive = new THREE.Color(0xff2a1a);        // luzes vermelhas nas partes claras
-          c.emissiveMap = mt.map || null; c.emissiveIntensity = 0.12;
+          c.emissiveMap = mt.map || null; c.emissiveIntensity = 0.35;
           return c;
         });
         o.material = Array.isArray(o.material) ? novos : novos[0];
       });
       // visor vermelho brilhando na frente do capacete
-      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.035, 0.03), new THREE.MeshBasicMaterial({ color: 0xff3020 }));
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.035, 0.03), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3020).multiplyScalar(5) })); // acima de 1: brilha
       m.ossos.cabeca.add(visor);
       const k = m.ossos.cabeca.getWorldScale(new THREE.Vector3()).x; // o osso tem escala própria
       visor.scale.setScalar(1 / k); visor.position.set(0, 0.08 / k, 0.1 / k);

@@ -601,7 +601,7 @@ function pularOuParaquedas() {
   if (podeAbrirParaquedas()) { abrirParaquedas(); return; }
   jog.pularPedido = 0.15;
 }
-function alternarLanterna() { jog.lanterna = !jog.lanterna; boneco.lanterna.intensity = jog.lanterna ? 60 : 0; boneco.lampada.material.emissive.set(jog.lanterna ? 0xfff2cc : 0x000000); boneco.lampada.material.emissiveIntensity = 4; som('clique'); }
+function alternarLanterna() { jog.lanterna = !jog.lanterna; boneco.lanterna.intensity = jog.lanterna ? 60 : 0; boneco.lampada.material.emissive.set(jog.lanterna ? 0xfff2cc : 0x000000); boneco.lampada.material.emissiveIntensity = 12; som('clique'); }
 
 let maisPerto = null;
 function procurarInterativo() {
@@ -850,8 +850,8 @@ const geoOnda = new THREE.RingGeometry(0.92, 1, 48); geoOnda.rotateX(-Math.PI / 
 const geoFumacaExp = new THREE.SphereGeometry(1, 10, 8);
 const CRESCER = 0.3;
 function explodir(p) {
-  const fogo = new THREE.Mesh(geoExplosao, new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.85, depthWrite: false }));
-  const miolo = new THREE.Mesh(geoExplosao, new THREE.MeshBasicMaterial({ color: 0xfff2b0, transparent: true, opacity: 0.95, depthWrite: false }));
+  const fogo = new THREE.Mesh(geoExplosao, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffb347).multiplyScalar(3), transparent: true, opacity: 0.85, depthWrite: false })); // brilha
+  const miolo = new THREE.Mesh(geoExplosao, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfff2b0).multiplyScalar(6), transparent: true, opacity: 0.95, depthWrite: false }));
   const onda = new THREE.Mesh(geoOnda, new THREE.MeshBasicMaterial({ color: 0xffd08a, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
   for (const o of [fogo, miolo]) { o.position.copy(p); o.scale.setScalar(0.2); cena.add(o); }
   onda.position.set(p.x, terreno(p.x, p.z) + 0.06, p.z); onda.scale.setScalar(0.2); cena.add(onda);

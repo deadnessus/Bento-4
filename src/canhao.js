@@ -7,7 +7,7 @@ const ALCANCE = 22, INTERVALO = 2.2, VEL_BALA = 16, DANO = 8;
 
 export function criarCanhao(cena, solidos, malhasSolidas, pos) {
   const mCorpo = materialPBR('metal', { metros: 1, cor: 0xd0d4d8, metal: true, local: true });
-  const mLuz = new THREE.MeshStandardMaterial({ color: 0x220000, emissive: 0xff3020, emissiveIntensity: 2 });
+  const mLuz = new THREE.MeshStandardMaterial({ color: 0x220000, emissive: 0xff3020, emissiveIntensity: 6 });
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 0.9, 16), mCorpo);
   base.position.set(pos.x, 0.45, pos.z); base.castShadow = true; cena.add(base);
   const cabeca = new THREE.Group(); cabeca.position.set(pos.x, 1.15, pos.z); cena.add(cabeca);
@@ -21,7 +21,7 @@ export function criarCanhao(cena, solidos, malhasSolidas, pos) {
   base.userData.alvo = info; bola.userData.alvo = info; cano.userData.alvo = info;
 
   const geoBala = new THREE.SphereGeometry(0.07, 8, 6);
-  const mBala = new THREE.MeshStandardMaterial({ color: 0xffe14a, emissive: 0xff9a20, emissiveIntensity: 1.5 });
+  const mBala = new THREE.MeshStandardMaterial({ color: 0xffe14a, emissive: 0xff9a20, emissiveIntensity: 5 });
   const balas = [];
   const ray = new THREE.Raycaster();
   let espera = 1.5, vidas = 3, desligado = 0;
@@ -37,7 +37,7 @@ export function criarCanhao(cena, solidos, malhasSolidas, pos) {
 
   // alvo = centro do peito do jogador; tomarDano(valor) quando uma bala acerta
   function atualizar(dt, alvo, ativo, tomarDano) {
-    if (desligado > 0) { desligado -= dt; if (desligado <= 0) mLuz.emissiveIntensity = 2; }
+    if (desligado > 0) { desligado -= dt; if (desligado <= 0) mLuz.emissiveIntensity = 6; }
     const dist = alvo.distanceTo(cabeca.position);
     if (ativo && desligado <= 0 && dist < ALCANCE) {
       // vira devagar para o jogador
