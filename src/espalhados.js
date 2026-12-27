@@ -278,7 +278,7 @@ export function criarEspalhados(cena, { livre, altura, solidos, malhasSolidas, a
       const max = Math.ceil((2 * RAIO_CEL + 1) ** 2 * T.por * densidade * 1.4 / T.formas.length) + 6;
       const porForma = T.formas.map((forma) => forma.partes.map((parte) => {
         const m = new THREE.InstancedMesh(parte.geo, parte.mat, max);
-        m.name = 'perto-' + T.nome; m.receiveShadow = !T.semSombra; m.frustumCulled = false; m.count = 0;
+        m.name = 'perto-' + T.nome; m.receiveShadow = !T.semSombra; m.castShadow = true; m.frustumCulled = false; m.count = 0; // perto: tudo faz sombra (o capim também, recortado pelo mapa alfa)
         m.setColorAt(0, cor.set(0xffffff)); grupo.add(m); return m;
       }));
       return { T, porForma, max };

@@ -5,9 +5,9 @@ import * as THREE from 'three';
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass, GTAOPass, ShaderPass } from '../vendor/three-extras.min.js';
 
 export const NIVEIS = {
-  alto: { pixel: 2, sombra: 4096, ao: true, bloom: true, amostras: 4, raios: 48 },
-  medio: { pixel: 1.5, sombra: 2048, ao: false, bloom: true, amostras: 4, raios: 32 },
-  baixo: { pixel: 1, sombra: 1024, ao: false, bloom: true, amostras: 0, raios: 20 }, // efeitos ligados também no baixo (mais leves)
+  alto: { pixel: 2, sombra: 4096, sombraLonge: 2048, ao: true, bloom: true, amostras: 4, raios: 48 },
+  medio: { pixel: 1.5, sombra: 2048, sombraLonge: 1024, ao: false, bloom: true, amostras: 4, raios: 32 },
+  baixo: { pixel: 1, sombra: 1024, sombraLonge: 1024, ao: false, bloom: true, amostras: 0, raios: 20 }, // efeitos ligados também no baixo (mais leves)
 };
 
 // direção do sol: baixo no horizonte, na frente de quem começa o jogo (para o norte, -z)
@@ -74,12 +74,25 @@ export function criarGraficos(canvas, cena, camera) {
   // ---- luzes
   const luzCeu = new THREE.HemisphereLight(0xd8c4d8, 0x8a705a, 1.1);
   cena.add(luzCeu);
-  const sol = new THREE.DirectionalLight(0xffc9a0, 3.2);
+  // Mapas de sombras: o sol é dividido em duas luzes na mesma direção, cada uma com o seu mapa.
+  // - perto (68 m em volta do jogador): mapa detalhado, refeito a cada quadro;
+  // - longe (300 m em volta): mapa maior e menos detalhado, refeito só quando o jogador anda uns metros
+  //   ou a cada segundo. Perto, a sombra fica cheia (as duas luzes no escuro); longe, só a luz de longe
+  //   faz sombra, então ela fica um pouco mais clara, como a sombra difusa de longe.
+  const FORCA_SOL = 3.2;
+  const sol = new THREE.DirectionalLight(0xffc9a0, FORCA_SOL * 0.4);
   sol.castShadow = true;
   const S = 34;
   Object.assign(sol.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 260 });
   sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.03;
-  cena.add(sol, sol.target);
+  const solLonge = new THREE.DirectionalLight(0xffc9a0, FORCA_SOL * 0.6);
+  solLonge.castShadow = true;
+  const L = 150;
+  Object.assign(solLonge.shadow.camera, { left: -L, right: L, top: L, bottom: -L, near: 1, far: 600 });
+  solLonge.shadow.bias = -0.0008; solLonge.shadow.normalBias = 0.12;
+  solLonge.shadow.autoUpdate = false;
+  cena.add(sol, sol.target, solLonge, solLonge.target);
+  const longe = { pos: new THREE.Vector3(1e9, 0, 0), tempo: 0 };
 
   // ---- efeitos de tela
   let composer = null, aoPass = null, bloomPass = null, nivelAtual = null;
@@ -155,6 +168,9 @@ export function criarGraficos(canvas, cena, camera) {
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, n.pixel));
     sol.shadow.mapSize.set(n.sombra, n.sombra);
     if (sol.shadow.map) { sol.shadow.map.dispose(); sol.shadow.map = null; }
+    solLonge.shadow.mapSize.set(n.sombraLonge, n.sombraLonge);
+    if (solLonge.shadow.map) { solLonge.shadow.map.dispose(); solLonge.shadow.map = null; }
+    solLonge.shadow.needsUpdate = true;
     if (composer) { composer.dispose?.(); composer = null; }
     const w = innerWidth, h = innerHeight;
     if (n.bloom || n.ao) {
@@ -205,10 +221,18 @@ export function criarGraficos(canvas, cena, camera) {
   function seguir(pos) {
     sol.position.copy(pos).addScaledVector(DIR_SOL, 120);
     sol.target.position.copy(pos);
+    // a de longe só anda (e refaz o mapa) depois de uns metros, ou a cada segundo (coisas que se mexem)
+    const agora = performance.now();
+    if (longe.pos.distanceTo(pos) > 6 || agora - longe.tempo > 1000) {
+      longe.pos.copy(pos); longe.tempo = agora;
+      solLonge.position.copy(pos).addScaledVector(DIR_SOL, 300);
+      solLonge.target.position.copy(pos);
+      solLonge.shadow.needsUpdate = true;
+    }
   }
 
   // o céu anda junto com a câmera (fica sempre longe)
   function moverCeu(p) { ceu.position.copy(p); }
 
-  return { renderer, moverCeu, sol, aplicarNivel, ajustar, desenhar, seguir, correcao: CORRECAO, raios: RAIOS, passeRaios: raios, get composer() { return composer; }, get nivel() { return nivelAtual; } };
+  return { renderer, moverCeu, sol, solLonge, aplicarNivel, ajustar, desenhar, seguir, correcao: CORRECAO, raios: RAIOS, passeRaios: raios, get composer() { return composer; }, get nivel() { return nivelAtual; } };
 }
