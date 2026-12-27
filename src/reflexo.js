@@ -35,6 +35,7 @@ export function reflexoPlanar(malha, { resolucao = 512, forca = 0.85, ligado = (
         rc.xy += vec2(sin(vPosReflexo.x * 1.7 + tempoReflexo * 1.3) + sin(vPosReflexo.z * 3.1 - tempoReflexo * 0.9),
                       cos(vPosReflexo.z * 1.9 + tempoReflexo * 1.1) + cos(vPosReflexo.x * 2.7 + tempoReflexo * 0.7)) * 0.004 * rc.w;
         vec3 refl = texture2DProj(tReflexo, rc).rgb;
+        refl = min(refl, vec3(1.3)); // o sol refletido brilha, mas sem ofuscar a tela toda
         // mais reflexo olhando de lado (Fresnel), menos olhando de cima
         float fr = 0.2 + 0.8 * pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 4.0);
         outgoingLight = mix(outgoingLight, refl, fr * forcaReflexo);

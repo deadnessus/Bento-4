@@ -91,8 +91,8 @@ const arena = criarArena(cena, solidos, malhasSolidas);
 const colina = criarColina(cena, solidos, malhasSolidas);
 // lago para nadar: um buraco cheio de água num barranco de terra (atrás e à esquerda do começo)
 const lago = criarLago(cena, malhasSolidas);
-// reflexo planar na água do lago (src/reflexo.js): imagem menor no celular, desliga na qualidade "baixo"
-reflexoPlanar(lago.agua, { resolucao: matchMedia('(pointer: coarse)').matches ? 256 : 512, ligado: () => gfx.nivel !== 'baixo' });
+// reflexo planar na água do lago (src/reflexo.js): imagem menor no celular
+reflexoPlanar(lago.agua, { resolucao: matchMedia('(pointer: coarse)').matches ? 256 : 512 }); // ligado em todas as qualidades
 // altura do chão feito por conta (colina, escorregador e o barranco do lago)
 const terreno = (x, z) => Math.max(colina.altura(x, z), lago.altura(x, z));
 const escadas = torre.escadas.concat(arena.escadas, colina.escadas);

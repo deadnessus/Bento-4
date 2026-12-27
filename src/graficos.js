@@ -1,13 +1,13 @@
 // Gráficos: céu realista, névoa, luz do sol, reflexos do céu e efeitos de tela
 // (brilho das coisas que acendem, raios de luz do sol, correção de cor, sombra nos cantos e grão).
-// Tem 3 níveis: alto, médio e baixo.
+// Tem 3 níveis: alto, médio e baixo; os efeitos ficam ligados nos 3 (no baixo, mais leves).
 import * as THREE from 'three';
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass, GTAOPass, ShaderPass } from '../vendor/three-extras.min.js';
 
 export const NIVEIS = {
   alto: { pixel: 2, sombra: 4096, ao: true, bloom: true, amostras: 4, raios: 48 },
   medio: { pixel: 1.5, sombra: 2048, ao: false, bloom: true, amostras: 4, raios: 32 },
-  baixo: { pixel: 1, sombra: 1024, ao: false, bloom: false, amostras: 0, raios: 0 },
+  baixo: { pixel: 1, sombra: 1024, ao: false, bloom: true, amostras: 0, raios: 20 }, // efeitos ligados também no baixo (mais leves)
 };
 
 // direção do sol: baixo no horizonte, na frente de quem começa o jogo (para o norte, -z)
@@ -90,7 +90,7 @@ export function criarGraficos(canvas, cena, camera) {
   const raios = new ShaderPass({
     defines: { AMOSTRAS: 48 },
     uniforms: { tDiffuse: { value: null }, solTela: { value: new THREE.Vector2(0.5, 0.5) }, forca: { value: 0 },
-      cor: { value: new THREE.Color(0xffc9a0) }, aspecto: { value: 1 }, limiar: { value: 1.0 } },
+      cor: { value: new THREE.Color(0xffc9a0) }, aspecto: { value: 1 }, limiar: { value: 1.1 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: `
       uniform sampler2D tDiffuse; uniform vec2 solTela; uniform float forca, aspecto, limiar; uniform vec3 cor; varying vec2 vUv;
@@ -115,7 +115,7 @@ export function criarGraficos(canvas, cena, camera) {
       }`,
   });
   const solTela = new THREE.Vector3(), frente = new THREE.Vector3();
-  const RAIOS = { forca: 0.9 };
+  const RAIOS = { forca: 0.7 };
 
   // Correção de cor: exposição, contraste, saturação, temperatura (quente ou frio), sombras, meios-tons
   // e luzes separados (lift, gamma e gain), cantos escuros e um grão leve. Os números ficam em CORRECAO
