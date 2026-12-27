@@ -16,6 +16,7 @@
 // aos milhares, e os modelos das coisas do prédio. Até eles chegarem, nada aparece.
 import * as THREE from 'three';
 import { materialPBR } from './pbr.js';
+import { mapasCapim } from './mapas.js';
 import { GLTFLoader, mergeGeometries } from '../vendor/three-extras.min.js';
 
 const QUADRADO = 256;   // tamanho de cada pedaço do mundo (camada de longe), em metros
@@ -79,15 +80,18 @@ const formaSimples = (geo, mat) => normalizar([{ geo: limpar(geo), mat }]);
 
 // ---------- formas feitas pelo código: capim, arbusto de longe, tábua, concreto e barril
 function geoCapim() {
-  const pos = [], nor = [];
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2 + i * 0.7, dx = Math.cos(a), dz = Math.sin(a);
-    const alto = 0.35 + (i % 3) * 0.12, abre = 0.12 + (i % 2) * 0.08, px = -dz * 0.025, pz = dx * 0.025;
-    pos.push(px, 0, pz, -px, 0, -pz, dx * abre, alto, dz * abre);
-    for (let k = 0; k < 3; k++) nor.push(dx * 0.3, 0.95, dz * 0.3);
+  // 3 placas em pé, cruzadas como uma estrela; o mapa alfa recorta as folhas em cada uma
+  const pos = [], nor = [], uv = [], idx = [];
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI, dx = Math.cos(a) * 0.5, dz = Math.sin(a) * 0.5, b = pos.length / 3;
+    pos.push(-dx, 0, -dz, dx, 0, dz, dx, 0.9, dz, -dx, 0.9, -dz);
+    for (let k = 0; k < 4; k++) nor.push(0, 1, 0); // luz de cima, igual dos dois lados (folhas finas)
+    uv.push(0, 0, 1, 0, 1, 1, 0, 1);
+    idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
   return g;
 }
 function geoConcreto(semente) {
@@ -137,7 +141,9 @@ export function criarEspalhados(cena, { livre, altura, solidos, malhasSolidas, a
       const mats = new Map(); orig.traverse((m) => { if (m.isMesh) for (const x of [].concat(m.material)) mats.set(x.name, x); });
       const f = formaDe(o); f.partes.forEach((pt) => { pt.mat = mats.get(pt.mat.name) || [...mats.values()][0] || pt.mat; }); F[k] = f;
     }
-    F.capim = formaSimples(geoCapim(), fosco(1, true));
+    // capim: mapa alfa (recorta as folhas) e mapa de cor (base escura, ponta clara), desenhados pelo jogo
+    const mc = mapasCapim();
+    F.capim = formaSimples(geoCapim(), new THREE.MeshStandardMaterial({ map: mc.cor, alphaMap: mc.alfa, alphaTest: 0.5, roughness: 1, metalness: 0, side: THREE.DoubleSide }));
     F.tabua = formaSimples(new THREE.BoxGeometry(1.7, 0.045, 0.2), materialPBR('tabuas', { metros: 1.2 }));
     // o concreto quebrado usa o material do entulho do prédio ("Rubble", já carregado e aprovado)
     // cópia do material (as mesmas imagens, sem carregar de novo), sem as cores por vértice que o prédio usa

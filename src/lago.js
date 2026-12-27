@@ -5,6 +5,7 @@
 // Como a colina, o chão do barranco é uma conta: altura(x, z) diz onde fica o chão ali.
 import * as THREE from 'three';
 import { materialPBR } from './pbr.js';
+import { mapaNormaisAgua } from './mapas.js';
 
 export const LAGO = {
   x: -32, z: 45,      // o meio do lago (atrás e à esquerda de onde o jogador começa)
@@ -64,7 +65,10 @@ export function criarLago(cena, malhasSolidas) {
   }
   const geoAgua = new THREE.ShapeGeometry(contorno);
   geoAgua.rotateX(-Math.PI / 2);
-  const agua = new THREE.Mesh(geoAgua, new THREE.MeshStandardMaterial({ color: 0x2f7fb5, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.72, depthWrite: false }));
+  // mapa de normais: as ondinhas (desenhadas pelo jogo, uma repetição a cada 4 m; andam com o tempo, em src/reflexo.js)
+  const ondas = mapaNormaisAgua(); ondas.repeat.set(0.25, 0.25);
+  const agua = new THREE.Mesh(geoAgua, new THREE.MeshStandardMaterial({ color: 0x2f7fb5, roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.72, depthWrite: false,
+    normalMap: ondas, normalScale: new THREE.Vector2(0.35, 0.35) }));
   agua.position.set(L.x, L.agua, L.z);
   agua.renderOrder = 2;
   cena.add(agua);

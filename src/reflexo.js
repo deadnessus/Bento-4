@@ -33,7 +33,8 @@ export function reflexoPlanar(malha, { resolucao = 512, forca = 0.85, ligado = (
         vec4 rc = vReflexo;
         // ondulação leve: o reflexo treme um pouco, como água parada com vento fraco
         rc.xy += vec2(sin(vPosReflexo.x * 1.7 + tempoReflexo * 1.3) + sin(vPosReflexo.z * 3.1 - tempoReflexo * 0.9),
-                      cos(vPosReflexo.z * 1.9 + tempoReflexo * 1.1) + cos(vPosReflexo.x * 2.7 + tempoReflexo * 0.7)) * 0.004 * rc.w;
+                      cos(vPosReflexo.z * 1.9 + tempoReflexo * 1.1) + cos(vPosReflexo.x * 2.7 + tempoReflexo * 0.7)) * 0.002 * rc.w;
+        rc.xy += normal.xy * 0.05 * rc.w; // o mapa de normais entorta o reflexo nas ondinhas
         vec3 refl = texture2DProj(tReflexo, rc).rgb;
         refl = min(refl, vec3(1.3)); // o sol refletido brilha, mas sem ofuscar a tela toda
         // mais reflexo olhando de lado (Fresnel), menos olhando de cima
@@ -51,6 +52,7 @@ export function reflexoPlanar(malha, { resolucao = 512, forca = 0.85, ligado = (
     if (desenhando) return;
     const agora = performance.now();
     unis.tempoReflexo.value = agora / 1000;
+    if (mat.normalMap) mat.normalMap.offset.set(agora * 0.000012, agora * 0.000007); // as ondinhas andam devagar
     malha.getWorldPosition(ponto);
     camPos.setFromMatrixPosition(camera.matrixWorld);
     const ok = ligado() && camPos.y > ponto.y + 0.05 && camPos.distanceTo(ponto) < 220;
