@@ -15,6 +15,7 @@ import { criarCarro } from './carro.js';
 import { criarParaquedas, desenharParaquedas } from './paraquedas.js';
 import { criarArena } from './arena.js';
 import { criarEmissivos } from './emissivos.js';
+import { criarParticulas } from './particulas.js';
 import { criarColina } from './colina.js';
 import { criarLago } from './lago.js';
 import { criarPortas } from './portas.js';
@@ -90,6 +91,8 @@ const canhao = criarCanhao(cena, solidos, malhasSolidas, { x: TORRE.x - 8, z: TO
 const arena = criarArena(cena, solidos, malhasSolidas);
 // materiais emissivos: postes de luz, faixas de luz nas torres da arena e a placa de neon (src/emissivos.js)
 criarEmissivos(cena, solidos, malhasSolidas, { torresArena: arena.torres, ANDAR: arena.ANDAR });
+// partículas na placa de vídeo: poeira levada pelo vento e faíscas da granada (src/particulas.js)
+const particulas = criarParticulas(cena, { quantidade: matchMedia('(pointer: coarse)').matches ? 2000 : 4000 });
 // colina torta e escorregador, para deslizar ganhando velocidade na descida
 const colina = criarColina(cena, solidos, malhasSolidas);
 // lago para nadar: um buraco cheio de água num barranco de terra (atrás e à esquerda do começo)
@@ -859,6 +862,7 @@ function explodir(p) {
   for (const o of [fogo, miolo]) { o.position.copy(p); o.scale.setScalar(0.2); cena.add(o); }
   onda.position.set(p.x, terreno(p.x, p.z) + 0.06, p.z); onda.scale.setScalar(0.2); cena.add(onda);
   const luz = new THREE.PointLight(0xffa040, 120, 30, 2); luz.position.copy(p); cena.add(luz);
+  particulas.estouro(p, performance.now()); // faíscas na placa de vídeo
   const fumacas = [];
   for (let i = 0; i < 9; i++) {
     const f = new THREE.Mesh(geoFumacaExp, new THREE.MeshBasicMaterial({ color: 0x3b3430, transparent: true, opacity: 0, depthWrite: false }));
@@ -2101,9 +2105,10 @@ function quadro(agora) {
   const cf = window.__ermo && window.__ermo.camFixa; // só para testes: câmera parada num ponto
   if (cf) { camera.position.set(...cf.pos); camera.lookAt(...cf.alvo); boneco.raiz.visible = true; }
   gfx.moverCeu(camera.position);
+  particulas.atualizar(agora, camera.position, gfx.renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)));
   gfx.desenhar(agora / 1000);
 }
 requestAnimationFrame(quadro);
 
 // para testes automáticos
-window.__ermo = { gfx, espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, torre, tomarDano, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };
+window.__ermo = { gfx, particulas, espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, torre, tomarDano, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };

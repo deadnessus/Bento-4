@@ -1,14 +1,16 @@
 // Gráficos: céu realista, névoa, luz do sol, reflexos do céu e efeitos de tela
-// (brilho das coisas que acendem, raios de luz do sol, correção de cor, sombra nos cantos e grão).
+// (brilho das coisas que acendem, raios de luz do sol, profundidade de campo, desfoque de movimento,
+// correção de cor, sombra nos cantos e grão).
 // Tem 3 níveis: alto, médio e baixo; os efeitos ficam ligados nos 3 (no baixo, mais leves).
 import * as THREE from 'three';
 import { lerHDR } from './hdr.js';
+import { criarLente } from './lente.js';
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass, GTAOPass, ShaderPass } from '../vendor/three-extras.min.js';
 
 export const NIVEIS = {
-  alto: { pixel: 2, sombra: 4096, sombraLonge: 2048, ao: true, bloom: true, amostras: 4, raios: 48 },
-  medio: { pixel: 1.5, sombra: 2048, sombraLonge: 1024, ao: true, bloom: true, amostras: 4, raios: 32 },
-  baixo: { pixel: 1, sombra: 1024, sombraLonge: 1024, ao: false, bloom: true, amostras: 0, raios: 20 }, // efeitos ligados também no baixo (mais leves)
+  alto: { pixel: 2, sombra: 4096, sombraLonge: 2048, ao: true, bloom: true, amostras: 4, raios: 48, foco: 16, movimento: 8 },
+  medio: { pixel: 1.5, sombra: 2048, sombraLonge: 1024, ao: true, bloom: true, amostras: 4, raios: 32, foco: 12, movimento: 6 },
+  baixo: { pixel: 1, sombra: 1024, sombraLonge: 1024, ao: false, bloom: true, amostras: 0, raios: 20, foco: 8, movimento: 5 }, // efeitos ligados também no baixo (mais leves)
 };
 
 // direção do sol: baixo no horizonte, na frente de quem começa o jogo (para o norte, -z)
@@ -123,7 +125,9 @@ export function criarGraficos(canvas, cena, camera) {
   const longe = { pos: new THREE.Vector3(1e9, 0, 0), tempo: 0 };
 
   // ---- efeitos de tela
-  let composer = null, aoPass = null, bloomPass = null, nivelAtual = null;
+  let composer = null, aoPass = null, bloomPass = null, nivelAtual = null, tempoAntes = 0;
+  // profundidade de campo e desfoque de movimento (src/lente.js)
+  const lente = criarLente(camera);
 
   // Luz volumétrica ("raios de sol"): a partir de cada ponto da tela, o efeito caminha em direção ao sol
   // e soma o que é muito claro no caminho (o céu em volta do sol). Onde uma torre ou um prédio fica na
@@ -202,9 +206,11 @@ export function criarGraficos(canvas, cena, camera) {
     if (composer) { composer.dispose?.(); composer = null; }
     const w = innerWidth, h = innerHeight;
     if (n.bloom || n.ao) {
-      const alvo = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: n.amostras });
+      // com a profundidade guardada (a distância de cada ponto), para o foco e o desfoque de movimento
+      const alvo = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: n.amostras, depthTexture: new THREE.DepthTexture(w, h) });
       composer = new EffectComposer(renderer, alvo);
       composer.addPass(new RenderPass(cena, camera));
+      composer.addPass(lente.passeProf);
       if (n.ao) {
         aoPass = new GTAOPass(cena, camera, w, h);
         aoPass.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1, thickness: 1, scale: 1.2 });
@@ -212,6 +218,8 @@ export function criarGraficos(canvas, cena, camera) {
         composer.addPass(aoPass);
       } else aoPass = null;
       if (n.bloom) { bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.34, 0.55, 0.92); composer.addPass(bloomPass); }
+      lente.qualidade(n.foco, n.movimento);
+      composer.addPass(lente.foco); composer.addPass(lente.movimento);
       if (n.raios) { raios.material.defines.AMOSTRAS = n.raios; raios.material.needsUpdate = true; composer.addPass(raios); }
       composer.addPass(new OutputPass());
       composer.addPass(filme);
@@ -225,6 +233,7 @@ export function criarGraficos(canvas, cena, camera) {
     renderer.setSize(w, h, false);
     camera.aspect = w / h; camera.updateProjectionMatrix();
     if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); }
+    lente.tamanho(w, h, renderer.getPixelRatio());
   }
 
   function desenhar(tempo) {
@@ -240,7 +249,11 @@ export function criarGraficos(canvas, cena, camera) {
       raios.uniforms.solTela.value.set(solTela.x * 0.5 + 0.5, solTela.y * 0.5 + 0.5);
       raios.uniforms.aspecto.value = camera.aspect;
       raios.uniforms.forca.value = RAIOS.forca * THREE.MathUtils.smoothstep(olha, 0.15, 0.6);
+      const dt = tempoAntes ? Math.min(0.25, Math.max(0.001, tempo - tempoAntes)) : 1 / 60; tempoAntes = tempo;
+      camera.updateMatrixWorld();
+      lente.antes(dt);
       composer.render();
+      lente.depois();
     }
     else renderer.render(cena, camera);
   }
@@ -262,5 +275,5 @@ export function criarGraficos(canvas, cena, camera) {
   // o céu anda junto com a câmera (fica sempre longe)
   function moverCeu(p) { ceu.position.copy(p); }
 
-  return { renderer, moverCeu, sol, solLonge, estado, aplicarNivel, ajustar, desenhar, seguir, correcao: CORRECAO, raios: RAIOS, passeRaios: raios, get composer() { return composer; }, get nivel() { return nivelAtual; } };
+  return { renderer, moverCeu, sol, solLonge, estado, aplicarNivel, ajustar, desenhar, seguir, correcao: CORRECAO, raios: RAIOS, lente: lente.config, passeRaios: raios, get composer() { return composer; }, get nivel() { return nivelAtual; } };
 }
