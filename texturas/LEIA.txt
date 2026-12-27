@@ -1,0 +1,9 @@
+Texturas PBR do jogo (cor, relevo e aspereza/metal), usadas por src/pbr.js.
+Todas do Poly Haven (https://polyhaven.com), licença CC0 (domínio público), reduzidas para 512.
+- concreto: "Rough Concrete"            - piso: "Concrete Floor Worn 001"
+- madeira: "Rough Wood"                 - tabuas: "Weathered Planks"
+- metal: "Metal Plate"                  - ferrugem: "Rusty Metal 02"
+- metal-pintado: "Painted Metal Shutter" - terra: "Dry Ground Rocks"
+- lama: "Brown Mud Rocks 01"            - reboco: "Painted Plaster Wall"
+- tecido: "Rough Linen" (a cor foi passada para cinza, para o jogo tingir com a cor de cada coisa)
+Cada coisa usa a foto com um tom por cima (a cor dela no código).
