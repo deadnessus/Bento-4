@@ -49,6 +49,8 @@ export const ARMAS = {
   // o Fuzil Relâmpago atira seguido e o raio amarelo atravessa até 3 pessoas; o Canhão de Plasma solta uma bola
   // verde que explode onde bate (6 m), sem tirar tanta vida de quem atira.
   relampago: { pente: 36, cadencia: 0.1, recarga: 1.8, dano: 1.6, espalha: 0.5, automatica: true, perfura: 3, raio: 0xffe040 },
+  // a metralhadora que o pai dá depois do resgate da família: atira seguido, 60 balas, mais forte que a Re Gun
+  metralhadora: { pente: 60, cadencia: 0.075, recarga: 2.6, dano: 1.2, espalha: 1.1, automatica: true },
   plasma: { pente: 8, cadencia: 0.6, recarga: 2.4, dano: 3, espalha: 0.3, automatica: false, explosivo: true, raio: 0x60ff90, raioExplosao: 6, danoExplosao: 25, nomeExplosao: 'canhão de plasma' },
 };
 
@@ -92,8 +94,9 @@ export const criarModeloLanca = () => criarModeloFuturo('modelos/futuro/fuzil.gl
 export const criarModeloRevolver = () => criarModeloFuturo('modelos/futuro/revolver.glb', 0.5, 0.452, 0.07, false);
 export const criarModeloSniper = () => criarModeloFuturo('modelos/futuro/sniper.glb', 0.65, 1.277, 0.06, true);
 export const criarModeloRelampago = () => criarModeloFuturo('modelos/futuro/fuzil.glb', 0.9, 0.752, 0.07, true, 0xffd060, 0x6a4a00);
+export const criarModeloMetralhadora = () => criarModeloFuturo('modelos/futuro/fuzil.glb', 1.0, 0.752, 0.07, true, 0x4a4a50);
 export const criarModeloPlasma = () => criarModeloFuturo('modelos/futuro/sniper.glb', 0.68, 1.277, 0.06, true, 0x90ffb0, 0x0a5a20);
-export const MODELO_DA_ARMA = { relampago: criarModeloRelampago, plasma: criarModeloPlasma, revolver: criarModeloRevolver, sniper: criarModeloSniper, regun: () => criarModeloReGun(), smg: criarModeloSmg, escopeta: criarModeloEscopeta, laser: criarModeloLaser, lanca: criarModeloLanca };
+export const MODELO_DA_ARMA = { relampago: criarModeloRelampago, plasma: criarModeloPlasma, revolver: criarModeloRevolver, sniper: criarModeloSniper, regun: () => criarModeloReGun(), smg: criarModeloSmg, escopeta: criarModeloEscopeta, laser: criarModeloLaser, lanca: criarModeloLanca, metralhadora: criarModeloMetralhadora };
 
 export function criarModeloPistola() {
   const g = new THREE.Group();     // a origem é o punho; o cano aponta para +z
@@ -143,7 +146,7 @@ function texturaClarao() {
 }
 
 export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar, aoExplodir = () => {} }) {
-  const modelos = { pistola: criarModeloPistola(), regun: criarModeloReGun(), revolver: criarModeloRevolver(), sniper: criarModeloSniper(), smg: criarModeloSmg(), escopeta: criarModeloEscopeta(), laser: criarModeloLaser(), lanca: criarModeloLanca(), relampago: criarModeloRelampago(), plasma: criarModeloPlasma() };
+  const modelos = { pistola: criarModeloPistola(), regun: criarModeloReGun(), revolver: criarModeloRevolver(), sniper: criarModeloSniper(), smg: criarModeloSmg(), escopeta: criarModeloEscopeta(), laser: criarModeloLaser(), lanca: criarModeloLanca(), relampago: criarModeloRelampago(), plasma: criarModeloPlasma(), metralhadora: criarModeloMetralhadora() };
   modelos.pistola.g.scale.setScalar(1.35); // as luvas do personagem são grandes
   for (const m of Object.values(modelos)) cena.add(m.g);
   let tipo = 'pistola', modelo = modelos.pistola, A = ARMAS.pistola;

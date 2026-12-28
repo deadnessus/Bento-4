@@ -21,6 +21,7 @@ import { criarCarro } from './carro.js';
 import { criarPraia } from './praia.js';
 import { criarBau } from './bau.js';
 import { criarCabana, criarCabanaReal } from './cabana.js';
+import { criarResgate } from './resgate.js';
 import { criarPraiaGuerra } from './praia-guerra.js';
 import { CASAS_SECRETAS, MAR } from './mundo.js';
 import { criarPostes } from './postes.js';
@@ -103,9 +104,10 @@ const arena = { ANDAR: 4, torres: [], escadas: [], malhas: [], dentro: () => fal
 const colina = { escadas: [], malhas: [], altura: mundo.altura, inclinacao: mundo.inclinacao };
 // a água: o mar além das montanhas (o nado é o mesmo do lago de antes). É água onde o fundo fica mais de 1 m abaixo
 // da superfície; na beira, o fundo sobe aos poucos e a pessoa sai andando da água.
+let foraDaAgua = () => false; // o cais e o navio-prisão (src/resgate.js): em cima deles não é água
 const lago = {
   agua: null, superficie: 0, altura: () => 0,
-  naAgua: (x, z) => x * x + z * z > 500 * 500 && mundo.altura(x, z) < -1.0,
+  naAgua: (x, z) => x * x + z * z > 500 * 500 && mundo.altura(x, z) < -1.0 && !foraDaAgua(x, z),
   paraFora: (x, z) => { const r = Math.hypot(x, z) || 1; return { x: -x / r, z: -z / r }; },
 };
 const portas = { portas: [], malhas: [], mexer() {}, atualizar() {}, reiniciar() {} };
@@ -228,7 +230,7 @@ sortearCasaDoBau();
 // As armas que se acham pela cidade: cada uma com um jeito diferente (os números ficam em src/arma.js, ARMAS).
 // Em 1 de cada 4 construções tem uma; elas vão em rodízio, então cada grupo de 4 tem uma arma diferente do anterior.
 const ARMAS_DA_CIDADE = ['Revólver', 'Escopeta', 'Sniper', 'Submetralhadora', 'Rifle Laser', 'Re Gun', 'Lança-granadas'];
-const ARMA_DE = { 'Fuzil Relâmpago': 'relampago', 'Canhão de Plasma': 'plasma', Pistola: 'pistola', 'Re Gun': 'regun', 'Revólver': 'revolver', Sniper: 'sniper', Submetralhadora: 'smg', Escopeta: 'escopeta', 'Rifle Laser': 'laser', 'Lança-granadas': 'lanca' };
+const ARMA_DE = { 'Fuzil Relâmpago': 'relampago', 'Canhão de Plasma': 'plasma', Pistola: 'pistola', 'Re Gun': 'regun', 'Revólver': 'revolver', Sniper: 'sniper', Submetralhadora: 'smg', Escopeta: 'escopeta', 'Rifle Laser': 'laser', 'Lança-granadas': 'lanca', Metralhadora: 'metralhadora' };
 const SOBRE_A_ARMA = {
   'Fuzil Relâmpago': 'o Fuzil Relâmpago: atira seguido e o raio atravessa até 3 pessoas',
   'Canhão de Plasma': 'o Canhão de Plasma: a bola verde explode onde bate, até 6 m',
@@ -396,8 +398,15 @@ const CONTADORES = [
 });
 // a praia em guerra: navios de metal, destroços e os guardas de roupa azul (src/praia-guerra.js)
 const praiaGuerra = criarPraiaGuerra(cena, { altura: mundo.altura, solidos, malhasSolidas, acertaveis });
+// a missão do resgate (src/resgate.js): o pai mora numa casa perto da praça; a família está presa no navio-prisão,
+// num cais da praia do leste (o navio tem mais 5 guardas de azul)
+const casaDoPai = CASAS.map((c, i) => ({ c, i })).filter(({ c, i }) => !c.andares && i % 4 !== 1 && Math.hypot(c.x, c.z) > 32)
+  .sort((a, b) => Math.abs(Math.hypot(a.c.x, a.c.z) - 45) - Math.abs(Math.hypot(b.c.x, b.c.z) - 45))[0].c;
+const resgate = criarResgate(cena, { altura: mundo.altura, solidos, malhasSolidas, acertaveis, acamp: praiaGuerra.acampamentos[0], casa: casaDoPai });
+for (const g of resgate.guardas) praiaGuerra.guardas.push(g);
+foraDaAgua = resgate.sobreEstrutura;
 const gente = criarGente(cena, {
-  camas: acamp.camas, caminhos: CAMINHOS, medico: acamp.medico, contadores: CONTADORES, altura: mundo.altura, acertaveis, paredes: malhasSolidas,
+  camas: acamp.camas, caminhos: CAMINHOS, medico: acamp.medico, contadores: CONTADORES, altura: resgate.alturaExt, acertaveis, paredes: malhasSolidas,
   guardas: praiaGuerra.guardas, solidos, aoAlertar: () => { mensagem('Os guardas da praia viram você!', 2500); som('clique'); },
   // as pessoas em combate atiram em você (40% mais fraco que o tiro normal)
   atirarNoJogador: (dano) => { som('tiro'); if (dano > 0) tomarDano(dano, 'tiro'); },
@@ -451,6 +460,9 @@ for (const b of baus) interativos.push({ tipo: 'bau', bau: b, get aberta() { ret
 for (const c of carros) interativos.push({ tipo: 'carro', get pos() { return c.porta(); }, texto: () => 'Entrar no ' + c.nome, agir: () => entrarNoCarro(c) });
 // o médico da enfermaria: falar com ele (E) e ganhar a Re Gun
 interativos.push({ tipo: 'medico', pos: new THREE.Vector3(acamp.medico.x, 1.4, acamp.medico.z), texto: () => 'Falar com o médico', agir: () => falarComMedico() });
+interativos.push({ tipo: 'medico', get pos() { return resgate.pai.raiz.position.clone().setY(resgate.pai.raiz.position.y + 1.4); }, get aberta() { return missao.etapa === 'luto'; },
+  texto: () => (missao.etapa === 'nada' ? 'Falar com o homem' : 'Falar com o pai'), agir: () => falarComPai() });
+interativos.push({ tipo: 'cela', pos: resgate.cela.pos, get aberta() { return missao.etapa !== 'aceitou' || resgate.cela.aberta; }, texto: () => 'Abrir a cela', agir: () => abrirCelaDaMissao() });
 for (const c of CONTADORES) interativos.push({ tipo: 'medico', pos: new THREE.Vector3(c.x, 1.4, c.z), texto: () => 'Falar com ' + (c.nome.startsWith('Batedora') ? 'a ' : 'o ') + c.nome, agir: () => falarComContador(c) });
 function mostrarFala(quemNome, texto, pos, segundos) {
   if (!fala.el) { fala.el = document.createElement('div'); fala.el.id = 'fala'; document.body.appendChild(fala.el); }
@@ -620,6 +632,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return;
   ultimoDispositivo = 'teclado';
   teclas.add(e.code);
+  if (estado === 'cena' && /^(KeyE|Enter|Space)$/.test(e.code)) { continuarCena(); e.preventDefault(); return; }
   if (estado === 'jogando') {
     if (e.code === 'Space') { pularOuParaquedas(); e.preventDefault(); }
     if (e.code === 'KeyP') abrirParaquedas(true);
@@ -962,6 +975,7 @@ function podeAbrirParaquedas() {
 }
 function abrirParaquedas(avisar) {
   if (jog.carro) return;
+  if (missao.etapa === 'aceitou' || missao.etapa === 'volta') { if (avisar && estado === 'jogando') mensagem('Nesta missão não dá para usar o paraquedas.'); return false; }
   if (!podeAbrirParaquedas()) {
     if (avisar && estado === 'jogando') {
       if (equip.costas !== 'Paraquedas') mensagem('Equipe o paraquedas nas costas, na mochila (Tab ou I).');
@@ -1696,6 +1710,7 @@ function reiniciarJogo() {
   if (jog.carro) sairDoCarro();
   for (const c of carros) c.reiniciar(c.inicio);
   boneco.raiz.rotation.x = 0; boneco.raiz.rotation.z = 0;
+  missao.etapa = 'nada'; missao.luto = 0; resgate.reiniciar(); $('nome-jogador').hidden = true;
   $('aviso-morte').hidden = true;
   mensagem('Você voltou para o começo. O jogo recomeçou!', 3500);
 }
@@ -2210,6 +2225,7 @@ function montarBussola() {
   faixa.innerHTML = '';
   for (let i = 0; i < 8; i++) { const sp = document.createElement('span'); sp.textContent = pontos[i]; sp.dataset.ang = i * 45; if (i % 2) sp.className = 'peq'; faixa.appendChild(sp); }
   for (const it of interativos) if (it.tipo === 'caixa' || it.tipo === 'bau') { const sp = document.createElement('span'); sp.className = it.tipo === 'bau' ? 'alvo bau' : 'alvo'; sp.textContent = '◆'; sp.itRef = it; faixa.appendChild(sp); } // o baú aparece na bússola (dourado; só os 3 mais perto)
+  { const sp = document.createElement('span'); sp.className = 'alvo missao'; sp.textContent = '★'; sp.itRef = marcaMissao; faixa.appendChild(sp); } // a missão do resgate: o navio, depois a casa do pai
   for (const c of cabanas) if (c.revelada) { const sp = document.createElement('span'); sp.className = 'alvo bau'; sp.textContent = '◆'; sp.itRef = { aberta: false, pos: c.centro }; faixa.appendChild(sp); } // a casa secreta que contaram
 }
 // barrinha da mão: refaz os quadradinhos quando muda o que tem neles ou o escolhido
@@ -2532,6 +2548,8 @@ function quadro(agora) {
   });
   atualizarCamera(dt);
   if (estado === 'abertura') atualizarAbertura(dt);
+  if (estado === 'cena') atualizarCena(dt);
+  atualizarMissao(dt);
   espalhados.atualizar(camera.position, jog.pos);
   // a arma vai na mão direita (no boneco de código, perto do cotovelo direito)
   const maoD = modelo ? (armaEsquerda() ? modelo.maoE() : modelo.maoD()) : boneco.cotoveloD.localToWorld(new THREE.Vector3(0, -0.28, 0));
@@ -2599,4 +2617,4 @@ function quadro(agora) {
 requestAnimationFrame(quadro);
 
 // para testes automáticos
-window.__ermo = { praiaGuerra, solidos, gfx, fratura, CONTADORES, falarComContador, itensDaMao, postes, cabanas, praia, bau, baus, armasNoChao, pegarArma, abrirBau, usarChoque, gente, acamp, planta, falarComMedico, cena, particulas, pocas, ambiente, portas, espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, tomarDano, mundo, terreno, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };
+window.__ermo = { resgate, missao, falarComPai, abrirCelaDaMissao, continuarCena, get cenaR() { return cenaR; }, praiaGuerra, solidos, gfx, fratura, CONTADORES, falarComContador, itensDaMao, postes, cabanas, praia, bau, baus, armasNoChao, pegarArma, abrirBau, usarChoque, gente, acamp, planta, falarComMedico, cena, particulas, pocas, ambiente, portas, espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, tomarDano, mundo, terreno, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };
