@@ -18,7 +18,7 @@ export const NIVEIS = {
   // o leve: para aparelho fraco (o jogo desce sozinho para ele quando trava): só o brilho, a cor e os raios
   leve: { pixel: 0.65, sombra: 512, sombraLonge: 512, ao: false, bloom: true, amostras: 0, raios: 10, foco: 0, movimento: 0, ssr: 0, gi: null, vol: 0 },
 };
-export const ORDEM_NIVEIS = ['alto', 'medio', 'baixo', 'leve'];
+export const ORDEM_NIVEIS = ['alto', 'medio', 'baixo']; // o leve não aparece no menu nem é usado sozinho (pedido do dono)
 
 // direção do sol: baixo no horizonte, na frente de quem começa o jogo (para o norte, -z)
 export const DIR_SOL = new THREE.Vector3(-0.38, 0.26, -1).normalize();

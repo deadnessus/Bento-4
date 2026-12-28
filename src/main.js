@@ -2435,7 +2435,7 @@ function usarNivel(nome, guardar) {
   $('opt-graficos').value = nome;
   if (guardar) try { localStorage.setItem('ermo-graficos', nome); } catch (e) { /* tudo bem */ }
 }
-usarNivel(NIVEIS[nivelSalvo] ? nivelSalvo : (ehToque ? 'baixo' : 'alto'), false);
+usarNivel(NIVEIS[nivelSalvo] && nivelSalvo !== 'leve' ? nivelSalvo : (ehToque ? 'baixo' : 'alto'), false);
 $('opt-graficos').onchange = (e) => { usarNivel(e.target.value, true); medida.feito = true; };
 addEventListener('resize', () => gfx.ajustar());
 // se nos primeiros segundos de jogo ficar lento, baixa um nível sozinho (uma vez por nível)
