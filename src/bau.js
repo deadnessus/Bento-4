@@ -26,6 +26,14 @@ export function criarBau(cena, solidos) {
     solido.min.set(b.pos.x - 0.5, y, b.pos.z - 0.5); solido.max.set(b.pos.x + 0.5, y + 0.6, b.pos.z + 0.5);
     if (!solidos.includes(solido)) solidos.push(solido);
   };
+  // põe o baú num lugar qualquer (as casas secretas), virado para o ângulo dado
+  b.colocarEm = (pos, ang) => {
+    b.pos.copy(pos); grupo.position.copy(pos); grupo.rotation.y = ang;
+    grupo.visible = true; b.aberto = false; b.abrir = 0; b.casa = null; b.sumir = -1;
+    if (tampa) tampa.rotation.x = 0;
+    solido.min.set(pos.x - 0.5, pos.y, pos.z - 0.5); solido.max.set(pos.x + 0.5, pos.y + 0.6, pos.z + 0.5);
+    if (!solidos.includes(solido)) solidos.push(solido);
+  };
   b.esconder = () => { grupo.visible = false; const i = solidos.indexOf(solido); if (i >= 0) solidos.splice(i, 1); };
   b.atualizar = (dt) => {
     if (b.aberto && b.abrir < 1) { b.abrir = Math.min(1, b.abrir + dt * 1.6); if (tampa) tampa.rotation.x = -1.9 * (1 - (1 - b.abrir) ** 3); }

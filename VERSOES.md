@@ -41,3 +41,14 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
 - Além das montanhas: a praia com 320 coqueiros e o mar (dá para nadar). Uma passagem baixa nas montanhas, a leste.
 - Quem leva tiro entra em combate (60 de vida, tiro de 5); esbarrar numa pessoa derruba ela e tira um pouco de vida.
 - O baú numa casa sorteada (aparece na bússola, dourado) dá o aparelho de choque, com 3 usos por baú.
+
+## A cidade enche o vale, mais baús, armas nas casas e casas secretas (28/12/2026)
+- O vale plano ficou maior (até uns 230 m) e a cidade tem um 4º anel de ruas: 115 casas e prédios (antes 70).
+- 6 baús ao mesmo tempo, cada um numa casa sorteada (todos na bússola); abriu, aparece outro em outra casa.
+- Armas no chão em 1 de cada 4 construções: o revólver (6 balas, cada tiro vale por dois), o sniper (5 balas,
+  tiro 4 vezes mais forte e certeiro) e a Re Gun. Pegou de novo uma arma que já tem: munição cheia.
+- 3 casas secretas nas montanhas (cabanas de tábuas num platô escondido, a uns 25 a 32 m de altura), cada uma com um
+  baú que não muda de lugar e uma arma em cima da mesa. Elas não aparecem na bússola.
+- Os efeitos visuais nas coisas novas: o mar com reflexo planar, 34 poças d'água nas ruas (reflexos em espaço de tela),
+  111 postes de luz que acendem de noite (material emissivo com brilho; uns tortos e uns queimados) e o tronco dos
+  coqueiros com textura PBR.

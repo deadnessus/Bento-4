@@ -12,7 +12,7 @@ import * as THREE from 'three';
  * @param {THREE.Mesh} malha   a superfície (a água)
  * @param {object} op          resolucao (lado da imagem, em pixels), forca (0 a 1), ligado() (pode desligar)
  */
-export function reflexoPlanar(malha, { resolucao = 512, forca = 0.85, ligado = () => true } = {}) {
+export function reflexoPlanar(malha, { resolucao = 512, forca = 0.85, ligado = () => true, seguirCamera = false } = {}) {
   const alvo = new THREE.WebGLRenderTarget(resolucao, resolucao, { type: THREE.HalfFloatType }); // guarda o céu claro sem cortar
   const camEspelho = new THREE.PerspectiveCamera();
   const matTextura = new THREE.Matrix4();
@@ -55,7 +55,8 @@ export function reflexoPlanar(malha, { resolucao = 512, forca = 0.85, ligado = (
     if (mat.normalMap) mat.normalMap.offset.set(agora * 0.000012, agora * 0.000007); // as ondinhas andam devagar
     malha.getWorldPosition(ponto);
     camPos.setFromMatrixPosition(camera.matrixWorld);
-    const ok = ligado() && camPos.y > ponto.y + 0.05 && camPos.distanceTo(ponto) < 220;
+    if (seguirCamera) { ponto.x = camPos.x; ponto.z = camPos.z; } // o mar é enorme: o ponto do plano fica embaixo da câmera
+    const ok = ligado(camPos) && camPos.y > ponto.y + 0.05 && camPos.distanceTo(ponto) < 220;
     unis.forcaReflexo.value = ok ? forca : 0;
     if (!ok || agora - ultimo < 8) return; // uma vez por quadro (os efeitos desenham a cena mais de uma vez)
     ultimo = agora;

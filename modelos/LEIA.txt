@@ -115,3 +115,9 @@ Praia e baú (desde 28/12/2026):
 O aparelho de choque não tem modelo grátis: o jogo monta com peças (src/choque.js).
 Movimentos novos: "LayToIdle" (Levantar) e "Hit_Knockback" (Empurrado) da UAL 2, "Pistol_Aim_Neutral" (PistolaMirar)
 e "Pistol_Shoot" (PistolaTiro) da UAL 1, da Universal Animation Library (CC0).
+
+Cidade maior (desde 28/12/2026):
+- futuro/revolver.glb e futuro/sniper.glb: "Revolver" e "Sniper" do pacote "Sci-Fi Essentials Kit" de Quaternius
+  (https://quaternius.com), licença CC0, o mesmo pacote da pistola, do fuzil e da granada.
+- As cabanas secretas e os postes de luz são montados pelo jogo (src/cabana.js e src/postes.js), com as texturas PBR
+  que o jogo já tinha (tábuas, madeira, ferrugem).

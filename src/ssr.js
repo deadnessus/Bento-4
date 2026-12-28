@@ -106,8 +106,8 @@ export function criarSSR(cena, camera, profundidade) {
 }
 
 /** Poças d'água rasas no caminho (lisas: refletem pelos reflexos em espaço de tela). */
-export function criarPocas(cena, ssr, altura = () => 0) {
-  const LUGARES = [[2.5, -7, 2.2], [-2, -21, 3.0], [1.5, -38, 2.4], [-1.5, -54, 3.4], [9, 12, 2.0], [-10, 16, 2.6]];
+export function criarPocas(cena, ssr, altura = () => 0, lugares = null) {
+  const LUGARES = lugares || [[2.5, -7, 2.2], [-2, -21, 3.0], [1.5, -38, 2.4], [-1.5, -54, 3.4], [9, 12, 2.0], [-10, 16, 2.6]];
   const mat = new THREE.MeshPhysicalMaterial({ color: 0x2a2622, roughness: 0.04, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.88, envMapIntensity: 1.2 });
   const pocas = [];
   for (const [x, z, r] of LUGARES) {

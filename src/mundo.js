@@ -16,7 +16,7 @@ export const malhasSolidas = [];  // para a câmera não entrar nas paredes
 export const lugaresCaixas = [];  // onde ficariam caixas de itens (nenhuma por enquanto)
 
 const TAM = 3000, CEL = 10, N = TAM / CEL; // 300 x 300 quadradinhos
-const PLANO = 168, COLINAS_FIM = 300, MONTANHAS = 322; // a cidade fica no plano do meio
+const PLANO = 232, COLINAS_FIM = 360, MONTANHAS = 382; // a cidade fica no plano do meio (maior desde 28/12/2026)
 // além das montanhas: elas descem, vem a praia de areia e o mar (28/12/2026). A borda da praia muda com o ângulo.
 export const MAR = { descida: 600, praia: 760, agua: 860 };
 // uma passagem entre as montanhas, para o leste (+x), por onde dá para chegar à praia
@@ -35,8 +35,17 @@ function fbm(x, z, n) { let s = 0, a = 0.5, f = 1; for (let k = 0; k < n; k++) {
 function cristas(x, z) { let s = 0, a = 0.55, f = 1; for (let k = 0; k < 5; k++) { const r = 1 - Math.abs(ruido(x * f + 11, z * f - 7) * 2 - 1); s += r * r * a; f *= 2.1; a *= 0.48; } return s; }
 const suave = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-// a altura "ideal" de cada ponto (os vértices da grade usam esta conta)
+// a altura "ideal" de cada ponto (os vértices da grade usam esta conta): o terreno bruto, com os platôs das
+// casas secretas achatados
 function alturaIdeal(x, z) {
+  let h = alturaBruta(x, z);
+  for (const c of CASAS_SECRETAS) {
+    const d = Math.hypot(x - c.x, z - c.z);
+    if (d < 26) { const k = 1 - suave(10, 26, d); h = h * (1 - k) + c.y * k; }
+  }
+  return h;
+}
+function alturaBruta(x, z) {
   const r = Math.hypot(x, z);
   if (r < PLANO) return 0;
   // colinas: morros redondos
@@ -48,7 +57,7 @@ function alturaIdeal(x, z) {
   const grandeza = 0.55 + 0.45 * fbm(Math.cos(ang) * 2.2 + 5, Math.sin(ang) * 2.2 + 5, 2) * 1.6;
   // a passagem: um vale baixo entre as montanhas, para o leste
   let dA = ang - PASSAGEM; dA = Math.atan2(Math.sin(dA), Math.cos(dA));
-  const vale = 1 - 0.92 * Math.exp(-((dA / 0.075) ** 2)) * suave(300, 380, r);
+  const vale = 1 - 0.92 * Math.exp(-((dA / 0.075) ** 2)) * suave(360, 440, r);
   // depois das montanhas: elas descem até a praia, e a praia desce até o fundo do mar
   const rr = r + (fbm(Math.cos(ang) * 3 + 2, Math.sin(ang) * 3 - 4, 3) - 0.5) * 90; // a costa não é um círculo
   const desce = 1 - suave(MAR.descida, MAR.praia + 30, rr);
@@ -57,6 +66,36 @@ function alturaIdeal(x, z) {
   const fundo = -9 * suave(MAR.agua - 10, MAR.agua + 140, rr);
   return colinas + montanhas + praia + fundo;
 }
+
+// ---- as casas secretas na montanha (28/12/2026): 3 platôs escondidos no meio das montanhas, entre 18 m e 120 m
+// de altura. Cada lugar é escolhido para dar para chegar andando: descendo em linha reta até o vale, o chão
+// nunca fica íngreme demais (até 55%).
+export const CASAS_SECRETAS = (() => {
+  const lista = [];
+  const subida = (x, z) => { const e = 3; return Math.hypot(alturaBruta(x + e, z) - alturaBruta(x - e, z), alturaBruta(x, z + e) - alturaBruta(x, z - e)) / (2 * e); };
+  const candidatos = [];
+  for (let k = 0; k < 72; k++) {
+    const a = k / 72 * Math.PI * 2;
+    for (let r = MONTANHAS + 30; r < MAR.descida - 40; r += 8) {
+      const x = Math.cos(a) * r, z = Math.sin(a) * r, y = alturaBruta(x, z);
+      if (y < 18 || y > 120 || subida(x, z) > 0.4) continue;
+      // o caminho até o vale, descendo em linha reta para o meio
+      let ok = true;
+      for (let q = r - 6; q > PLANO && ok; q -= 6) {
+        const h1 = alturaBruta(Math.cos(a) * q, Math.sin(a) * q), h2 = alturaBruta(Math.cos(a) * (q + 6), Math.sin(a) * (q + 6));
+        if (Math.abs(h2 - h1) / 6 > 0.55) ok = false;
+      }
+      if (ok) candidatos.push({ x, z, y, a, r });
+    }
+  }
+  // os mais altos primeiro, bem separados um do outro
+  candidatos.sort((p, q) => q.y - p.y);
+  for (const c of candidatos) {
+    if (lista.length >= 3) break;
+    if (lista.every((o) => Math.abs(Math.atan2(Math.sin(o.a - c.a), Math.cos(o.a - c.a))) > 1.1)) lista.push(c);
+  }
+  return lista;
+})();
 
 export function criarMundo(cena) {
   // ---- a grade (vértices a cada 10 m; o meio é plano de verdade)

@@ -35,6 +35,9 @@ export const PENTE = 12;          // balas por pente (pistola)
 export const ARMAS = {
   pistola: { pente: PENTE, cadencia: 0.16, recarga: 1.3, dano: 1, espalha: 1, automatica: false },
   regun: { pente: 30, cadencia: 0.09, recarga: 2.0, dano: 0.8, espalha: 1.3, automatica: true },
+  // as armas que ficam nas casas (desde 28/12/2026): o revólver (forte e devagar) e o sniper (muito forte e certeiro)
+  revolver: { pente: 6, cadencia: 0.45, recarga: 1.8, dano: 2, espalha: 0.8, automatica: false },
+  sniper: { pente: 5, cadencia: 1.1, recarga: 2.4, dano: 4, espalha: 0.25, automatica: false },
 };
 
 // a Re Gun: o fuzil futurista; a origem é o punho, o cano para +z
@@ -52,6 +55,22 @@ export function criarModeloReGun() {
   function coice(v) { if (real) real.position.z = -v * 0.025; } // o fuzil todo dá um tranco para trás
   return { g, boca, ejetor, coice, comprida: true };
 }
+
+// as outras armas futuristas do mesmo pacote: no arquivo o cano aponta para -x e a origem é o punho
+function criarModeloFuturo(arquivo, escala, bocaX, bocaY, comprida) {
+  const g = new THREE.Group();
+  const boca = new THREE.Object3D(); boca.position.set(0, bocaY * escala, bocaX * escala); g.add(boca);
+  const ejetor = new THREE.Object3D(); ejetor.position.set(0.03, 0.08, 0.05); g.add(ejetor);
+  let real = null;
+  carregarGLB(arquivo).then((gltf) => {
+    real = gltf.scene.clone(true); sombras(real);
+    real.rotation.y = Math.PI / 2; real.scale.setScalar(escala); g.add(real);
+  }).catch(() => {});
+  function coice(v) { if (real) real.position.z = -v * 0.025; }
+  return { g, boca, ejetor, coice, comprida };
+}
+export const criarModeloRevolver = () => criarModeloFuturo('modelos/futuro/revolver.glb', 0.5, 0.452, 0.07, false);
+export const criarModeloSniper = () => criarModeloFuturo('modelos/futuro/sniper.glb', 0.65, 1.277, 0.06, true);
 
 export function criarModeloPistola() {
   const g = new THREE.Group();     // a origem é o punho; o cano aponta para +z
@@ -101,11 +120,11 @@ function texturaClarao() {
 }
 
 export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar }) {
-  const modelos = { pistola: criarModeloPistola(), regun: criarModeloReGun() };
+  const modelos = { pistola: criarModeloPistola(), regun: criarModeloReGun(), revolver: criarModeloRevolver(), sniper: criarModeloSniper() };
   modelos.pistola.g.scale.setScalar(1.35); // as luvas do personagem são grandes
   for (const m of Object.values(modelos)) cena.add(m.g);
   let tipo = 'pistola', modelo = modelos.pistola, A = ARMAS.pistola;
-  const balasDe = { pistola: PENTE, regun: ARMAS.regun.pente };
+  const balasDe = {}; for (const k in ARMAS) balasDe[k] = ARMAS[k].pente;
 
   const clarao = new THREE.Sprite(new THREE.SpriteMaterial({ map: texturaClarao(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, color: 0xffffff }));
   clarao.scale.setScalar(0.25); clarao.visible = false; cena.add(clarao);
@@ -252,7 +271,8 @@ export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar })
       estado.balas = balasDe[t]; estado.recarregando = 0; estado.pente = A.pente; estado.espera = 0.3;
     },
     get automatica() { return A.automatica; },
-    encher() { balasDe.pistola = PENTE; balasDe.regun = ARMAS.regun.pente; estado.balas = A.pente; estado.recarregando = 0; },
+    encher() { for (const k in ARMAS) balasDe[k] = ARMAS[k].pente; estado.balas = A.pente; estado.recarregando = 0; },
+    encherTipo(t) { if (!ARMAS[t]) return; balasDe[t] = ARMAS[t].pente; if (t === tipo) estado.balas = A.pente; },
     get visivel() { return visivel; },
     set visivel(v) { visivel = !!v; },
   };

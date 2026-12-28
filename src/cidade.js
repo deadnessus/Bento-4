@@ -13,7 +13,7 @@ import { sorteio } from './predio.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const PRACA = 27;          // o raio da praça do meio (o acampamento)
 const LARG = 6.4;                 // a largura das ruas (média)
-const BORDA = 152;                // até onde vão as casas (o vale plano vai até uns 165 m)
+const BORDA = 208;                // até onde vão as casas (o vale plano vai até uns 230 m)
 
 /**
  * Faz a planta da cidade. ocupados: retângulos {x0, x1, z0, z1} já usados (os prédios grandes).
@@ -31,10 +31,10 @@ export function planejarCidade(ocupados, maxLotes = 70) {
     }
     ruas.push({ pts, larg: LARG });
   };
-  anel(PRACA + 3.5, 0.4); anel(95, 1.3); anel(138, 2.1);
+  anel(PRACA + 3.5, 0.4); anel(95, 1.3); anel(138, 2.1); anel(186, 3.0); // o 4º anel: a cidade maior
   for (let k = 0; k < 6; k++) {
     const t0 = (15 + 60 * k) * Math.PI / 180, pts = [];
-    for (let r = PRACA + 3; r <= 160; r += 4) {
+    for (let r = PRACA + 3; r <= 214; r += 4) {
       const t = t0 + 0.05 * Math.sin(r / 17 + k * 1.7) + 0.025 * Math.sin(r / 7 + k);
       pts.push({ x: Math.cos(t) * r, z: Math.sin(t) * r });
     }
