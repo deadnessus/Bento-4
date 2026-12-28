@@ -99,7 +99,7 @@ function novaPessoa(B) {
  * Põe as pessoas: camas (lugar e ângulo de cada cama, com a altura do colchão), caminhos (listas de pontos, cada
  * pessoa anda pelo seu) e o médico (lugar e ângulo). Devolve { atualizar, medico }.
  */
-export function criarGente(cena, { camas = [], caminhos = [], medico = null, contadores = [], guardas = [], aoAlertar = () => {}, altura, acertaveis = null, atirarNoJogador = () => {}, aoEmpurrar = () => {}, paredes = [] }) {
+export function criarGente(cena, { camas = [], caminhos = [], medico = null, contadores = [], guardas = [], aoAlertar = () => {}, solidos = [], altura, acertaveis = null, atirarNoJogador = () => {}, aoEmpurrar = () => {}, paredes = [] }) {
   const pessoas = [];
   const med = { pos: medico ? new THREE.Vector3(medico.x, 0, medico.z) : null, pronto: false, falando: 0 };
   carregarSoldados().then((B) => {
@@ -275,6 +275,57 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
   const longe = (P, cam) => Math.hypot(P.x - cam.x, P.z - cam.z);
   const OLHO = new THREE.Vector3(), MAO = new THREE.Vector3(), PARA = new THREE.Vector3();
   const naAreia = (x, z) => { const h = altura(x, z); return h > 0.2 && h < 7.5; };
+  // ---- as pessoas não atravessam as coisas (28/12/2026): as mesmas caixas de batida do jogador. Cada pessoa guarda
+  // a lista das caixas perto dela (refeita quando ela anda 3 m, a cada meio segundo ou quando a lista muda).
+  const RAIO = 0.3;
+  function caixasPerto(P, x, z) {
+    const c = P.caixas, agora = performance.now();
+    if (!c || Math.hypot(x - c.x, z - c.z) > 3 || agora - c.t > 500 || c.n !== solidos.length) {
+      P.caixas = { x, z, t: agora, n: solidos.length, l: solidos.filter((b) => b.max.x > x - 6 && b.min.x < x + 6 && b.max.z > z - 6 && b.min.z < z + 6) };
+    }
+    return P.caixas.l;
+  }
+  // tira a pessoa de dentro das caixas; devolve a direção em que ela foi empurrada (ou null)
+  function soltar(P, pos) {
+    const y = altura(pos.x, pos.z); let bateu = null;
+    for (const b of caixasPerto(P, pos.x, pos.z)) {
+      if (b.max.y <= y + 0.4 || b.min.y >= y + 1.7) continue; // degrau baixo ou coisa acima da cabeça
+      const cx = Math.max(b.min.x, Math.min(pos.x, b.max.x)), cz = Math.max(b.min.z, Math.min(pos.z, b.max.z));
+      let dx = pos.x - cx, dz = pos.z - cz; const d2 = dx * dx + dz * dz;
+      if (d2 >= RAIO * RAIO) continue;
+      if (d2 > 1e-8) { const d = Math.sqrt(d2); dx /= d; dz /= d; pos.x += dx * (RAIO - d); pos.z += dz * (RAIO - d); bateu = { x: dx, z: dz }; }
+      else {
+        const op = [pos.x - b.min.x, b.max.x - pos.x, pos.z - b.min.z, b.max.z - pos.z]; let k = 0; for (let j = 1; j < 4; j++) if (op[j] < op[k]) k = j;
+        if (k === 0) { pos.x = b.min.x - RAIO; bateu = { x: -1, z: 0 }; } else if (k === 1) { pos.x = b.max.x + RAIO; bateu = { x: 1, z: 0 }; }
+        else if (k === 2) { pos.z = b.min.z - RAIO; bateu = { x: 0, z: -1 }; } else { pos.z = b.max.z + RAIO; bateu = { x: 0, z: 1 }; }
+      }
+    }
+    return bateu;
+  }
+  // anda na direção (dx, dz) normalizada, v metros. Se bater numa coisa, contorna: anda um tempo ao longo dela (para
+  // o lado que mais leva ao destino) e depois tenta de novo o caminho direto
+  const PASSO = { x: 0, z: 0 };
+  function andar(P, dx, dz, v, podeIr = () => true) {
+    const r = P.raiz.position;
+    let ux = dx, uz = dz;
+    if (P.contorno && P.contorno.t > 0) {
+      P.contorno.t -= 1 / 60; // (mais ou menos um quadro)
+      ux = P.contorno.x * 0.85 + dx * 0.15; uz = P.contorno.z * 0.85 + dz * 0.15; const n = Math.hypot(ux, uz) || 1; ux /= n; uz /= n;
+    }
+    PASSO.x = r.x + ux * v; PASSO.z = r.z + uz * v;
+    if (!podeIr(PASSO.x, PASSO.z)) return false;
+    const b = soltar(P, PASSO);
+    if (b && !(P.contorno && P.contorno.t > 0)) {
+      let tx = -b.z, tz = b.x;
+      const lado = tx * dx + tz * dz;
+      if (Math.abs(lado) < 0.15) { P.ladoContorno = P.ladoContorno || (Math.random() < 0.5 ? 1 : -1); tx *= P.ladoContorno; tz *= P.ladoContorno; }
+      else if (lado < 0) { tx = -tx; tz = -tz; }
+      P.contorno = { x: tx, z: tz, t: 1.3, vel: v };
+    }
+    if (!podeIr(PASSO.x, PASSO.z)) return false;
+    r.x = PASSO.x; r.z = PASSO.z; r.y = altura(r.x, r.z);
+    return true;
+  }
   function atualizar(dt, { jogador, camera, velJogador = 0, jogadorVivo = true, jogadorNaPraia = false, jogadorAgachado = false }) {
     for (let i = rastros.length - 1; i >= 0; i--) { const r = rastros[i]; r.t -= dt; r.l.material.opacity = Math.max(0, r.t / 0.08); if (r.t <= 0) { cena.remove(r.l); r.l.geometry.dispose(); rastros.splice(i, 1); } }
     for (let i = faiscas.length - 1; i >= 0; i--) { const r = faiscas[i]; r.t -= dt; if (r.t <= 0) { cena.remove(r.l); r.l.geometry.dispose(); faiscas.splice(i, 1); } }
@@ -296,6 +347,7 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
         if (P.empurrao && P.empurrao.t > 0) { // escorrega para trás enquanto cai
           const k = Math.min(dt, P.empurrao.t); P.empurrao.t -= dt;
           P.raiz.position.x += P.empurrao.x * k; P.raiz.position.z += P.empurrao.z * k;
+          soltar(P, P.raiz.position); // cai encostada na parede, não dentro dela
           P.raiz.position.y = altura(P.raiz.position.x, P.raiz.position.z);
         }
         if (P.choque > 0) { // o choque: o corpo treme e solta faíscas
@@ -342,10 +394,7 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
         }
         if (d > 13) { // longe: corre até você
           P.tocar('Run'); const v = 3.6 * dt;
-          const nx = P.raiz.position.x + dx / d * v, nz = P.raiz.position.z + dz / d * v;
-          if (P.tipo !== 'guarda' || naAreia(nx, nz)) { P.raiz.position.x = nx; P.raiz.position.z = nz; } // os guardas não saem da areia
-          else P.tocar('PistolaMirar', 0.2);
-          P.raiz.position.y = altura(P.raiz.position.x, P.raiz.position.z);
+          if (!andar(P, dx / d, dz / d, v, P.tipo === 'guarda' ? naAreia : undefined)) P.tocar('PistolaMirar', 0.2); // os guardas não saem da areia
           if (P.arma) P.arma.g.visible = false;
         } else {
           if (!(P.tTiro > 0)) P.tocar('PistolaMirar', 0.2);
@@ -382,7 +431,7 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
           if (d < 0.4) { P.estado = 'normal'; P.tocar('Idle'); }
           else {
             P.tocar('Walk'); const v = Math.min(d, 1.4 * dt);
-            P.raiz.position.x += dx / d * v; P.raiz.position.z += dz / d * v; P.raiz.position.y = altura(P.raiz.position.x, P.raiz.position.z);
+            andar(P, dx / d, dz / d, v);
             let da = Math.atan2(dx, dz) - P.raiz.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); P.raiz.rotation.y += da * Math.min(1, dt * 5);
           }
         } else { // parado no lugar, olhando devagar para um lado e para o outro
@@ -421,6 +470,10 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
         // depois de cair fora do caminho, volta para ele aos poucos
         const k = Math.min(1, dt * 0.8); P.dx -= P.dx * k; P.dz -= P.dz * k;
         P.x = q.x + P.dx; P.z = q.z + P.dz;
+        // uma coisa no caminho (um carro, um baú, destroços): contorna pelo lado e depois volta para o caminho
+        PASSO.x = P.x; PASSO.z = P.z;
+        const bt = soltar(P, PASSO);
+        if (bt) { P.ladoContorno = P.ladoContorno || 1; PASSO.x += -bt.z * P.ladoContorno * 0.05; PASSO.z += bt.x * P.ladoContorno * 0.05; soltar(P, PASSO); P.dx = PASSO.x - q.x; P.dz = PASSO.z - q.z; P.x = PASSO.x; P.z = PASSO.z; }
         const alvo = q.ang + (P.sentido < 0 ? Math.PI : 0);
         let da = alvo - P.ang; da = Math.atan2(Math.sin(da), Math.cos(da)); P.ang += da * Math.min(1, dt * 5);
         P.raiz.position.set(P.x, altura(P.x, P.z), P.z); P.raiz.rotation.y = P.ang;

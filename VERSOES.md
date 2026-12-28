@@ -154,3 +154,9 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
   subir por ele), o pedaço do telhado caído, a frente e a traseira dos carros (a caixa do meio encolhia com o carro
   na diagonal), o tronco dos coqueiros (agora segue o tronco torto), a vitrine tapada com tábuas e a escada de mão
   pendurada do prédio do Bento.
+
+## As pessoas também não atravessam as coisas (28/12/2026)
+- As pessoas da cidade e os guardas da praia usam as mesmas caixas de batida do jogador: param nas paredes, nos
+  carros, nos destroços e nos móveis. Se uma coisa está no caminho (correndo atrás de você ou voltando para o lugar),
+  elas andam ao longo dela para o lado que mais leva aonde querem ir, e depois tentam de novo o caminho direto. Quem
+  anda pelas ruas contorna o que estiver no caminho e volta para ele. Quem cai empurrado fica encostado na parede.

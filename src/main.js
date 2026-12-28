@@ -398,7 +398,7 @@ const CONTADORES = [
 const praiaGuerra = criarPraiaGuerra(cena, { altura: mundo.altura, solidos, malhasSolidas, acertaveis });
 const gente = criarGente(cena, {
   camas: acamp.camas, caminhos: CAMINHOS, medico: acamp.medico, contadores: CONTADORES, altura: mundo.altura, acertaveis, paredes: malhasSolidas,
-  guardas: praiaGuerra.guardas, aoAlertar: () => { mensagem('Os guardas da praia viram você!', 2500); som('clique'); },
+  guardas: praiaGuerra.guardas, solidos, aoAlertar: () => { mensagem('Os guardas da praia viram você!', 2500); som('clique'); },
   // as pessoas em combate atiram em você (40% mais fraco que o tiro normal)
   atirarNoJogador: (dano) => { som('tiro'); if (dano > 0) tomarDano(dano, 'tiro'); },
   // esbarrou numa pessoa: ela cai e você toma um pouco de dano
