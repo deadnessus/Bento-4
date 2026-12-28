@@ -61,6 +61,7 @@ export function criarModeloReGun() {
   let real = null;
   carregarGLB('modelos/futuro/fuzil.glb').then((gltf) => {
     real = gltf.scene.clone(true); sombras(real);
+    if (g.userData.semSombra) real.traverse((o) => { o.castShadow = false; });
     real.rotation.y = Math.PI / 2; real.scale.setScalar(ESCALA_FUZIL); // no arquivo o cano aponta para -x
     g.add(real);
   }).catch(() => {});
@@ -76,6 +77,7 @@ function criarModeloFuturo(arquivo, escala, bocaX, bocaY, comprida, cor = null, 
   let real = null;
   carregarGLB(arquivo).then((gltf) => {
     real = gltf.scene.clone(true); sombras(real);
+    if (g.userData.semSombra) real.traverse((o) => { o.castShadow = false; }); // as armas no chão: sem sombra (pesa)
     if (cor || brilho) real.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); if (cor) o.material.color.multiply(new THREE.Color(cor)); if (brilho) { o.material.emissive = new THREE.Color(brilho); o.material.emissiveIntensity = 0.6; } } });
     real.rotation.y = Math.PI / 2; real.scale.setScalar(escala); g.add(real);
   }).catch(() => {});

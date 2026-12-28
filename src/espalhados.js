@@ -120,6 +120,10 @@ export function criarEspalhados(cena, { livre, altura, solidos, malhasSolidas, a
   const grupo = new THREE.Group(); grupo.name = 'espalhados'; cena.add(grupo);
   const info = { total: 0, contagem: {}, pronto: false };
   const pedacos = [];
+  // as coisas das ruas: são muitas (a cidade enche o vale) e pequenas; só as de perto vão para a placa de vídeo
+  // (desde 28/12/2026: travava). A lista toda fica guardada e é refeita quando a câmera anda uns 15 m.
+  const malhasRua = [], VE_RUA = 130;
+  let ruaX = 1e9, ruaZ = 1e9;
   let camadas = []; // camada de perto
   let celAtual = '';
 
@@ -240,6 +244,7 @@ export function criarEspalhados(cena, { livre, altura, solidos, malhasSolidas, a
           const m = new THREE.InstancedMesh(parte.geo, parte.mat, minhas.length);
           m.name = T.nome + nomeExtra; m.castShadow = !!T.sombra; m.receiveShadow = !T.semSombra;
           minhas.forEach((c, i) => { m.setMatrixAt(i, c.m); m.setColorAt(i, c.cor); });
+          if (T.rua) { m.userData.copias = minhas; malhasRua.push(m); }
           m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true;
           m.computeBoundingSphere(); m.computeBoundingBox();
           grupo.add(m); r.push(m);
@@ -342,6 +347,18 @@ export function criarEspalhados(cena, { livre, altura, solidos, malhasSolidas, a
     for (const pd of pedacos) {
       const v = Math.hypot(pd.cx - cam.x, pd.cz - cam.z) < VE_ATE + meiaDiag;
       for (const m of pd.malhas) m.visible = v;
+    }
+    if (Math.hypot(cam.x - ruaX, cam.z - ruaZ) > 15) {
+      ruaX = cam.x; ruaZ = cam.z;
+      for (const m of malhasRua) {
+        let k = 0;
+        for (const c of m.userData.copias) {
+          const e = c.m.elements;
+          if (Math.hypot(e[12] - ruaX, e[14] - ruaZ) > VE_RUA) continue;
+          m.setMatrixAt(k, c.m); m.setColorAt(k, c.cor); k++;
+        }
+        m.count = k; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      }
     }
     const cx = Math.floor(jogador.x / CEL), cz = Math.floor(jogador.z / CEL), k = cx + ',' + cz;
     if (k !== celAtual) { celAtual = k; camadas.encher(cx, cz); }

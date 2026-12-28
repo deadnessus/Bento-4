@@ -205,7 +205,7 @@ export function criarMundo(cena) {
   // ---- o relevo da cidade (28/12/2026): o chão do meio deixa de ser plano. Uma grade fina (a cada 1,25 m), com
   // o mesmo material, entra no lugar da grade grande do meio, com a altura que a função "relevo" der em cada ponto
   // (os montes de areia e de entulho). A altura do jogo lê a mesma grade, então os pés pisam onde a gente vê.
-  const RC = 1.6; // (1,6 m desde que a cidade enche o vale: a grade fina cobre bem mais chão)
+  const RC = 2.0; // (2 m desde que a cidade enche o vale: a grade fina cobre bem mais chão)
   let relevo = null; // { n, meia, h }
   function alturaRelevo(x, z) {
     const gx = (x + relevo.meia) / RC, gz = (z + relevo.meia) / RC;

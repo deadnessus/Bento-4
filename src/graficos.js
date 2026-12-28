@@ -18,7 +18,10 @@ export const NIVEIS = {
   // o leve: para aparelho fraco (o jogo desce sozinho para ele quando trava): só o brilho, a cor e os raios
   leve: { pixel: 0.65, sombra: 512, sombraLonge: 512, ao: false, bloom: true, amostras: 0, raios: 10, foco: 0, movimento: 0, ssr: 0, gi: null, vol: 0 },
 };
-export const ORDEM_NIVEIS = ['alto', 'medio', 'baixo']; // o leve não aparece no menu nem é usado sozinho (pedido do dono)
+export const ORDEM_NIVEIS = ['alto', 'medio', 'baixo'];
+// o gráfico fixo do celular (pedido do dono, 28/12/2026: sem opção de gráficos, sempre o melhor): todos os efeitos
+// ligados, como no mundo plano (o mesmo baixo daquele dia, com a iluminação global, o foco e o desfoque de movimento)
+NIVEIS.celular = { pixel: 1, sombra: 1024, sombraLonge: 1024, ao: false, bloom: true, amostras: 0, raios: 20, foco: 8, movimento: 5, ssr: 18, gi: [4, 4], vol: 14 };
 
 // direção do sol: baixo no horizonte, na frente de quem começa o jogo (para o norte, -z)
 export const DIR_SOL = new THREE.Vector3(-0.38, 0.26, -1).normalize();
@@ -192,6 +195,9 @@ export function criarGraficos(canvas, cena, camera) {
   solLonge.castShadow = true;
   const L = 150;
   Object.assign(solLonge.shadow.camera, { left: -L, right: L, top: L, bottom: -L, near: 1, far: 600 });
+  // a sombra de longe só desenha as coisas grandes e paradas (a camada 3: o chão, as casas, os prédios, as
+  // montanhas); gente, carros e coisas pequenas fazem sombra só na sombra de perto (desde 28/12/2026: travava)
+  solLonge.shadow.camera.layers.set(3);
   solLonge.shadow.bias = -0.0008; solLonge.shadow.normalBias = 0.12;
   solLonge.shadow.autoUpdate = false;
   cena.add(sol, sol.target, solLonge, solLonge.target);

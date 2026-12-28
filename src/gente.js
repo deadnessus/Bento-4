@@ -243,6 +243,7 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
     for (let i = faiscas.length - 1; i >= 0; i--) { const r = faiscas[i]; r.t -= dt; if (r.t <= 0) { cena.remove(r.l); r.l.geometry.dispose(); faiscas.splice(i, 1); } }
     for (const P of pessoas) {
       const dCam = longe(P, camera.position);
+      P.raiz.visible = dCam < 140; // de longe a pessoa não é desenhada (cada uma tem esqueleto e pesa)
       // ---- esbarrou em você: cai de costas (e você toma um pouco de dano)
       if (P.estado !== 'morto' && P.estado !== 'caido' && P.tipo !== 'dorme' && jogadorVivo) {
         const px = P.raiz.position.x, pz = P.raiz.position.z, dx = px - jogador.x, dz = pz - jogador.z, d = Math.hypot(dx, dz);
@@ -345,7 +346,7 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
         let da = alvo - P.ang; da = Math.atan2(Math.sin(da), Math.cos(da)); P.ang += da * Math.min(1, dt * 5);
         P.raiz.position.set(P.x, altura(P.x, P.z), P.z); P.raiz.rotation.y = P.ang;
         if (dCam < 90) P.mixer.update(dt);
-        P.raiz.visible = dCam < 260;
+        P.raiz.visible = dCam < 140; // de longe não (cada pessoa tem esqueleto e pesa)
       } else if (P.tipo === 'medico') {
         const dx = jogador.x - P.x, dz = jogador.z - P.z, d = Math.hypot(dx, dz);
         const conversa = P.fala.falando > 0 || d < 4;

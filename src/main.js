@@ -3,7 +3,7 @@
 // Three.js fica guardado em vendor/ (nada de fora). Gráficos em graficos.js, mundo em mundo.js, personagem em personagem.js, texturas em texturas.js.
 import * as THREE from 'three';
 import { materialPBR } from './pbr.js';
-import { criarGraficos, NIVEIS, ORDEM_NIVEIS } from './graficos.js';
+import { criarGraficos, NIVEIS } from './graficos.js';
 import { criarMundo, solidos, malhasSolidas, lugaresCaixas } from './mundo.js';
 import { criarPersonagem } from './personagem.js';
 import { carregarModelo } from './modelo.js';
@@ -144,6 +144,10 @@ function esconderCasasLonge(cx, cz, agora) {
   const limMoveis = (LONGE_COISAS[gfx.nivel] || 70) * 1.5;
   for (const c of casasLonge) { const d = Math.hypot(c.x - cx, c.z - cz); c.g.visible = d < lim; c.moveis.visible = d < limMoveis; }
   for (const b of blocosCasas) b.g.visible = Math.hypot(b.x - cx, b.z - cz) < lim + 40;
+  // as armas no chão são pequenas: só de perto
+  for (const a of armasNoChao) if (!a.pega) a.g.visible = Math.hypot(a.pos.x - cx, a.pos.z - cz) < 55;
+  // os coqueiros ficam atrás das montanhas: só quando você está perto da praia
+  praia.grupo.visible = Math.hypot(cx, cz) > 330;
   // os carros: de longe ficam escondidos (o que você está dirigindo, nunca)
   const limCarros = LONGE_CARROS[gfx.nivel] || 160;
   for (const c of carros) c.grupo.visible = c === carro || Math.hypot(c.grupo.position.x - cx, c.grupo.position.z - cz) < limCarros;
@@ -151,9 +155,9 @@ function esconderCasasLonge(cx, cz, agora) {
   const limCoisas = LONGE_COISAS[gfx.nivel] || 70;
   for (const g of predio.pegaveis) if (g.onde === 'mundo' && g.centro) g.obj.visible = Math.hypot(g.centro.x - cx, g.centro.z - cz) < limCoisas;
 }
-const LONGE_CASAS = { alto: 380, medio: 330, baixo: 270, leve: 210 };
-const LONGE_CARROS = { alto: 320, medio: 240, baixo: 170, leve: 120 };
-const LONGE_COISAS = { alto: 110, medio: 85, baixo: 65, leve: 45 };
+const LONGE_CASAS = { alto: 380, medio: 330, baixo: 270, celular: 300 };
+const LONGE_CARROS = { alto: 320, medio: 240, baixo: 170, celular: 200 };
+const LONGE_COISAS = { alto: 110, medio: 85, baixo: 65, celular: 75 };
 for (const op of PREDIOS) {
   // uma luz fraca lá dentro em cada prédio (luz demais pesa no celular)
   const p = criarPredio(cena, solidos, malhasSolidas, { ...op, luzes: 1 });
@@ -245,7 +249,7 @@ const armasNoChao = [];
   CASAS.forEach((c, i) => {
     if (i % 4 !== 1) return;
     const nome = ARMAS_DA_CIDADE[k++ % ARMAS_DA_CIDADE.length];
-    const m = modeloDaArma(nome);
+    const m = modeloDaArma(nome); m.g.userData.semSombra = true;
     // deitada no chão, no meio da casa (um pouco para o lado, longe do entulho do canto)
     const x = c.x + (rnd() - 0.5) * 1.6, z = c.z + (rnd() - 0.5) * 1.6;
     m.g.position.set(x, 0.12, z); m.g.rotation.set(0, rnd() * Math.PI * 2, Math.PI / 2, 'YXZ');
@@ -260,7 +264,7 @@ const cabanas = CASAS_SECRETAS.map((c, i) => {
   const b = criarBau(cena, solidos); b.secreto = true; b.colocarEm(cab.bau, cab.ang + Math.PI); baus.push(b);
   // as duas primeiras guardam as armas muito boas (duas pessoas da praça contam onde elas estão)
   const nome = ['Fuzil Relâmpago', 'Canhão de Plasma', 'Rifle Laser', 'Sniper'][i % 4];
-  const m = modeloDaArma(nome);
+  const m = modeloDaArma(nome); m.g.userData.semSombra = true;
   m.g.position.copy(cab.arma); m.g.rotation.set(0, cab.ang + 0.4, Math.PI / 2, 'YXZ'); if (nome === 'Revólver') m.g.scale.setScalar(1.35);
   cena.add(m.g);
   armasNoChao.push({ nome, g: m.g, pos: cab.arma.clone().setY(cab.arma.y + 0.2), pega: false });
@@ -310,6 +314,8 @@ reflexoPlanar(mundo.mar, { resolucao: matchMedia('(pointer: coarse)').matches ? 
 }
 // os postes de luz das ruas (acendem de noite)
 const postes = criarPostes(cena, solidos, planta);
+// as coisas grandes e paradas entram na sombra de longe (camada 3; ver src/graficos.js)
+for (const o of [...acertaveis.filter((m) => !m.userData.pegavel), ...blocosCasas.map((b) => b.g), ...cabanas.map((c) => c.grupo), postes.grupo]) o.traverse((m) => { if (m.isMesh) m.layers.enable(3); });
 for (const c of carros) c.registrarAcertaveis(acertaveis); // a bala também acerta os carros (menos o que você dirige)
 // o acampamento de guerra na praça do meio (as barracas, a enfermaria, os sacos de areia) e as pessoas
 const acamp = criarAcampamento(cena, { solidos, malhasSolidas, acertaveis });
@@ -2427,35 +2433,11 @@ $('opt-sensibilidade').oninput = (e) => { opcoes.sens = +e.target.value; };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pausar(); });
 
 // ---------------------------------------------------------------- Laço principal
-// nível de gráficos: guardado neste aparelho; no celular começa no baixo
-let nivelSalvo = null;
-try { nivelSalvo = localStorage.getItem('ermo-graficos'); } catch (e) { /* sem armazenamento */ }
-function usarNivel(nome, guardar) {
-  const n = gfx.aplicarNivel(nome);
-  $('opt-graficos').value = nome;
-  if (guardar) try { localStorage.setItem('ermo-graficos', nome); } catch (e) { /* tudo bem */ }
-}
-usarNivel(NIVEIS[nivelSalvo] && nivelSalvo !== 'leve' ? nivelSalvo : (ehToque ? 'baixo' : 'alto'), false);
-$('opt-graficos').onchange = (e) => { usarNivel(e.target.value, true); medida.feito = true; };
+// gráficos: sem opção, sempre o melhor (pedido do dono, 28/12/2026): no computador o alto; no celular todos os
+// efeitos, como no mundo plano (src/graficos.js, NIVEIS.celular). O ?graficos=... no endereço só serve para testes.
+const nivelTeste = new URLSearchParams(location.search).get('graficos');
+gfx.aplicarNivel(NIVEIS[nivelTeste] ? nivelTeste : (ehToque ? 'celular' : 'alto'));
 addEventListener('resize', () => gfx.ajustar());
-// se nos primeiros segundos de jogo ficar lento, baixa um nível sozinho (uma vez por nível)
-// (desde 28/12/2026: confere o jogo todo, não só o começo; quando trava, desce um nível, até o leve, e guarda)
-const medida = { quadros: 0, tempo: 0, feito: false, lentas: 0 };
-const NOME_NIVEL = { alto: 'alto', medio: 'médio', baixo: 'baixo', leve: 'leve' };
-function conferirDesempenho(dt, dtReal) {
-  if (medida.feito || estado !== 'jogando') return;
-  medida.quadros++; medida.tempo += dtReal;
-  if (medida.tempo < 3) return;
-  const fps = medida.quadros / medida.tempo;
-  medida.quadros = 0; medida.tempo = 0;
-  medida.lentas = fps < 32 ? medida.lentas + 1 : 0;
-  const i = ORDEM_NIVEIS.indexOf(gfx.nivel);
-  if (medida.lentas >= 1 && i < ORDEM_NIVEIS.length - 1) {
-    const prox = ORDEM_NIVEIS[i + 1];
-    usarNivel(prox, true); medida.lentas = 0;
-    mensagem('Gráficos ajustados para ' + NOME_NIVEL[prox] + ' para o jogo ficar mais suave. Dá para mudar no menu de pausa.', 4000);
-  }
-}
 montarBussola();
 
 // o que o inimigo sabe do jogador
@@ -2467,7 +2449,6 @@ let ultimo = performance.now();
 function quadro(agora) {
   requestAnimationFrame(quadro);
   const dtReal = (agora - ultimo) / 1000; const dt = Math.min(0.05, dtReal); ultimo = agora;
-  conferirDesempenho(dt, dtReal);
   esconderCasasLonge(camera.position.x, camera.position.z, agora / 1000);
 
   lerControle(dt);

@@ -87,3 +87,13 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
 - Nível novo "Leve" (aparelho fraco): só o brilho, a cor e os raios, imagem menor, sombras menores e sem o reflexo do mar.
 - O jogo confere a velocidade o tempo todo: se ficar abaixo de uns 32 quadros por segundo por 3 segundos, desce um nível
   sozinho (até o Leve) e guarda no aparelho.
+
+## Sem opção de gráficos, sempre o melhor, e o jogo mais leve por dentro (28/12/2026)
+- Pedido do dono: não tem mais a opção de gráficos nem o ajuste automático. No computador o jogo usa o Alto; no
+  celular, todos os efeitos, como no mundo plano (iluminação global, foco, desfoque de movimento, reflexos, luz no ar,
+  raios, brilho e cor). Para testes, ?graficos=alto|medio|baixo|celular no endereço.
+- O peso saiu do mundo, não dos efeitos: o baú simplificado (103 mil para 10 mil triângulos, cada baú), o carro
+  realista (97 mil para 57 mil), as armas no chão sem sombra e só de perto (55 m), os coqueiros só perto da praia,
+  as pessoas só até 140 m, o lixo e as pedras das ruas só até 130 m, a grade do chão da cidade de 2 m, e a sombra
+  de longe só com as coisas grandes e paradas (chão, casas, prédios). Na praça: de uns 6 milhões para uns 3,9 milhões
+  de triângulos por quadro.
