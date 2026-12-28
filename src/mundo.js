@@ -1,7 +1,7 @@
 // O mundo de teste: um chão plano no meio (onde se joga), colinas em volta e montanhas no fundo.
-// - plano: até uns 70 m do começo (centro do mapa);
-// - colinas: de 70 a 210 m, morros baixos e redondos (até uns 14 m), dá para subir andando;
-// - montanhas: depois de uns 230 m, sobem até 120 a 190 m, com cristas e vales.
+// - plano: até uns 115 m do começo (centro do mapa), onde fica a cidade destruída;
+// - colinas: de 115 a 260 m, morros baixos e redondos (até uns 14 m), dá para subir andando;
+// - montanhas: depois de uns 285 m, sobem até 120 a 190 m, com cristas e vales.
 // O chão é uma grade de triângulos de 3 km x 3 km (um a cada 10 m). A física usa a MESMA conta dos
 // triângulos (altura()), então os pés ficam sempre em cima do chão que aparece.
 // A cor: a terra seca do deserto no plano e nas colinas; nas encostas íngremes e no alto, a rocha
@@ -15,7 +15,7 @@ export const malhasSolidas = [];  // para a câmera não entrar nas paredes
 export const lugaresCaixas = [];  // onde ficariam caixas de itens (nenhuma por enquanto)
 
 const TAM = 3000, CEL = 10, N = TAM / CEL; // 300 x 300 quadradinhos
-const PLANO = 70, COLINAS_FIM = 210, MONTANHAS = 230;
+const PLANO = 115, COLINAS_FIM = 260, MONTANHAS = 285; // a cidade fica no plano do meio
 
 // ---- ruído (sempre igual: o mundo é o mesmo toda vez)
 function hash(i, j) { let h = (i * 374761393 + j * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; }

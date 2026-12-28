@@ -16,3 +16,8 @@ o canhão de treino, os postes e a placa de neon, as caixas de itens e as pedras
 O mundo ficou só com o personagem, as coisas dele (pistola, granadas, paraquedas e as roupas de guerreiro),
 os movimentos e todos os efeitos de luz e de câmera. O chão é plano no meio, com colinas em volta e montanhas
 no fundo (src/mundo.js), e só o capim espalhado.
+
+## A cidade destruída (desde 28/12/2026, a pedido do dono)
+No meio do mapa: 4 prédios em ruínas (o prédio do Bento e 3 cópias com outra altura, outra cor de tijolo e outros
+móveis, coisas soltas e destroços) e 9 casas destruídas feitas pelo código (src/casas.js), cada uma diferente.
+As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e CASAS).

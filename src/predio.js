@@ -15,25 +15,69 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const PREDIO = { x: 0, z: 46, largura: 18, fundo: 12, andar: 3.2, andares: 5, parede: 0.35, laje: 0.25 };
 
 // números "aleatórios" sempre iguais (o prédio fica igual toda vez que o jogo abre)
-function sorteio(semente) { let s = semente; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
+export function sorteio(semente) { let s = semente; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 
-export function criarPredio(cena, solidos, malhasSolidas) {
-  const P = PREDIO, H = P.andar, E = P.parede, L = P.laje, N = P.andares;
+// as imagens e os móveis são carregados uma vez só, e todos os prédios (e as casas) usam os mesmos
+const cacheTex = new Map();
+let cacheEntulho = null;
+export function carregarEntulho() {
+  if (!cacheEntulho) cacheEntulho = new GLTFLoader().loadAsync('modelos/predio/entulho.glb');
+  return cacheEntulho;
+}
+// as coisas leves (as mesmas versões leves do lixo espalhado, modelos/espalhados/lixo.glb: 5 a 70 vezes menos
+// triângulos), com os materiais (as fotos) das coisas do prédio. Os prédios novos e as casas usam estas, e deixam de
+// fora os móveis muito pesados (para a cidade caber no celular).
+let cacheModelos = null;
+export const PESADOS = ['old_bed_frame', 'drawer_cabinet', 'plastic_crate_01', 'WoodenChair_01', 'metal_trash_can', 'metal_jerrycan'];
+export function carregarModelos() {
+  if (!cacheModelos) {
+    cacheModelos = Promise.all([carregarEntulho(), new GLTFLoader().loadAsync('modelos/espalhados/lixo.glb').catch(() => null)]).then(([a, b]) => {
+      const raiz = a.scene.getObjectByName('entulho') || a.scene, modelos = {}, mats = new Map(), leves = {};
+      for (const n of raiz.children) { modelos[n.name] = n; n.traverse((m) => { if (m.isMesh) for (const x of [].concat(m.material)) mats.set(x.name, x); }); }
+      if (b) for (const nome of ['trashbag', 'cardboard_box_01', 'old_tyre', 'television_02', 'SchoolChair_01']) {
+        const o = b.scene.getObjectByName(nome); if (!o) continue;
+        b.scene.updateMatrixWorld(true);
+        const escala = new THREE.Vector3(); o.matrixWorld.decompose(new THREE.Vector3(), new THREE.Quaternion(), escala);
+        const c = o.clone(true); c.position.set(0, 0, 0); c.rotation.set(0, 0, 0); c.scale.copy(escala);
+        // as fotos (os materiais) são as das coisas do prédio, achadas pelo nome
+        c.traverse((m) => { if (m.isMesh) m.material = Array.isArray(m.material) ? m.material.map((x) => mats.get(x.name) || x) : (mats.get(m.material.name) || m.material); });
+        leves[nome] = c;
+      }
+      return { modelos, leves };
+    });
+  }
+  return cacheModelos;
+}
+export function texturaRuina(arq, cor) {
+  if (!cacheTex.has(arq)) {
+    const t = new THREE.TextureLoader().load('modelos/predio/' + arq);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+    t.colorSpace = cor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    cacheTex.set(arq, t);
+  }
+  return cacheTex.get(arq);
+}
+
+/**
+ * Um prédio em ruínas. Opções (para fazer vários prédios diferentes na cidade):
+ * x, z: onde fica o meio dele; andares: de 4 a 6; semente: o número dos sorteios (tons, destroços, móveis e
+ * coisas soltas, cada prédio com os seus); tom: a cor por cima do tijolo de fora; luzes: quantas luzes fracas
+ * lá dentro (0 a 5).
+ */
+export function criarPredio(cena, solidos, malhasSolidas, op = {}) {
+  const P = { ...PREDIO, x: op.x ?? PREDIO.x, z: op.z ?? PREDIO.z, andares: Math.min(6, Math.max(4, op.andares ?? PREDIO.andares)) };
+  const H = P.andar, E = P.parede, L = P.laje, N = P.andares;
+  const semente = op.semente ?? 4242, diferente = semente !== 4242;
+  const rv = sorteio(semente * 7 + 13); // os sorteios do que muda de um prédio para o outro
   const X0 = P.x - P.largura / 2, X1 = P.x + P.largura / 2, Z0 = P.z - P.fundo / 2, Z1 = P.z + P.fundo / 2;
   const xi0 = X0 + E / 2, xi1 = X1 - E / 2, zi0 = Z0 + E / 2, zi1 = Z1 - E / 2;
   const TOPO = N * H + 0.9;                               // altura da mureta do telhado
   const grupo = new THREE.Group(); grupo.name = 'predio'; cena.add(grupo);
   const malhas = [];
-  const rnd = sorteio(4242);
+  const rnd = sorteio(semente);
 
   // ---------------------------------------------------------------- materiais (cor 1024, relevo 512)
-  const carregador = new THREE.TextureLoader();
-  const tex = (arq, cor) => {
-    const t = carregador.load('modelos/predio/' + arq);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
-    t.colorSpace = cor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    return t;
-  };
+  const tex = texturaRuina;
   const material = (nome, metros, extra = {}) => {
     const mt = new THREE.MeshStandardMaterial({ map: tex(nome + '-cor.jpg', true), normalMap: tex(nome + '-relevo.jpg'), roughness: 0.93, metalness: 0, vertexColors: true, ...extra });
     mt.userData.metros = metros; // o tamanho de verdade da foto, para a textura não esticar
@@ -47,7 +91,7 @@ export function criarPredio(cena, solidos, malhasSolidas) {
     entulho: material('entulho', 2),
   };
   M.entulho.normalScale = new THREE.Vector2(1.2, 1.2); M.entulho.color.setHex(0x9c9284);
-  M.fora.color.setHex(0xd9cfc6);
+  M.fora.color.setHex(op.tom ?? 0xd9cfc6);
   const LAJE = [M.teto, M.teto, M.chao, M.teto, M.teto, M.teto]; // em cima o piso, nos outros lados o concreto
 
   // caixa com a textura no tamanho certo: cada face recebe coordenadas pelo mundo (lados: +x, -x, +y, -y, +z, -z).
@@ -429,6 +473,7 @@ export function criarPredio(cena, solidos, malhasSolidas) {
 
   // ---------------------------------------------------------------- entulho
   function monte(cx, cy, cz, rx, rz, alto, semente, fisica = true) {
+    if (diferente) { const f = 0.7 + rv() * 0.6; rx *= f; rz *= 0.7 + rv() * 0.6; alto *= 0.7 + rv() * 0.6; semente += Math.floor(rv() * 1000); }
     const r2 = sorteio(semente), s1 = r2() * 9, s2 = r2() * 9, s3 = r2() * 9;
     const g = new THREE.SphereGeometry(1, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2);
     const p = g.attributes.position, uv = g.attributes.uv;
@@ -717,14 +762,33 @@ export function criarPredio(cena, solidos, malhasSolidas) {
     television_02: 'Televisão velha', metal_trash_can: 'Lata de lixo', SchoolChair_01: 'Cadeira da escola', WoodenChair_01: 'Cadeira de madeira',
   };
   const TOMBO = { 'em pé': [0, 0], deitado: [0, Math.PI / 2], virado: [Math.PI, 0], costas: [-Math.PI / 2, 0], frente: [Math.PI / 2, 0] };
+  // cada prédio com os seus móveis e coisas: os lugares, os giros e os tombos mudam, umas coisas somem,
+  // as coisas soltas trocam de tipo, e entram umas a mais em lugares sorteados
+  function coisasDoPredio() {
+    if (!diferente) return COISAS;
+    const SOLTAS = ['trashbag', 'cardboard_box_01', 'old_tyre', 'television_02', 'SchoolChair_01'], JEITOS = Object.keys(TOMBO);
+    const LEVES = ['Sofa_01', 'metal_office_desk', 'SchoolDesk_01'];
+    const dentroX = P.largura / 2 - 1.0, dentroZ = P.fundo / 2 - 1.0;
+    const preso = (v, m) => Math.max(-m, Math.min(m, v));
+    const lista = [];
+    for (const [nome, dx, dz, k, giro, tombo, solida] of COISAS) {
+      if (k >= N || rv() < 0.22) continue;
+      const n = solida ? (PESADOS.includes(nome) ? LEVES[Math.floor(rv() * LEVES.length)] : nome) : SOLTAS[Math.floor(rv() * SOLTAS.length)];
+      lista.push([n, preso(dx + (rv() - 0.5) * 2.4, dentroX), preso(dz + (rv() - 0.5) * 2.4, dentroZ), k, rv() * Math.PI * 2,
+        solida ? tombo : JEITOS[Math.floor(rv() * JEITOS.length)], solida]);
+    }
+    const extras = 3 + Math.floor(rv() * 4);
+    for (let i = 0; i < extras; i++) {
+      lista.push([SOLTAS[Math.floor(rv() * SOLTAS.length)], (rv() * 2 - 1) * dentroX, (rv() * 2 - 1) * dentroZ, Math.floor(rv() * Math.min(4, N)),
+        rv() * Math.PI * 2, JEITOS[Math.floor(rv() * JEITOS.length)], false]);
+    }
+    return lista;
+  }
   const pegaveis = []; // as coisas que dá para pegar (ficam aqui depois de carregar)
   function carregar() {
-    return new GLTFLoader().loadAsync('modelos/predio/entulho.glb').then((gltf) => {
-      const modelos = {};
-      const raiz = gltf.scene.getObjectByName('entulho') || gltf.scene;
-      for (const n of raiz.children) modelos[n.name] = n;
-      for (const [nome, dx, dz, k, giro, tombo, solida] of COISAS) {
-        const base = modelos[nome]; if (!base) continue;
+    return carregarModelos().then(({ modelos, leves }) => {
+      for (const [nome, dx, dz, k, giro, tombo, solida] of coisasDoPredio()) {
+        const base = (diferente && leves[nome]) || modelos[nome]; if (!base) continue;
         const x = P.x + dx, z = P.z + dz;
         if (k > 0 && !existe(k, x, z)) continue;
         const o = base.clone(true);
@@ -746,8 +810,9 @@ export function criarPredio(cena, solidos, malhasSolidas) {
   }
 
   // luz fraca lá dentro (o sol entra pelas janelas e pelos buracos; isto só tira o preto total)
-  { const l = new THREE.PointLight(0xffd9b0, 4, 10, 2); l.position.set(A.x0 + 3.5, 2.4, P.z + 2.5); grupo.add(l); }
-  for (let k = 0; k <= ULTIMO; k++) {
+  const luzes = op.luzes ?? 5;
+  if (luzes > 0) { const l = new THREE.PointLight(0xffd9b0, 4, 10, 2); l.position.set(A.x0 + 3.5, 2.4, P.z + 2.5); grupo.add(l); }
+  for (let k = 0; k <= Math.min(ULTIMO, luzes - 2); k++) {
     const l = new THREE.PointLight(0xffd9b0, 5, 12, 2); l.position.set(P.x - 2 + (k % 2) * 4, k * H + 2.5, P.z - 1); grupo.add(l);
   }
 

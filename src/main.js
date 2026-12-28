@@ -12,6 +12,8 @@ import { criarParaquedas, desenharParaquedas } from './paraquedas.js';
 import { criarParticulas } from './particulas.js';
 import { criarAmbiente } from './ambiente.js';
 import { criarEspalhados } from './espalhados.js';
+import { criarPredio } from './predio.js';
+import { criarCasa } from './casas.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -85,14 +87,42 @@ const arena = { ANDAR: 4, torres: [], escadas: [], malhas: [], dentro: () => fal
 const colina = { escadas: [], malhas: [], altura: mundo.altura, inclinacao: mundo.inclinacao };
 const lago = { agua: null, superficie: -1000, altura: () => -1000, naAgua: () => false, paraFora: () => ({ x: 0, z: 0 }) };
 const portas = { portas: [], malhas: [], mexer() {}, atualizar() {}, reiniciar() {} };
-const predio = { pegaveis: [], malhas: [], materiais: {}, centro: new THREE.Vector3(), carregar: () => Promise.resolve({}) };
 const ninguem = () => ({ acertaveis: [], acertar: () => null, atualizar() {}, carregar: () => Promise.resolve(), reiniciar() {}, explosao: () => false, batalha: false, carregado: false, vida: 0 });
 // partículas na placa de vídeo: poeira levada pelo vento e faíscas da granada (src/particulas.js)
 const particulas = criarParticulas(cena, { quantidade: matchMedia('(pointer: coarse)').matches ? 2000 : 4000 });
 // a altura do chão: o plano, as colinas e as montanhas
 const terreno = mundo.altura;
 const escadas = [];
-const modelosPredio = Promise.resolve({});
+// ---- A cidade destruída no meio do mapa (28/12/2026): 4 prédios (o prédio do Bento, cada um com outra altura,
+// outra cor e outros móveis, coisas soltas e destroços) e 9 casas destruídas (src/casas.js), cada uma diferente.
+// Em volta do começo fica uma praça vazia.
+const PREDIOS = [
+  { x: 0, z: -45, andares: 5, semente: 4242 },                     // o prédio do Bento, igual ao de antes
+  { x: -48, z: 2, andares: 4, semente: 101, tom: 0xc4b2a2 },
+  { x: 48, z: -10, andares: 6, semente: 202, tom: 0xe2d8cc },
+  { x: 20, z: 54, andares: 4, semente: 303, tom: 0xb8a696 },
+];
+const CASAS = [
+  { x: -22, z: -22, semente: 11, porta: '+z' }, { x: 22, z: -24, semente: 12, porta: '+z' }, { x: -26, z: 32, semente: 13, porta: '-z' },
+  { x: -8, z: 38, semente: 14, porta: '-z' }, { x: -52, z: -36, semente: 15, porta: '+x' }, { x: 50, z: 28, semente: 16, porta: '-x' },
+  { x: -56, z: 40, semente: 17, porta: '+x' }, { x: 56, z: -46, semente: 18, porta: '-x' }, { x: -20, z: 64, semente: 19, porta: '-z' },
+];
+const predio = { pegaveis: [], malhas: [], retangulos: [] }; // tudo da cidade junto: as coisas para pegar e as paredes
+const cargas = [];
+for (const op of PREDIOS) {
+  // uma luz fraca lá dentro em cada prédio (luz demais pesa no celular)
+  const p = criarPredio(cena, solidos, malhasSolidas, { ...op, luzes: 1 });
+  predio.malhas.push(...p.malhas);
+  predio.retangulos.push({ x0: op.x - 19, x1: op.x + 19, z0: op.z - 9, z1: op.z + 12 });
+  cargas.push(p.carregar().then(() => predio.pegaveis.push(...p.pegaveis)).catch(() => {}));
+}
+for (const op of CASAS) {
+  const c = criarCasa(cena, solidos, malhasSolidas, op);
+  predio.malhas.push(...c.malhas); predio.retangulos.push(c.retangulo);
+  cargas.push(c.carregar().then(() => predio.pegaveis.push(...c.pegaveis)).catch(() => {}));
+}
+const modelosPredio = Promise.all(cargas);
+modelosPredio.then(() => registrarPegaveis());
 const chaoCarros = terreno;
 const carros = [];
 let carro = null;   // o carro que está sendo dirigido (nenhum no mundo limpo)
@@ -104,13 +134,14 @@ const cabeca = new THREE.Vector3();
 const inimigo = ninguem();
 const soldado = ninguem();
 const placar = { voce: 0, inimigo: 0 };
-// a bala para no chão (nas colinas e nas montanhas)
-const acertaveis = [mundo.chao];
+// a bala para no chão (nas colinas e nas montanhas) e nas paredes da cidade
+const acertaveis = [mundo.chao, ...predio.malhas];
 // só o capim continua espalhado pelo chão (com instanciamento); as pedras, as plantas e o lixo saíram.
 // Nada de capim no alto nem nas encostas íngremes.
 const espalhados = (() => {
   const livre = (x, z) => {
     if (Math.hypot(x, z - 5) < 7) return false; // o começo
+    for (const r of predio.retangulos) if (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) return false; // nada de capim dentro das casas e dos prédios
     const h = terreno(x, z), { gx, gz } = mundo.inclinacao(x, z);
     return h < 30 && Math.hypot(gx, gz) < 0.45;
   };
@@ -2087,4 +2118,4 @@ function quadro(agora) {
 requestAnimationFrame(quadro);
 
 // para testes automáticos
-window.__ermo = { gfx, particulas, pocas, ambiente, portas, espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, tomarDano, mundo, terreno, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };
+window.__ermo = { gfx, cena, particulas, pocas, ambiente, portas, espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, tomarDano, mundo, terreno, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };
