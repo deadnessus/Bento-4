@@ -203,7 +203,7 @@ const blocosCasas = [];
         return g;
       }));
       if (!geo) continue;
-      const junto = new THREE.Mesh(geo, mat); junto.castShadow = true; junto.receiveShadow = true;
+      const junto = new THREE.Mesh(geo, mat); junto.castShadow = true; junto.receiveShadow = true; junto.userData.bloco = true;
       bloco.add(junto); predio.malhas.push(junto);
       if (lista.some((m) => solidasAntes.has(m))) malhasSolidas.push(junto);
     }
@@ -406,9 +406,20 @@ const gente = criarGente(cena, {
 // só o capim continua espalhado pelo chão (com instanciamento); as pedras, as plantas e o lixo saíram.
 // Nada de capim no alto nem nas encostas íngremes.
 const espalhados = (() => {
+  // os retângulos das casas numa grade de 32 m (são centenas: conferir todos para cada tufo de capim travava)
+  let gradeRet = null, nRet = -1;
+  const retangulosEm = (x, z) => {
+    if (nRet !== predio.retangulos.length) {
+      nRet = predio.retangulos.length; gradeRet = new Map();
+      for (const r of predio.retangulos) for (let i = Math.floor(r.x0 / 32); i <= Math.floor(r.x1 / 32); i++) for (let j = Math.floor(r.z0 / 32); j <= Math.floor(r.z1 / 32); j++) {
+        const k = i * 100003 + j; if (!gradeRet.has(k)) gradeRet.set(k, []); gradeRet.get(k).push(r);
+      }
+    }
+    return gradeRet.get(Math.floor(x / 32) * 100003 + Math.floor(z / 32)) || [];
+  };
   const livre = (x, z, folga, naRua = false) => {
     if (Math.hypot(x, z - 10) < 3) return false; // o começo
-    for (const r of predio.retangulos) if (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) return false; // nada dentro das casas, dos prédios e das barracas
+    for (const r of retangulosEm(x, z)) if (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) return false; // nada dentro das casas, dos prédios e das barracas
     if (naRua) return Math.hypot(x, z) > 9.5 || Math.hypot(x, z) < 6.5; // o lixo da rua (não no caminho da roda dos soldados)
     if (planta.naRua(x, z)) return false; // capim não nasce no asfalto
     const h = terreno(x, z), { gx, gz } = mundo.inclinacao(x, z);
@@ -1976,8 +1987,23 @@ function atualizarCamera(dt) {
     // não deixa a câmera entrar nas paredes
     const dir = alvo.clone().sub(pivo); const len = dir.length(); dir.normalize();
     raycaster.set(pivo, dir); raycaster.far = len + 0.2;
-    const hit = raycaster.intersectObjects(malhasSolidas, false)[0];
-    if (hit) alvo = pivo.clone().addScaledVector(dir, Math.max(0.3, hit.distance - 0.25));
+    // as paredes das casas (os blocos juntados) são conferidas pelas caixas de batida perto, que é bem mais rápido
+    // que olhar cada triângulo (desde 28/12/2026: travava)
+    // as outras paredes: só as que estão perto (a lista é refeita quando o jogador anda 6 m)
+    if (!malhasCamera || malhasSolidas.length !== malhasCamera.n || Math.hypot(pivo.x - malhasCamera.x, pivo.z - malhasCamera.z) > 6) {
+      const esf = new THREE.Sphere();
+      malhasCamera = { n: malhasSolidas.length, x: pivo.x, z: pivo.z, lista: malhasSolidas.filter((m) => {
+        if (m.userData.bloco || m.isInstancedMesh) return false; // as coisas espalhadas têm caixa de batida
+        if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+        esf.copy(m.geometry.boundingSphere).applyMatrix4(m.matrixWorld);
+        return esf.center.distanceTo(pivo) < esf.radius + 12;
+      }) };
+    }
+    const hit = raycaster.intersectObjects(malhasCamera.lista, false)[0];
+    let dHit = hit ? hit.distance : Infinity;
+    const tCaixa = raioNasCaixas(pivo, dir, len + 0.2);
+    if (tCaixa < dHit) dHit = tCaixa;
+    if (dHit < Infinity) alvo = pivo.clone().addScaledVector(dir, Math.max(0.3, dHit - 0.25));
     // nunca dentro do chão (das colinas e das montanhas): uns pontos no caminho do pivô até a câmera
     for (let k = 1; k <= 4; k++) { const q = pivo.clone().lerp(alvo, k / 4), ch = terreno(q.x, q.z) + 0.3; if (q.y < ch) { alvo.y += ch - q.y; } }
     if (alvo.y < terreno(alvo.x, alvo.z) + 0.3) alvo.y = terreno(alvo.x, alvo.z) + 0.3;
@@ -1991,6 +2017,26 @@ function atualizarCamera(dt) {
 
 // ---------------------------------------------------------------- Animação do boneco
 // ponto lá na frente para onde a mira (centro da tela) aponta; braços e arma apontam para ele
+// raio contra as caixas de batida perto (a lista é refeita quando o jogador anda 6 m)
+let malhasCamera = null, caixasPerto = [], caixasX = 1e9, caixasZ = 1e9;
+function raioNasCaixas(o, d, far) {
+  if (Math.hypot(o.x - caixasX, o.z - caixasZ) > 6) {
+    caixasX = o.x; caixasZ = o.z;
+    caixasPerto = solidos.filter((s) => s.max.x > o.x - 16 && s.min.x < o.x + 16 && s.max.z > o.z - 16 && s.min.z < o.z + 16 && s.max.y - s.min.y > 1.2);
+  }
+  let melhor = Infinity;
+  for (const s of caixasPerto) {
+    let t0 = 0, t1 = far, ok = true;
+    for (const e of ['x', 'y', 'z']) {
+      if (Math.abs(d[e]) < 1e-9) { if (o[e] < s.min[e] || o[e] > s.max[e]) { ok = false; break; } continue; }
+      let a = (s.min[e] - o[e]) / d[e], b = (s.max[e] - o[e]) / d[e];
+      if (a > b) { const t = a; a = b; b = t; }
+      t0 = Math.max(t0, a); t1 = Math.min(t1, b); if (t0 > t1) { ok = false; break; }
+    }
+    if (ok && t0 > 0.05 && t0 < melhor) melhor = t0; // a caixa em que o pivô já está dentro não conta
+  }
+  return melhor;
+}
 function pontoDaMira() {
   const f = new THREE.Vector3(-Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), -Math.cos(cam.yaw) * Math.cos(cam.pitch));
   const olho = cam.pivo ? cam.pivo.clone() : jog.pos.clone().setY(jog.pos.y + 1.6);

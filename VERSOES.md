@@ -97,3 +97,13 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
   as pessoas só até 140 m, o lixo e as pedras das ruas só até 130 m, a grade do chão da cidade de 2 m, e a sombra
   de longe só com as coisas grandes e paradas (chão, casas, prédios). Na praça: de uns 6 milhões para uns 3,9 milhões
   de triângulos por quadro.
+
+## O travamento de verdade: o processador (28/12/2026)
+- Medindo o jogo sem desenhar nada, cada quadro gastava uns 58 ms só de JavaScript (o celular trava com isso).
+  O maior peso (65%): os 14 carros parados conferiam, a cada quadro, cada caixa de batida da cidade inteira.
+  Agora carro parado e sem motorista não confere nada, e o carro andando só olha as caixas a até 30 m dele.
+- A câmera (para não entrar nas paredes) conferia cada triângulo das paredes juntadas: agora usa as caixas de batida
+  perto e só as paredes a menos de 12 m.
+- O capim de perto, quando o jogador muda de quadradinho, conferia as centenas de casas para cada tufo: agora usa uma
+  grade de 32 m.
+- Resultado medido aqui: de uns 58 ms para uns 19 ms de JavaScript por quadro.

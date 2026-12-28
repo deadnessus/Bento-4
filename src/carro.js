@@ -137,10 +137,20 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
   solidos.push(c.solido);
   const frente = () => new THREE.Vector3(Math.sin(c.ang), 0, Math.cos(c.ang));
   const esquerda = () => new THREE.Vector3(Math.cos(c.ang), 0, -Math.sin(c.ang));
+  // as caixas de batida perto do carro (a cidade tem milhares: conferir todas a cada quadro travava o jogo).
+  // A lista é refeita quando o carro anda 12 m ou a cada meio segundo.
+  let pertos = [], pertoX = 1e9, pertoZ = 1e9, pertoT = 0;
+  function atualizarPertos() {
+    const agora = performance.now();
+    if (Math.hypot(c.pos.x - pertoX, c.pos.z - pertoZ) < 12 && agora - pertoT < 500) return;
+    pertoX = c.pos.x; pertoZ = c.pos.z; pertoT = agora;
+    const R = 30;
+    pertos = solidos.filter((s) => s !== c.solido && s.max.x > c.pos.x - R && s.min.x < c.pos.x + R && s.max.z > c.pos.z - R && s.min.z < c.pos.z + R);
+  }
   // chão embaixo de um ponto (o terreno e as caixas baixas o suficiente para subir)
   const chaoEm = (x, z, y) => {
     let h = chao(x, z);
-    for (const s of solidos) {
+    for (const s of pertos) {
       if (s === c.solido) continue;
       if (x < s.min.x || x > s.max.x || z < s.min.z || z > s.max.z) continue;
       if (s.max.y <= y + 0.5 && s.max.y > h) h = s.max.y;
@@ -154,7 +164,7 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
       const cx = p.x + f.x * k, cz = p.z + f.z * k;
       // parede do terreno (o lado do escorregador): o chão sobe de uma vez; ladeira sobe aos poucos e passa
       if (chao(cx, cz) - chao(antes.x + f.x * k, antes.z + f.z * k) > 0.45) return true;
-      for (const s of solidos) {
+      for (const s of pertos) {
         if (s === c.solido || s.max.y <= y + 0.5 || s.min.y >= y + C.alto - 0.1) continue;
         const dentro = (x, z) => {
           const qx = Math.max(s.min.x, Math.min(x, s.max.x)), qz = Math.max(s.min.z, Math.min(z, s.max.z));
@@ -181,6 +191,9 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
   function atualizar(dt, controle) {
     if (C.barco) return atualizarBarco(dt, controle);
     const r = {};
+    // carro parado, sem motorista e no chão: nada muda (não precisa conferir chão nem batidas)
+    if (!c.motorista && c.vel === 0 && c.noChao && c.parado) return r;
+    atualizarPertos();
     const a = c.motorista && !c.quebrado ? controle.acel : 0; // quebrado, o motor não funciona
     const velMax = C.velMax * (0.35 + 0.65 * c.vida / 100);    // amassado, anda menos
     const v = c.vel;
@@ -237,6 +250,7 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
     c.janela += ((c.janelaAberta ? 1 : 0) - c.janela) * Math.min(1, dt * 6);
     for (const j of janelas) j.o.position.copy(j.p0).addScaledVector(j.d, c.janela);
     atualizarSolido();
+    c.parado = !c.motorista && c.vel === 0 && c.noChao && Math.abs(c.vy) < 1e-6;
     return r;
   }
   // ---- o barco: boia na água, o motor empurra e vira com o volante; bate na beirada do lago
@@ -354,7 +368,7 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
     reiniciar(p) {
       c.vida = 100; c.quebrado = false; c.acabouDeQuebrar = false;
       for (const f of fumacas) { f.m.parent.remove(f.m); f.m.material.dispose(); } fumacas.length = 0;
-      c.pos.set(p.x, 0, p.z); c.ang = p.ang || 0; c.vel = 0; c.vy = 0; c.curva = 0; c.giro = 0; c.noChao = true; c.motorista = false;
+      c.pos.set(p.x, 0, p.z); c.ang = p.ang || 0; c.vel = 0; c.vy = 0; c.curva = 0; c.giro = 0; c.noChao = true; c.motorista = false; c.parado = false; pertoX = 1e9;
       grupo.rotation.set(0, c.ang, 0); atualizar(0, { acel: 0, virar: 0 });
     },
     get velocidade() { return c.vel; },
