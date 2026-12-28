@@ -9,7 +9,7 @@ import { GLTFLoader } from '../vendor/three-extras.min.js';
 function sorteio(semente) { let s = semente >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 
 /** Põe os coqueiros na areia da praia (onde o chão fica entre 0,6 m e 5 m de altura, além de raioMin). */
-export function criarPraia(cena, { altura, raioMin = 600, raioMax = 1000, quantidade = 320 }) {
+export function criarPraia(cena, { altura, raioMin = 600, raioMax = 1000, quantidade = 320, solidos = null }) {
   const rnd = sorteio(9137);
   // os lugares: em cada direção, procura a areia andando para fora; os coqueiros ficam em grupinhos
   const lugares = [];
@@ -26,6 +26,8 @@ export function criarPraia(cena, { altura, raioMin = 600, raioMax = 1000, quanti
       lugares.push({ x, z, y: h, a: b, esc: 2.1 + rnd() * 0.9, giro: rnd() * Math.PI * 2, inclina: 0.05 + rnd() * 0.12, tipo: Math.floor(rnd() * 4) });
     }
   }
+  // o pé de cada coqueiro é sólido: não dá para atravessar o tronco (28/12/2026)
+  if (solidos) for (const l of lugares) solidos.push({ min: new THREE.Vector3(l.x - 0.2, l.y - 0.3, l.z - 0.2), max: new THREE.Vector3(l.x + 0.2, l.y + 3.2, l.z + 0.2) });
   const grupo = new THREE.Group(); grupo.name = 'coqueiros'; cena.add(grupo);
   const carregador = new GLTFLoader();
   Promise.all([1, 2, 3, 4].map((i) => carregador.loadAsync('modelos/praia/coqueiro-' + i + '.glb'))).then((modelos) => {

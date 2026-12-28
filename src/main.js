@@ -114,7 +114,7 @@ const particulas = criarParticulas(cena, { quantidade: matchMedia('(pointer: coa
 // a altura do chão: o plano, as colinas e as montanhas
 const terreno = mundo.altura;
 // a praia além das montanhas, com os coqueiros (o mar é feito em src/mundo.js)
-const praia = criarPraia(cena, { altura: mundo.altura, quantidade: matchMedia('(pointer: coarse)').matches ? 180 : 320 });
+const praia = criarPraia(cena, { altura: mundo.altura, solidos, quantidade: matchMedia('(pointer: coarse)').matches ? 180 : 320 });
 const escadas = [];
 // ---- A cidade destruída no meio do mapa (28/12/2026): 4 prédios (o prédio do Bento, cada um com outra altura,
 // outra cor e outros móveis, coisas soltas e destroços) e 9 casas destruídas (src/casas.js), cada uma diferente.
@@ -962,7 +962,7 @@ function trocarCamera() {
 const ALTURA_MIN_PARAQUEDAS = 1.5;
 function alturaDoChao() {
   const p = jog.pos, r = FIS.raio * 0.9; let chaoY = Math.min(terreno(p.x, p.z), p.y);
-  for (const s of solidos) if (sobrepoeXZ(p, s, r) && s.max.y <= p.y + 0.01 && s.max.y > chaoY) chaoY = s.max.y;
+  for (const s of pertoDoJogador()) if (sobrepoeXZ(p, s, r) && s.max.y <= p.y + 0.01 && s.max.y > chaoY) chaoY = s.max.y;
   return p.y - chaoY;
 }
 function podeAbrirParaquedas() {
@@ -1401,7 +1401,7 @@ function sobrepoeXZ(p, s, r) {
   return dx * dx + dz * dz < r * r;
 }
 function cabeTeto(altura) {
-  for (const s of solidos) if (sobrepoeXZ(jog.pos, s, FIS.raio * 0.95) && s.min.y > jog.pos.y + 0.05 && s.min.y < jog.pos.y + altura) return false;
+  for (const s of pertoDoJogador()) if (sobrepoeXZ(jog.pos, s, FIS.raio * 0.95) && s.min.y > jog.pos.y + 0.05 && s.min.y < jog.pos.y + altura) return false;
   return true;
 }
 
@@ -1757,7 +1757,7 @@ function sairDoCarro() {
   if (!jog.carro) return;
   carro.acertavel(true);
   const r = FIS.raio;
-  const livre = (p) => !solidos.some((s) => s !== carro.estado.solido && s.max.y > p.y + FIS.degrau && s.min.y < p.y + FIS.altura &&
+  const livre = (p) => !pertoDoJogador().some((s) => s !== carro.estado.solido && s.max.y > p.y + FIS.degrau && s.min.y < p.y + FIS.altura &&
     p.x + r > s.min.x && p.x - r < s.max.x && p.z + r > s.min.z && p.z - r < s.max.z);
   const p = carro.lugarDeSaida(livre);
   jog.carro = false; carro.estado.motorista = false;
@@ -1863,7 +1863,7 @@ function fisicaEscada(dt) {
 // as coisas que dá para pegar são empurradas quando você anda contra elas (e não atravessa mais);
 // se do outro lado tiver uma parede ou um móvel, elas não andam e você para nelas
 function cabeSemBater(b, mx, mz) {
-  for (const s of solidos) {
+  for (const s of pertoDoJogador()) {
     if (s.max.y <= b.min.y + 0.05 || s.min.y >= b.max.y - 0.02) continue; // o chão embaixo e o que está acima
     if (b.max.x + mx > s.min.x && b.min.x + mx < s.max.x && b.max.z + mz > s.min.z && b.min.z + mz < s.max.z) return false;
   }
@@ -1893,9 +1893,20 @@ function empurrarPegaveis() {
     }
   }
 }
+// as caixas de batida perto do jogador (são milhares no mundo; o jogador só confere as de até 14 m).
+// A lista é refeita quando ele anda 4 m, a cada 0,2 s (as portas e os carros mexem) ou quando a lista muda.
+let pertoLista = [], pertoX = 1e9, pertoZ = 1e9, pertoT = 0, pertoN = -1;
+function pertoDoJogador() {
+  const p = jog.pos, agora = performance.now();
+  if (Math.hypot(p.x - pertoX, p.z - pertoZ) > 4 || agora - pertoT > 200 || solidos.length !== pertoN) {
+    pertoX = p.x; pertoZ = p.z; pertoT = agora; pertoN = solidos.length;
+    pertoLista = solidos.filter((s) => s.max.x > p.x - 14 && s.min.x < p.x + 14 && s.max.z > p.z - 14 && s.min.z < p.z + 14);
+  }
+  return pertoLista;
+}
 function colisaoLateral() {
   const r = FIS.raio, p = jog.pos;
-  for (const s of solidos) {
+  for (const s of pertoDoJogador()) {
     // ignora o que está abaixo dos pés (ou é degrau baixo) e o que está acima da cabeça
     if (s.max.y <= p.y + FIS.degrau && jog.noChao) continue;
     if (s.max.y <= p.y + 0.02) continue;
@@ -1924,7 +1935,7 @@ function colisaoVertical() {
   let chaoY = 0, tetoY = Infinity, macio = false;
   const th = terreno(p.x, p.z);                       // chão da colina, do escorregador e do barranco do lago
   if (th <= p.y + FIS.degrau + 0.01) chaoY = th;
-  for (const s of solidos) {
+  for (const s of pertoDoJogador()) {
     if (!sobrepoeXZ(p, s, r)) continue;
     if (s.max.y <= p.y + FIS.degrau + 0.01 && s.max.y > chaoY) { chaoY = s.max.y; macio = !!s.macio; }
     else if (s.min.y >= p.y + 0.1 && s.min.y < tetoY) tetoY = s.min.y;
@@ -2584,4 +2595,4 @@ function quadro(agora) {
 requestAnimationFrame(quadro);
 
 // para testes automáticos
-window.__ermo = { gfx, fratura, CONTADORES, falarComContador, itensDaMao, postes, cabanas, praia, bau, baus, armasNoChao, pegarArma, abrirBau, usarChoque, gente, acamp, planta, falarComMedico, cena, particulas, pocas, ambiente, portas, espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, tomarDano, mundo, terreno, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };
+window.__ermo = { solidos, gfx, fratura, CONTADORES, falarComContador, itensDaMao, postes, cabanas, praia, bau, baus, armasNoChao, pegarArma, abrirBau, usarChoque, gente, acamp, planta, falarComMedico, cena, particulas, pocas, ambiente, portas, espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, tomarDano, mundo, terreno, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };

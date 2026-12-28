@@ -125,6 +125,15 @@ export function criarEspalhados(cena, { livre, altura, solidos, malhasSolidas, a
   const malhasRua = [], VE_RUA = 130;
   let ruaX = 1e9, ruaZ = 1e9;
   let camadas = []; // camada de perto
+  // o que dá para atravessar: só o capim, as plantinhas e as pedrinhas miúdas. O resto (lixo, destroços, pedras,
+  // tábuas, galhos, latas e galões) é sólido: o jogador para nele, ou sobe se for baixinho (28/12/2026)
+  const PASSA = new Set(['capim', 'planta', 'suculenta', 'pedrinha', 'rua-pedrinha', 'rua-planta']);
+  const bloqueia = (T) => T.solido || !PASSA.has(T.nome);
+  const caixaDe = (forma, m) => {
+    const b = forma.caixa.clone().applyMatrix4(m), mx = (b.max.x - b.min.x) * 0.12, mz = (b.max.z - b.min.z) * 0.12;
+    return { min: new THREE.Vector3(b.min.x + mx, b.min.y, b.min.z + mz), max: new THREE.Vector3(b.max.x - mx, b.max.y * 0.95 + b.min.y * 0.05, b.max.z - mz) };
+  };
+  let solidosPerto = []; // as caixas da camada de perto (trocadas quando ela é enchida de novo)
   let celAtual = '';
 
   const carregador = new GLTFLoader();
@@ -250,11 +259,8 @@ export function criarEspalhados(cena, { livre, altura, solidos, malhasSolidas, a
           grupo.add(m); r.push(m);
           if (T.solido) { malhasSolidas.push(m); acertaveis.push(m); }
         }
-        if (T.solido) for (const c of minhas) {
-          // a caixa de batida: um pouco menor que a coisa (para não bater no ar)
-          const b = forma.caixa.clone().applyMatrix4(c.m), mx = (b.max.x - b.min.x) * 0.12, mz = (b.max.z - b.min.z) * 0.12;
-          solidos.push({ min: new THREE.Vector3(b.min.x + mx, b.min.y, b.min.z + mz), max: new THREE.Vector3(b.max.x - mx, b.max.y * 0.95 + b.min.y * 0.05, b.max.z - mz) });
-        }
+        // a caixa de batida: um pouco menor que a coisa (para não bater no ar)
+        if (bloqueia(T)) for (const c of minhas) solidos.push(caixaDe(forma, c.m));
         info.total += minhas.length; info.contagem[T.nome] = (info.contagem[T.nome] || 0) + minhas.length;
       });
       return r;
@@ -319,6 +325,8 @@ export function criarEspalhados(cena, { livre, altura, solidos, malhasSolidas, a
       return { T, porForma, max };
     });
     camadas.encher = (cx, cz) => {
+      if (solidosPerto.length) { const tira = new Set(solidosPerto); const fica = solidos.filter((s) => !tira.has(s)); solidos.length = 0; solidos.push(...fica); }
+      solidosPerto = [];
       for (const c of camadas) {
         const T = c.T, cont = T.formas.map(() => 0);
         for (let i = -RAIO_CEL; i <= RAIO_CEL; i++) for (let j = -RAIO_CEL; j <= RAIO_CEL; j++) {
@@ -331,6 +339,7 @@ export function criarEspalhados(cena, { livre, altura, solidos, malhasSolidas, a
             if (cont[sd.f] >= c.max || !livre(x, z, 0.25)) continue;
             const mm = matriz(T, T.formas[sd.f], x, z, sd.tam, sd.r), cc = colorir(T, sd.r);
             for (const m of c.porForma[sd.f]) { m.setMatrixAt(cont[sd.f], mm); m.setColorAt(cont[sd.f], cc); }
+            if (bloqueia(T)) { const s = caixaDe(T.formas[sd.f], mm); solidos.push(s); solidosPerto.push(s); }
             cont[sd.f]++;
           }
         }

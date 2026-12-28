@@ -25,6 +25,11 @@ export function criarCabana(cena, solidos, malhasSolidas, { x, y, z, ang }) {
     return b;
   };
   g.updateMatrixWorld(true);
+  // os móveis: uma caixa de batida só (não dá para atravessar a mesa, a cama nem o fogão)
+  const movel = (lx, ly, lz, px, py, pz) => {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(lx, ly, lz)); b.position.set(px, py + ly / 2, pz); g.add(b); b.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(b); g.remove(b); solidos.push({ min: bb.min.clone(), max: bb.max.clone() });
+  };
   caixa(L, 0.12, F, 0, 0.06, 0, madeira, false);                          // o assoalho
   caixa(L, A, E, 0, A / 2, -F / 2, tabuas);                               // os fundos
   caixa(E, A, F, -L / 2, A / 2, 0, tabuas); caixa(E, A, F, L / 2, A / 2, 0, tabuas); // os lados
@@ -35,6 +40,7 @@ export function criarCabana(cena, solidos, malhasSolidas, { x, y, z, ang }) {
   const tel = caixa(L + 0.6, 0.06, F + 0.8, 0, A + 0.32, 0, chapa, false); tel.rotation.x = -0.14;
   // uma mesa e o lampião aceso em cima dela
   caixa(1.2, 0.06, 0.7, -L / 2 + 0.9, 0.78, -F / 2 + 0.6, madeira, false);
+  movel(1.2, 0.81, 0.7, -L / 2 + 0.9, 0, -F / 2 + 0.6);
   for (const [dx, dz] of [[-0.5, -0.28], [0.5, -0.28], [-0.5, 0.28], [0.5, 0.28]]) caixa(0.06, 0.76, 0.06, -L / 2 + 0.9 + dx, 0.38, -F / 2 + 0.6 + dz, madeira, false);
   const vidro = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.18, 12), new THREE.MeshStandardMaterial({ color: 0xffe0a0, emissive: 0xffb050, emissiveIntensity: 6 }));
   vidro.position.set(-L / 2 + 0.9, 0.92, -F / 2 + 0.6); g.add(vidro);
@@ -62,6 +68,10 @@ export function criarCabanaReal(cena, solidos, malhasSolidas, { x, y, z, ang }) 
   const L = 7, F = 6, BASE = 0.42, A = 2.7, E = 0.12, TOPO = BASE + A;
   const malhas = [];
   g.updateMatrixWorld(true);
+  const movel = (lx, ly, lz, px, py, pz) => {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(lx, ly, lz)); b.position.set(px, py + ly / 2, pz); g.add(b); b.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(b); g.remove(b); solidos.push({ min: bb.min.clone(), max: bb.max.clone() });
+  };
   const caixa = (lx, ly, lz, px, py, pz, m, solida = true, pai = g) => {
     const b = new THREE.Mesh(new THREE.BoxGeometry(lx, ly, lz), m);
     b.position.set(px, py, pz); b.castShadow = true; b.receiveShadow = true; pai.add(b); malhas.push(b);
@@ -158,6 +168,11 @@ export function criarCabanaReal(cena, solidos, malhasSolidas, { x, y, z, ang }) 
   for (const [dx, dz] of [[-0.55, -0.3], [0.55, -0.3], [-0.55, 0.3], [0.55, 0.3]]) caixa(0.06, 0.76, 0.06, -0.2 + dx, BASE + 0.38, -F / 2 + 0.65 + dz, madeira, false);
   for (const yy of [1.2, 1.7]) caixa(1.6, 0.04, 0.3, 0.9, BASE + yy, -F / 2 + 0.22, madeira, false);
   caixa(0.7, 0.75, 0.6, L / 2 - 0.5, BASE + 0.375, -0.8, ferro, false);
+  movel(0.95, 0.65, 2.0, -L / 2 + 0.6, BASE, -0.6);          // a cama
+  movel(1.3, 0.81, 0.75, -0.2, BASE, -F / 2 + 0.65);          // a mesa
+  movel(0.7, 0.75, 0.6, L / 2 - 0.5, BASE, -0.8);             // o fogão
+  movel(0.25, A, 0.25, L / 2 - 0.5, BASE, -0.95);             // o cano do fogão
+  movel(0.16, A - 0.25, 0.16, -(L / 2 - 0.3), BASE, F / 2 + 1.8); movel(0.16, A - 0.25, 0.16, L / 2 - 0.3, BASE, F / 2 + 1.8); // os esteios da varanda
   caixa(0.14, TOPO - BASE - 0.75 + 0.3, 0.14, L / 2 - 0.5, BASE + 0.75 + (A - 0.45) / 2, -0.95, ferro, false);
   const vidro = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.18, 12), new THREE.MeshStandardMaterial({ color: 0xffe0a0, emissive: 0xffb050, emissiveIntensity: 6 }));
   vidro.position.set(-0.6, BASE + 0.92, -F / 2 + 0.65); g.add(vidro);

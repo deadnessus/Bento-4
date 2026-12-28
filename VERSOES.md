@@ -117,3 +117,11 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
   Old Stone Wall. As 4 casas de antes ficaram iguais e nos mesmos lugares.
 - Cabana 5 (sudeste, uns 520 m, 26 m de altura): Lança-granadas e um baú. Cabana 6 (sul, uns 535 m, 24 m): Revólver
   e um baú. Ninguém conta onde elas ficam.
+
+## Nada se atravessa (28/12/2026)
+- Pedido do dono: o jogador não atravessa nada. O que dá para pegar (mão ou mochila) é empurrado, como antes; todo o
+  resto para o jogador: o lixo, os destroços de concreto, as pedras, as tábuas, os galhos, as latas e os galões das
+  ruas e do deserto (os baixinhos, ele sobe por cima, como um degrau), os pés dos coqueiros, os móveis das cabanas
+  (mesa, cama, fogão) e os esteios da varanda das cabanas novas. As paredes e as estruturas já eram sólidas.
+- Continuam passáveis só o capim, as plantinhas rasteiras e as pedrinhas miúdas do chão.
+- Para isso não pesar (são uns 27 mil caixas de batida no mundo), o jogador só confere as caixas a até 14 m dele.
