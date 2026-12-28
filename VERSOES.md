@@ -34,3 +34,10 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
 - O chão da cidade não é mais plano: dunas de areia, ondinhas e montes de entulho (src/mundo.js, definirRelevo).
 - Todos os carros são modelos pesquisados (6 do pacote Zuujis Cars, CC0, e o Car Concept).
 - Pistola, Re Gun e granada futuristas (Sci-Fi Essentials Kit de Quaternius, CC0).
+
+## Dead Sector 0: o mar, as pessoas que revidam, o baú e a abertura (28/12/2026)
+- O jogo se chama Dead Sector 0. A tela inicial tem só o título e o botão Começar.
+- A cena de abertura: o personagem acorda deitado, se levanta e pergunta "Onde eu estou? O que aconteceu?".
+- Além das montanhas: a praia com 320 coqueiros e o mar (dá para nadar). Uma passagem baixa nas montanhas, a leste.
+- Quem leva tiro entra em combate (60 de vida, tiro de 5); esbarrar numa pessoa derruba ela e tira um pouco de vida.
+- O baú numa casa sorteada (aparece na bússola, dourado) dá o aparelho de choque, com 3 usos por baú.

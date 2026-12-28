@@ -1,0 +1,56 @@
+// A praia além das montanhas (28/12/2026): coqueiros na areia, em toda a volta do mar. Os coqueiros são os
+// "Palm Tree" 1 a 4 do pacote "150 Lowpoly Nature Models" de Quaternius (licença CC0), em modelos/praia/,
+// aumentados para o tamanho de coqueiros de verdade (9 a 13 m) e um pouco tortos para o lado do mar.
+// Cada parte de cada coqueiro é desenhada com instanciamento (uma vez só para todos).
+import * as THREE from 'three';
+import { GLTFLoader } from '../vendor/three-extras.min.js';
+
+function sorteio(semente) { let s = semente >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+
+/** Põe os coqueiros na areia da praia (onde o chão fica entre 0,6 m e 5 m de altura, além de raioMin). */
+export function criarPraia(cena, { altura, raioMin = 600, raioMax = 1000, quantidade = 320 }) {
+  const rnd = sorteio(9137);
+  // os lugares: em cada direção, procura a areia andando para fora; os coqueiros ficam em grupinhos
+  const lugares = [];
+  for (let tent = 0; lugares.length < quantidade && tent < quantidade * 20; tent++) {
+    const a = rnd() * Math.PI * 2;
+    let rAreia = -1;
+    for (let r = raioMin; r < raioMax; r += 4) { const h = altura(Math.cos(a) * r, Math.sin(a) * r); if (h > 0.6 && h < 5) { rAreia = r; break; } }
+    if (rAreia < 0) continue;
+    const n = 1 + Math.floor(rnd() * 4);
+    for (let k = 0; k < n && lugares.length < quantidade; k++) {
+      const r = rAreia + rnd() * 45, b = a + (rnd() - 0.5) * 0.02;
+      const x = Math.cos(b) * r, z = Math.sin(b) * r, h = altura(x, z);
+      if (h < 0.6 || h > 5) continue;
+      lugares.push({ x, z, y: h, a: b, esc: 2.1 + rnd() * 0.9, giro: rnd() * Math.PI * 2, inclina: 0.05 + rnd() * 0.12, tipo: Math.floor(rnd() * 4) });
+    }
+  }
+  const grupo = new THREE.Group(); grupo.name = 'coqueiros'; cena.add(grupo);
+  const carregador = new GLTFLoader();
+  Promise.all([1, 2, 3, 4].map((i) => carregador.loadAsync('modelos/praia/coqueiro-' + i + '.glb'))).then((modelos) => {
+    modelos.forEach((g, tipo) => {
+      const meus = lugares.filter((l) => l.tipo === tipo);
+      if (!meus.length) return;
+      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+      g.scene.updateMatrixWorld(true);
+      g.scene.traverse((o) => {
+        if (!o.isMesh) return;
+        const mat = o.material.clone();
+        mat.roughness = o.name === 'Wood' ? 0.95 : 0.75; mat.metalness = 0;
+        if (o.name === 'Wood') mat.color.set(0x6e5c48); // o tronco cinza-amarronzado dos coqueiros de verdade
+        const inst = new THREE.InstancedMesh(o.geometry, mat, meus.length);
+        inst.castShadow = true; inst.receiveShadow = true;
+        meus.forEach((l, k) => {
+          // tomba um pouco para o lado do mar (para fora)
+          e.set(Math.sin(l.a) * -l.inclina, l.giro, Math.cos(l.a) * l.inclina, 'YXZ');
+          q.setFromEuler(e);
+          m.compose(new THREE.Vector3(l.x, l.y - 0.15, l.z), q, new THREE.Vector3(l.esc, l.esc, l.esc));
+          inst.setMatrixAt(k, m.multiply(o.matrixWorld));
+        });
+        inst.computeBoundingSphere();
+        grupo.add(inst);
+      });
+    });
+  }).catch(() => {});
+  return { grupo, lugares };
+}

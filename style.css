@@ -15,6 +15,7 @@ button:focus-visible, button.foco { outline: 3px solid #fff; outline-offset: 3px
 #bussola-faixa span { position: absolute; top: 4px; transform: translateX(-50%); font-weight: 700; font-size: 15px; }
 #bussola-faixa span.peq { font-size: 11px; top: 8px; opacity: .7; }
 #bussola-faixa span.alvo { color: #9fffd0; text-shadow: 0 0 6px #3f9; font-size: 13px; top: 7px; }
+#bussola-faixa span.alvo.bau { color: #ffd35a; text-shadow: 0 0 6px #fa0; }
 #bussola-meio { position: absolute; left: 50%; bottom: 0; width: 2px; height: 10px; background: #ffe9c2; }
 #mira { --abre: 10px; position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
 #mira::after { content: ''; position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 50%; background: #ffe9c2; box-shadow: 0 0 3px #000; }
@@ -132,3 +133,15 @@ body.toque #dica-cambalhota { display: none; }
   font: 600 17px/1.4 system-ui, sans-serif; text-shadow: 0 1px 2px #000;
 }
 #fala b { color: #7fd08a; font-size: 14px; letter-spacing: 0.04em; text-transform: uppercase; }
+
+/* a cena de abertura (28/12/2026): faixas pretas de cinema, a tela vem do preto e a fala embaixo */
+#abertura { position: fixed; inset: 0; z-index: 30; pointer-events: none; }
+#abertura .faixa { position: absolute; left: 0; right: 0; height: 11vh; background: #000; }
+#abertura .cima { top: 0; } #abertura .baixo { bottom: 0; }
+#abertura::before { content: ''; position: absolute; inset: 0; background: #000; opacity: var(--preto, 1); }
+#abertura-fala { position: absolute; left: 50%; bottom: 14vh; transform: translateX(-50%); margin: 0; max-width: 90vw;
+  color: #f2ede4; font-size: clamp(18px, 3.2vw, 30px); font-style: italic; text-align: center; text-shadow: 0 2px 8px #000;
+  opacity: 0; transition: opacity .6s; }
+#abertura-fala.mostra { opacity: 1; }
+#btn-pular-abertura { position: absolute; right: 16px; bottom: calc(11vh + 12px); pointer-events: auto; background: rgba(0,0,0,.5);
+  color: #ddd; border: 1px solid #666; border-radius: 6px; padding: 6px 14px; font-size: 14px; }

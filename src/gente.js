@@ -6,8 +6,19 @@
 // - o médico: fica em pé na barraca da enfermaria; quando você chega perto, vira para você e fala com as mãos
 //   ("Idle_Talking" do Mesh2Motion, CC0).
 // Longe da câmera, os movimentos param de ser calculados (para não pesar).
+// Desde 28/12/2026:
+// - quem leva tiro entra em combate com você: levanta (se estava dormindo), vem atrás de você e atira com a pistola
+//   (os movimentos "Pistol_Aim_Neutral" e "Pistol_Shoot" da UAL 1). É 40% mais fraco que você: 60 de vida e o tiro
+//   dele tira 40% menos (5 em vez de 8);
+// - você não atravessa as pessoas: quem você esbarra cai de costas ("Hit_Knockback" da UAL 2), fica no chão e se
+//   levanta ("LayToIdle" da UAL 2); você também toma um pouco de dano;
+// - o aparelho de choque derruba a pessoa do mesmo jeito, por mais tempo, tremendo e com faíscas.
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/three-extras.min.js';
+import { criarModeloPistola } from './arma.js';
+
+const VIDA = 60;                  // 40% menos que os 100 de vida do jogador
+const DANO_TIRO = 8 * 0.6;        // o tiro das pessoas: 40% menos que o tiro normal (8)
 
 const ALTURA = 1.8;
 let base = null;
@@ -26,7 +37,7 @@ export function carregarSoldados() {
       const caixa = new THREE.Box3().setFromObject(cena), esc = ALTURA / (caixa.max.y - caixa.min.y);
       const clips = {};
       for (const c of g.animations) clips[c.name] = c;
-      for (const j of js) if (['Dormir', 'Conversar', 'Continencia'].includes(j.name)) clips[j.name] = THREE.AnimationClip.parse(j);
+      for (const j of js) if (['Dormir', 'Conversar', 'Continencia', 'Levantar', 'Empurrado', 'PistolaMirar', 'PistolaTiro', 'Morte'].includes(j.name)) clips[j.name] = THREE.AnimationClip.parse(j);
       return { cena, esc, chaoY: -caixa.min.y * esc, clips };
     });
   }
@@ -55,22 +66,29 @@ function novaPessoa(B) {
   const raiz = new THREE.Group(); raiz.add(pivo);
   const mixer = new THREE.AnimationMixer(corpo), acoes = {};
   let atual = null;
-  function tocar(nome, mistura = 0.3) {
-    const clip = B.clips[nome]; if (!clip || atual === nome) return;
+  // uma vez só: o movimento para no último quadro (cair, levantar, morrer, o tiro)
+  const UMA_VEZ = /^(Levantar|Empurrado|Morte|PistolaTiro)$/;
+  function tocar(nome, mistura = 0.3, deNovo = false) {
+    const clip = B.clips[nome]; if (!clip || (atual === nome && !deNovo)) return;
     const a = acoes[nome] || (acoes[nome] = mixer.clipAction(clip));
+    if (UMA_VEZ.test(nome)) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
     a.reset().play();
+    if (atual === nome) return;
     if (atual && acoes[atual]) acoes[atual].crossFadeTo(a, mistura, false);
     atual = nome;
   }
   const osso = (n) => corpo.getObjectByName('mixamorig' + n);
-  return { raiz, pivo, corpo, mixer, tocar, osso };
+  // a caixa invisível que a bala acerta (o corpo animado não serve para a bala)
+  const alvo = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.8, 0.5), new THREE.MeshBasicMaterial({ visible: false }));
+  alvo.position.y = 0.9; raiz.add(alvo);
+  return { raiz, pivo, corpo, mixer, tocar, osso, alvo, get atual() { return atual; } };
 }
 
 /**
  * Põe as pessoas: camas (lugar e ângulo de cada cama, com a altura do colchão), caminhos (listas de pontos, cada
  * pessoa anda pelo seu) e o médico (lugar e ângulo). Devolve { atualizar, medico }.
  */
-export function criarGente(cena, { camas = [], caminhos = [], medico = null, altura }) {
+export function criarGente(cena, { camas = [], caminhos = [], medico = null, altura, acertaveis = null, atirarNoJogador = () => {}, aoEmpurrar = () => {}, paredes = [] }) {
   const pessoas = [];
   const med = { pos: medico ? new THREE.Vector3(medico.x, 0, medico.z) : null, pronto: false, falando: 0 };
   carregarSoldados().then((B) => {
@@ -88,7 +106,7 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, alt
       p.pivo.position.set(-meio.x, c.y - (quadril.y - 0.13), -meio.z);
       p.raiz.position.set(c.x, altura(c.x, c.z), c.z); p.raiz.rotation.y = c.ang;
       p.mixer.timeScale = 0.6 + Math.random() * 0.3;
-      cena.add(p.raiz); pessoas.push({ ...p, tipo: 'dorme', x: c.x, z: c.z });
+      cena.add(p.raiz); pessoas.push({ ...p, tipo: 'dorme', x: c.x, z: c.z, cama: { x: c.x, z: c.z, ang: c.ang, giro, pivoPos: p.pivo.position.clone() } });
     }
     // andando: cada uma no seu caminho, começando num ponto diferente
     caminhos.forEach((cam, i) => {
@@ -103,10 +121,106 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, alt
       const p = novaPessoa(B);
       p.tocar('Idle', 0);
       p.raiz.position.set(medico.x, altura(medico.x, medico.z), medico.z); p.raiz.rotation.y = medico.ang;
-      cena.add(p.raiz); pessoas.push({ ...p, tipo: 'medico', x: medico.x, z: medico.z, angBase: medico.ang });
+      cena.add(p.raiz); pessoas.push({ ...p, tipo: 'medico', x: medico.x, z: medico.z, angBase: medico.ang, casa: { x: medico.x, z: medico.z } });
+    }
+    for (const P of pessoas) {
+      P.vida = VIDA; P.estado = 'normal'; P.tipoInicial = P.tipo; P.dx = 0; P.dz = 0;
+      P.alvo.userData.pessoa = P;
+      if (P.tipo === 'dorme') { P.alvo.scale.set(1, 0.3, 3.6); P.alvo.position.y = 0.55; } // deitada na cama
+      if (acertaveis) acertaveis.push(P.alvo);
     }
     med.pronto = true;
   }).catch(() => {});
+
+  // ---- a pistola das pessoas em combate (uma para cada, criada na hora)
+  const raio = new THREE.Raycaster();
+  function pistolaDe(P) {
+    if (!P.arma) { P.arma = criarModeloPistola(); P.arma.g.scale.setScalar(1.2); cena.add(P.arma.g); }
+    return P.arma;
+  }
+  const matRastro = new THREE.LineBasicMaterial({ color: 0xffe8a0, transparent: true, opacity: 0.8 });
+  const rastros = [];
+  // faíscas do choque (pontinhos azuis em volta da pessoa)
+  const faiscas = [];
+  const matFaisca = new THREE.LineBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: 1 });
+
+  // levou tiro: entra em combate (dormindo, levanta antes); sem vida, cai
+  function acertar(hit, fator = 1) {
+    const P = hit.object.userData.pessoa;
+    if (!P || P.estado === 'morto') return null;
+    const cabeca = hit.point.y - P.raiz.position.y > 1.5;
+    P.vida -= 20 * fator * (cabeca ? 2 : 1);
+    if (P.vida <= 0) {
+      P.vida = 0; P.estado = 'morto'; P.tocar('Morte', 0.15);
+      P.alvo.removeFromParent(); if (acertaveis) { const i = acertaveis.indexOf(P.alvo); if (i >= 0) acertaveis.splice(i, 1); }
+      if (P.arma) P.arma.g.visible = false;
+      return { texto: 'Derrubado!' };
+    }
+    entrarEmCombate(P);
+    return { texto: cabeca ? 'Na cabeça!' : 'Acertou' };
+  }
+  function entrarEmCombate(P) {
+    if (P.estado === 'combate' || P.estado === 'morto') return;
+    if (P.estado === 'caido') { P.depois = 'combate'; return; }
+    if (P.tipo === 'dorme') { levantarDaCama(P); P.depois = 'combate'; return; }
+    P.estado = 'combate'; P.espera = 0.8 + Math.random() * 0.6;
+  }
+  // quem dormia sai da cama: fica em pé do lado dela e se levanta
+  function levantarDaCama(P) {
+    const a = P.raiz.rotation.y;
+    P.x = P.raiz.position.x + Math.cos(a) * 1.0; P.z = P.raiz.position.z - Math.sin(a) * 1.0;
+    P.tipo = 'solto'; P.pivo.position.set(0, 0, 0); P.pivo.rotation.set(0, 0, 0);
+    P.alvo.scale.set(1, 1, 1); P.alvo.position.y = 0.9;
+    P.raiz.position.set(P.x, altura(P.x, P.z), P.z);
+    P.estado = 'caido'; P.tCaido = 1.6; P.levantou = true; P.tocar('Levantar', 0.1);
+  }
+  // cair de costas (empurrão ou choque); depois de um tempo, levanta
+  function derrubar(P, dirX, dirZ, tempo, choque = false) {
+    if (P.estado === 'morto' || P.estado === 'caido') return false;
+    if (P.tipo === 'dorme') return false;
+    if (P.tipo === 'anda' || P.tipo === 'medico') { P.voltar = P.tipo; P.tipo = 'solto'; }
+    P.depois = P.estado === 'combate' ? 'combate' : 'normal';
+    P.estado = 'caido'; P.tCaido = tempo; P.levantou = false; P.choque = choque ? tempo - 1.6 : 0;
+    P.ang = Math.atan2(-dirX, -dirZ); P.raiz.rotation.y = P.ang; // de frente para quem empurrou, cai de costas
+    P.empurrao = { x: dirX * 2.8, z: dirZ * 2.8, t: 0.45 };
+    P.tocar('Empurrado', 0.08, true);
+    if (P.arma) P.arma.g.visible = false;
+    return true;
+  }
+  // o aparelho de choque: derruba a pessoa mais perto na frente de você (até o alcance dos dardos)
+  function chocar(origem, frente, alcance = 4.5) {
+    let melhor = null, dm = alcance;
+    for (const P of pessoas) {
+      if (P.estado === 'morto' || P.estado === 'caido' || P.tipo === 'dorme') continue;
+      const dx = P.raiz.position.x - origem.x, dz = P.raiz.position.z - origem.z, d = Math.hypot(dx, dz);
+      if (d < dm && (dx * frente.x + dz * frente.z) / (d || 1) > 0.3) { dm = d; melhor = P; }
+    }
+    if (!melhor) return null;
+    const dx = melhor.raiz.position.x - origem.x, dz = melhor.raiz.position.z - origem.z, d = Math.hypot(dx, dz) || 1;
+    derrubar(melhor, dx / d, dz / d, 5.5, true);
+    return melhor;
+  }
+  function raioDe(a, b, cor = matFaisca) {
+    const pts = [a.clone()];
+    for (let k = 1; k < 6; k++) pts.push(a.clone().lerp(b, k / 6).add(new THREE.Vector3((Math.random() - 0.5) * 0.18, (Math.random() - 0.5) * 0.18, (Math.random() - 0.5) * 0.18)));
+    pts.push(b.clone());
+    const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), cor.clone()); cena.add(l);
+    faiscas.push({ l, t: 0.12 });
+  }
+  function reiniciar() {
+    for (const P of pessoas) {
+      if (P.alvo.parent !== P.raiz) { P.raiz.add(P.alvo); if (acertaveis && !acertaveis.includes(P.alvo)) acertaveis.push(P.alvo); }
+      if (P.arma) P.arma.g.visible = false;
+      P.vida = VIDA; P.estado = 'normal'; P.depois = null; P.dx = 0; P.dz = 0; P.empurrao = null;
+      if (P.tipoInicial === 'dorme') {
+        P.tipo = 'dorme'; P.raiz.position.set(P.cama.x, altura(P.cama.x, P.cama.z), P.cama.z); P.raiz.rotation.y = P.cama.ang;
+        P.pivo.position.copy(P.cama.pivoPos); P.pivo.rotation.y = P.cama.giro; P.alvo.scale.set(1, 0.3, 3.6); P.alvo.position.y = 0.55;
+        P.tocar('Dormir', 0.1);
+      } else if (P.tipoInicial === 'medico') {
+        P.tipo = 'medico'; P.x = P.casa.x; P.z = P.casa.z; P.raiz.position.set(P.x, altura(P.x, P.z), P.z); P.raiz.rotation.y = P.angBase; P.tocar('Idle');
+      } else { P.tipo = 'anda'; P.tocar('Walk'); }
+    }
+  }
 
   // ponto do caminho no comprimento s
   function noCaminho(P, s) {
@@ -116,9 +230,94 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, alt
     return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, ang: Math.atan2(b.x - a.x, b.z - a.z) };
   }
   const longe = (P, cam) => Math.hypot(P.x - cam.x, P.z - cam.z);
-  function atualizar(dt, { jogador, camera }) {
+  const OLHO = new THREE.Vector3(), MAO = new THREE.Vector3(), PARA = new THREE.Vector3();
+  function atualizar(dt, { jogador, camera, velJogador = 0, jogadorVivo = true }) {
+    for (let i = rastros.length - 1; i >= 0; i--) { const r = rastros[i]; r.t -= dt; r.l.material.opacity = Math.max(0, r.t / 0.08); if (r.t <= 0) { cena.remove(r.l); r.l.geometry.dispose(); rastros.splice(i, 1); } }
+    for (let i = faiscas.length - 1; i >= 0; i--) { const r = faiscas[i]; r.t -= dt; if (r.t <= 0) { cena.remove(r.l); r.l.geometry.dispose(); faiscas.splice(i, 1); } }
     for (const P of pessoas) {
       const dCam = longe(P, camera.position);
+      // ---- esbarrou em você: cai de costas (e você toma um pouco de dano)
+      if (P.estado !== 'morto' && P.estado !== 'caido' && P.tipo !== 'dorme' && jogadorVivo) {
+        const px = P.raiz.position.x, pz = P.raiz.position.z, dx = px - jogador.x, dz = pz - jogador.z, d = Math.hypot(dx, dz);
+        if (d < 0.62 && Math.abs(jogador.y - P.raiz.position.y) < 1.2 && velJogador > 0.6 && !(P.tEmpurrao > 0)) {
+          derrubar(P, dx / (d || 1), dz / (d || 1), 2.6); P.tEmpurrao = 1.5;
+          aoEmpurrar(P, velJogador);
+        }
+      }
+      if (P.tEmpurrao > 0) P.tEmpurrao -= dt;
+      if (P.estado === 'morto') { if (dCam < 90) P.mixer.update(dt); continue; }
+      if (P.estado === 'caido') {
+        P.tCaido -= dt;
+        if (P.empurrao && P.empurrao.t > 0) { // escorrega para trás enquanto cai
+          const k = Math.min(dt, P.empurrao.t); P.empurrao.t -= dt;
+          P.raiz.position.x += P.empurrao.x * k; P.raiz.position.z += P.empurrao.z * k;
+          P.raiz.position.y = altura(P.raiz.position.x, P.raiz.position.z);
+        }
+        if (P.choque > 0) { // o choque: o corpo treme e solta faíscas
+          P.choque -= dt;
+          P.corpo.position.x = (Math.random() - 0.5) * 0.04 / P.corpo.scale.x;
+          if (Math.random() < dt * 14) {
+            const c = (P.osso('Spine2') || P.osso('Hips')).getWorldPosition(OLHO);
+            raioDe(c, c.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.9, Math.random() * 0.5, (Math.random() - 0.5) * 0.9)));
+          }
+        } else P.corpo.position.x = 0;
+        if (!P.levantou && P.tCaido < 1.55) { P.levantou = true; P.tocar('Levantar', 0.15); }
+        if (P.tCaido <= 0) {
+          P.x = P.raiz.position.x; P.z = P.raiz.position.z; P.ang = P.raiz.rotation.y;
+          if (P.depois === 'combate') { P.estado = 'combate'; P.espera = 0.6; }
+          else if (P.voltar) {  // volta para o que fazia (o médico para a barraca, quem andava para o caminho)
+            P.estado = 'normal'; P.tipo = P.voltar; P.voltar = null;
+            if (P.tipo === 'anda') { const q = noCaminho(P, P.s); P.dx = P.x - q.x; P.dz = P.z - q.z; }
+            if (P.tipo === 'medico') { P.raiz.position.set(P.casa.x, altura(P.casa.x, P.casa.z), P.casa.z); }
+          } else { P.estado = 'normal'; P.tocar('Idle'); }
+          P.depois = null;
+        }
+        if (dCam < 120) P.mixer.update(dt);
+        continue;
+      }
+      if (P.estado === 'combate') {
+        const px = P.raiz.position.x, pz = P.raiz.position.z, dx = jogador.x - px, dz = jogador.z - pz, d = Math.hypot(dx, dz);
+        const alvoAng = Math.atan2(dx, dz);
+        let da = alvoAng - P.raiz.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); P.raiz.rotation.y += da * Math.min(1, dt * 6);
+        if (!jogadorVivo || d > 120) { // você morreu ou foi longe: desiste
+          P.estado = 'normal'; if (P.arma) P.arma.g.visible = false;
+          if (P.tipoInicial === 'anda') { P.tipo = 'anda'; const q = noCaminho(P, P.s); P.dx = px - q.x; P.dz = pz - q.z; }
+          else { P.tipo = 'solto'; P.tocar('Idle'); }
+          continue;
+        }
+        if (d > 13) { // longe: corre até você
+          P.tocar('Run'); const v = 3.6 * dt;
+          P.raiz.position.x += dx / d * v; P.raiz.position.z += dz / d * v;
+          P.raiz.position.y = altura(P.raiz.position.x, P.raiz.position.z);
+          if (P.arma) P.arma.g.visible = false;
+        } else {
+          if (!(P.tTiro > 0)) P.tocar('PistolaMirar', 0.2);
+          P.espera -= dt;
+          const arma = pistolaDe(P); arma.g.visible = true;
+          // a pistola na mão direita, apontando para você
+          P.osso('RightHand').getWorldPosition(MAO);
+          PARA.set(jogador.x, jogador.y + 1.3, jogador.z);
+          arma.g.position.copy(MAO); arma.g.lookAt(PARA);
+          if (P.espera <= 0) {
+            P.espera = 1.3 + Math.random() * 0.9;
+            P.tocar('PistolaTiro', 0.05, true); P.tTiro = 0.4;
+            // o tiro sai da boca do cano; uma parede no meio segura a bala
+            const boca = arma.boca.getWorldPosition(new THREE.Vector3());
+            const dir = PARA.clone().sub(boca), dist = dir.length(); dir.normalize();
+            raio.set(boca, dir); raio.far = dist;
+            const parede = paredes.length ? raio.intersectObjects(paredes, false)[0] : null;
+            const chance = Math.max(0.15, 0.8 - d * 0.04);
+            const acertou = !parede && Math.random() < chance;
+            const fim = parede ? parede.point : acertou ? PARA : PARA.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.5, (Math.random() - 0.5), (Math.random() - 0.5) * 1.5));
+            const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([boca, fim]), matRastro.clone()); cena.add(l); rastros.push({ l, t: 0.08 });
+            atirarNoJogador(acertou ? DANO_TIRO : 0, boca);
+          }
+          if (P.tTiro > 0) P.tTiro -= dt;
+        }
+        if (dCam < 120) P.mixer.update(dt);
+        continue;
+      }
+      if (P.tipo === 'solto') { if (dCam < 90) P.mixer.update(dt); continue; } // levantou e ficou parado
       if (P.tipo === 'anda') {
         // espera se você está bem na frente dela
         const dx = jogador.x - P.x, dz = jogador.z - P.z, d = Math.hypot(dx, dz);
@@ -132,7 +331,9 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, alt
           else if (P.s > P.total) { P.s = P.total; P.sentido = -1; } else if (P.s < 0) { P.s = 0; P.sentido = 1; }
         }
         const q = noCaminho(P, P.s);
-        P.x = q.x; P.z = q.z;
+        // depois de cair fora do caminho, volta para ele aos poucos
+        const k = Math.min(1, dt * 0.8); P.dx -= P.dx * k; P.dz -= P.dz * k;
+        P.x = q.x + P.dx; P.z = q.z + P.dz;
         const alvo = q.ang + (P.sentido < 0 ? Math.PI : 0);
         let da = alvo - P.ang; da = Math.atan2(Math.sin(da), Math.cos(da)); P.ang += da * Math.min(1, dt * 5);
         P.raiz.position.set(P.x, altura(P.x, P.z), P.z); P.raiz.rotation.y = P.ang;
@@ -150,5 +351,5 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, alt
       } else if (dCam < 30) P.mixer.update(dt); // dormindo: só respira de perto
     }
   }
-  return { atualizar, medico: med, pessoas };
+  return { atualizar, medico: med, pessoas, acertar, chocar, raioDe, reiniciar, entrarEmCombate };
 }

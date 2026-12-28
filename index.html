@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Ermo (mundo de teste)</title>
+<title>Dead Sector 0</title>
 <meta name="claude:search" content="Mundo de teste em 3D de um jogo de RPG: um deserto plano no meio, com colinas em volta e montanhas no fundo, com luz e efeitos realistas. A pessoa anda, corre, pula, desliza, dá mortal e cambalhota, mira, atira, joga granadas e salta de paraquedas, em terceira ou primeira pessoa. Funciona com teclado e mouse, controle de videogame e toque.">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -66,11 +66,16 @@
   </div>
 
   <section id="tela-inicio" class="tela">
-    <h1>ERMO</h1>
-    <p class="sub">Mundo de teste: um deserto plano no meio, com colinas em volta (dá para subir andando) e montanhas no fundo. Andar, correr, pular, agachar, deslizar (descendo as colinas ganha velocidade), dar mortal e cambalhota, mirar, atirar, jogar granadas e saltar de paraquedas.</p>
+    <h1>DEAD SECTOR 0</h1>
     <button id="btn-jogar" class="grande" type="button">Começar</button>
-    <p class="dica">Funciona com teclado e mouse, com controle de PS4, PS5 ou Xbox (ligue o controle e aperte qualquer botão) e com toque.</p>
   </section>
+
+  <!-- a cena de abertura: faixas pretas de cinema e a fala do personagem -->
+  <div id="abertura" hidden>
+    <div class="faixa cima"></div><div class="faixa baixo"></div>
+    <p id="abertura-fala"></p>
+    <button id="btn-pular-abertura" type="button">Pular</button>
+  </div>
 
   <section id="tela-pausa" class="tela" hidden>
     <h2>Pausado</h2>

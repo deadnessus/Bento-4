@@ -107,3 +107,11 @@ Carros (desde 28/12/2026): os 6 do pacote "Zuujis Cars" (github.com/zuujis-cc0/f
 (ver carros/LICENCA-CC0.txt): skipjack (o carro), bluehour (o superesportivo), longnote (o GT), quickstep (o cupê),
 windshift (o carro de asa) e broadside (o carro velho). A tinta, os vidros e as luzes são ajustados pelo jogo.
 O carro esportivo vermelho continua o "Car Concept" (carro-esportivo.glb).
+
+Praia e baú (desde 28/12/2026):
+- praia/coqueiro-1.glb a coqueiro-4.glb: "Palm Tree" 1 a 4 do pacote "150 Lowpoly Nature Models" de Quaternius
+  (https://quaternius.com), licença CC0, baixados da "Shooter Asset Library" (github.com/Touhid-HZ/shooter-asset-library).
+- bau.glb: "Treasure Chest" do Poly Haven (https://polyhaven.com/a/treasure_chest), licença CC0, com as texturas em 512.
+O aparelho de choque não tem modelo grátis: o jogo monta com peças (src/choque.js).
+Movimentos novos: "LayToIdle" (Levantar) e "Hit_Knockback" (Empurrado) da UAL 2, "Pistol_Aim_Neutral" (PistolaMirar)
+e "Pistol_Shoot" (PistolaTiro) da UAL 1, da Universal Animation Library (CC0).

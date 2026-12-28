@@ -18,6 +18,9 @@ import { planejarCidade, desenharCidade, PRACA } from './cidade.js';
 import { criarAcampamento } from './acampamento.js';
 import { criarGente } from './gente.js';
 import { criarCarro } from './carro.js';
+import { criarPraia } from './praia.js';
+import { criarBau } from './bau.js';
+import { criarModeloChoque, CHOQUE } from './choque.js';
 import { carregarModelos } from './predio.js';
 
 const $ = (id) => document.getElementById(id);
@@ -90,13 +93,21 @@ const vazioQueAcerta = { acertaveis: [], acertar: () => null, atualizar() {} };
 const alvos = vazioQueAcerta, canhao = vazioQueAcerta;
 const arena = { ANDAR: 4, torres: [], escadas: [], malhas: [], dentro: () => false };
 const colina = { escadas: [], malhas: [], altura: mundo.altura, inclinacao: mundo.inclinacao };
-const lago = { agua: null, superficie: -1000, altura: () => -1000, naAgua: () => false, paraFora: () => ({ x: 0, z: 0 }) };
+// a água: o mar além das montanhas (o nado é o mesmo do lago de antes). É água onde o fundo fica mais de 1 m abaixo
+// da superfície; na beira, o fundo sobe aos poucos e a pessoa sai andando da água.
+const lago = {
+  agua: null, superficie: 0, altura: () => 0,
+  naAgua: (x, z) => x * x + z * z > 500 * 500 && mundo.altura(x, z) < -1.0,
+  paraFora: (x, z) => { const r = Math.hypot(x, z) || 1; return { x: -x / r, z: -z / r }; },
+};
 const portas = { portas: [], malhas: [], mexer() {}, atualizar() {}, reiniciar() {} };
 const ninguem = () => ({ acertaveis: [], acertar: () => null, atualizar() {}, carregar: () => Promise.resolve(), reiniciar() {}, explosao: () => false, batalha: false, carregado: false, vida: 0 });
 // partículas na placa de vídeo: poeira levada pelo vento e faíscas da granada (src/particulas.js)
 const particulas = criarParticulas(cena, { quantidade: matchMedia('(pointer: coarse)').matches ? 2000 : 4000 });
 // a altura do chão: o plano, as colinas e as montanhas
 const terreno = mundo.altura;
+// a praia além das montanhas, com os coqueiros (o mar é feito em src/mundo.js)
+const praia = criarPraia(cena, { altura: mundo.altura, quantidade: matchMedia('(pointer: coarse)').matches ? 180 : 320 });
 const escadas = [];
 // ---- A cidade destruída no meio do mapa (28/12/2026): 4 prédios (o prédio do Bento, cada um com outra altura,
 // outra cor e outros móveis, coisas soltas e destroços) e 9 casas destruídas (src/casas.js), cada uma diferente.
@@ -129,6 +140,13 @@ for (const op of CASAS) {
   predio.malhas.push(...c.malhas); predio.retangulos.push(c.retangulo);
   cargas.push(c.carregar().then(() => predio.pegaveis.push(...c.pegaveis)).catch(() => {}));
 }
+// o baú com o aparelho de choque, numa casa sorteada (depois de aberto, aparece outro em outra casa)
+const bau = criarBau(cena, solidos);
+function sortearCasaDoBau() {
+  const boas = CASAS.filter((c) => !c.andares && Math.hypot(c.x, c.z) < 130 && c !== bau.casa);
+  bau.colocar(boas[Math.floor(Math.random() * boas.length)] || CASAS[0]);
+}
+sortearCasaDoBau();
 const modelosPredio = Promise.all(cargas);
 modelosPredio.then(() => registrarPegaveis());
 const chaoCarros = terreno;
@@ -218,7 +236,13 @@ const CAMINHOS = [];
   CAMINHOS.push({ pts: [{ x: -10, z: 13.5 }, { x: 10, z: 13.5 }], fechado: false, inicio: 0.3 });
   for (const r of [3, 6]) CAMINHOS.push({ pts: planta.ruas[r].pts.slice(0, 18), fechado: false, inicio: 0.2 });
 }
-const gente = criarGente(cena, { camas: acamp.camas, caminhos: CAMINHOS, medico: acamp.medico, altura: mundo.altura });
+const gente = criarGente(cena, {
+  camas: acamp.camas, caminhos: CAMINHOS, medico: acamp.medico, altura: mundo.altura, acertaveis, paredes: malhasSolidas,
+  // as pessoas em combate atiram em você (40% mais fraco que o tiro normal)
+  atirarNoJogador: (dano) => { som('tiro'); if (dano > 0) tomarDano(dano, 'tiro'); },
+  // esbarrou numa pessoa: ela cai e você toma um pouco de dano
+  aoEmpurrar: (P, v) => tomarDano(Math.min(10, 3 + v * 0.8), 'pancada', 'Esbarrou numa pessoa'),
+});
 // só o capim continua espalhado pelo chão (com instanciamento); as pedras, as plantas e o lixo saíram.
 // Nada de capim no alto nem nas encostas íngremes.
 const espalhados = (() => {
@@ -233,9 +257,10 @@ const espalhados = (() => {
   const celular = matchMedia('(pointer: coarse)').matches;
   return criarEspalhados(cena, { so: ['capim', 'rua'], ruas: pontoNaRuaOuMonte, livre, altura: terreno, solidos, malhasSolidas, acertaveis, predio: null, modelosPredio: carregarModelos().then((m) => m.modelos), materiaisPredio: materiaisCidade, densidade: celular ? 0.6 : 1 });
 })();
-const arma = criarArma(cena, camera, { acertaveis, acertar: (h, d) => inimigo.acertar(h) || soldado.acertar(h) || canhao.acertar(h) || carros.reduce((r, c) => r || c.acertar(h), null) || alvos.acertar(h, d), som: (...a) => som(...a), aoAcertar: (r) => mostrarAcerto(r) });
+const arma = criarArma(cena, camera, { acertaveis, acertar: (h, d, f) => gente.acertar(h, f) || inimigo.acertar(h) || soldado.acertar(h) || canhao.acertar(h) || carros.reduce((r, c) => r || c.acertar(h), null) || alvos.acertar(h, d), som: (...a) => som(...a), aoAcertar: (r) => mostrarAcerto(r) });
 const interativos = [];    // caixas, placas
 for (const p of portas.portas) interativos.push({ tipo: 'porta', get pos() { return p.centro; }, texto: () => (p.aberta ? 'Fechar a porta' : 'Abrir a porta'), agir: () => mexerPorta(p) });
+interativos.push({ tipo: 'bau', get aberta() { return !bau.grupo.visible || bau.aberto; }, get pos() { return bau.pos.clone().setY(bau.pos.y + 0.5); }, texto: () => 'Abrir o baú', agir: abrirBau });
 for (const c of carros) interativos.push({ tipo: 'carro', get pos() { return c.porta(); }, texto: () => 'Entrar no ' + c.nome, agir: () => entrarNoCarro(c) });
 // o médico da enfermaria: falar com ele (E) e ganhar a Re Gun
 interativos.push({ tipo: 'medico', pos: new THREE.Vector3(acamp.medico.x, 1.4, acamp.medico.z), texto: () => 'Falar com o médico', agir: () => falarComMedico() });
@@ -599,6 +624,7 @@ function usarDaMao() {
   const n = naMao();
   if (n === 'Pistola' || n === 'Re Gun') { atirar(); return; }
   if (n === 'Granada') { jogarBola(); return; }
+  if (n === 'Choque') { usarChoque(); return; }
   const g = objNaMao();
   if (g) { tacar(g); return; }
   if (!n || jog.morto >= 0) return;
@@ -612,6 +638,34 @@ function usarDaMao() {
 }
 
 // ---------------------------------------------------------------- Ações
+// ---------------------------------------------------------------- O baú e o aparelho de choque
+function abrirBau() {
+  if (bau.aberto) return;
+  bau.aberto = true; bau.sumir = 6; som('clique');
+  mochila['Choque'] = (mochila['Choque'] || 0) + CHOQUE.usosPorBau;
+  mensagem('Achou um aparelho de choque! +' + CHOQUE.usosPorBau + ' usos (agora: ' + mochila['Choque'] + '). Outro baú apareceu numa casa.', 3500);
+  setTimeout(() => { const i = itensDaMao().indexOf('Choque'); if (i >= 0) mao.sel = i; }, 600);
+  setTimeout(() => { if (estado === 'jogando') sortearCasaDoBau(); }, 6500);
+}
+// o choque: os dois dardos saem da frente do aparelho; quem estiver até 4,5 m na frente cai tremendo.
+// Cada disparo gasta um uso; sem usos, o aparelho some da mão.
+let esperaChoque = 0;
+function usarChoque() {
+  if (jog.morto >= 0 || jog.carro || esperaChoque > 0 || !(mochila['Choque'] > 0)) return;
+  esperaChoque = 0.9;
+  const frente = new THREE.Vector3(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw));
+  const boca = choqueMao.boca.getWorldPosition(new THREE.Vector3());
+  const P = gente.chocar(jog.pos, frente, CHOQUE.alcance);
+  const fim = P ? P.osso('Spine2')?.getWorldPosition(new THREE.Vector3()) || P.raiz.position.clone().setY(P.raiz.position.y + 1.2)
+    : boca.clone().addScaledVector(frente, CHOQUE.alcance).setY(boca.y - 0.4);
+  gente.raioDe(boca, fim); gente.raioDe(boca, fim.clone().setY(fim.y - 0.25));
+  choqueMao.luz.material.emissive.set(0x80c8ff); setTimeout(() => choqueMao.luz.material.emissive.set(0x30ff50), 400);
+  som('tiro');
+  mochila['Choque']--;
+  if (mochila['Choque'] <= 0) { delete mochila['Choque']; mensagem('O aparelho de choque acabou.', 1800); }
+  else mensagem(P ? 'Choque! Usos: ' + mochila['Choque'] : 'Errou o choque. Usos: ' + mochila['Choque'], 1500);
+}
+
 function alternarAgachar() {
   if (jog.carro) return;
   if (jog.escada || jog.mortal || jog.nadando) return;
@@ -955,6 +1009,7 @@ const GRANADA = { tempo: 3, raio: 7 };
 const bolas = [];
 // a granada na mão (quando ela está escolhida na barrinha): o cabo na mão, a cabeça para cima
 const granadaMao = criarModeloGranada(); granadaMao.visible = false; cena.add(granadaMao);
+const choqueMao = criarModeloChoque(); choqueMao.g.visible = false; cena.add(choqueMao.g); // o aparelho de choque na mão
 const EIXO_Y = new THREE.Vector3(0, 1, 0);
 const explosoes = [];
 const geoExplosao = new THREE.SphereGeometry(1, 20, 14);
@@ -1413,7 +1468,7 @@ function reiniciarJogo() {
   if (pq.aberto) pq.fecharPano();
   arma.tipo = 'pistola'; arma.encher(); ent.gatilho = false;
   for (const it of interativos) if (it.tipo === 'caixa') { it.aberta = false; it.abrir = 0; it.dobra.rotation.x = 0; }
-  inimigo.reiniciar();
+  inimigo.reiniciar(); gente.reiniciar(); sortearCasaDoBau();
   soldado.reiniciar();
   portas.reiniciar(); jog.porta = null;
   jog.pegar = null; jog.tacar = null; voando.length = 0; pegos.mao.length = 0; pegos.mochila.length = 0;
@@ -1755,6 +1810,8 @@ function especiais() {
   if (Rl) r.push({ nome: 'Rolar', t: Rl.t, peso: Math.min(1, Rl.t / 0.08) * Math.max(0, Math.min(1, (ROLAR.fim - Rl.t) / 0.3)) });
   const J = jog.arremesso;
   if (J) r.push({ nome: 'JogarBola', t: J.t, peso: Math.min(1, J.t / 0.12) * Math.max(0, Math.min(1, (ARREMESSO.fim - J.t) / 0.3)) });
+  const Ab = jog.abertura; // a abertura: deitado no chão, depois se levanta
+  if (Ab) r.push({ nome: 'Levantar', t: Math.max(0, Ab.t - ABERTURA.levanta) * ABERTURA.rapidez, peso: Math.max(0, Math.min(1, (ABERTURA.levanta + 1.53 / ABERTURA.rapidez + 0.35 - Ab.t) / 0.35)) });
   const Pg = jog.pegar;
   if (Pg) r.push({ nome: 'Pegar', t: Pg.t * PEGAR.rapidez, peso: Math.min(1, Pg.t / 0.15) * Math.max(0, Math.min(1, (Pg.total - Pg.t) / 0.3)) });
   const P = jog.porta;
@@ -1886,7 +1943,7 @@ const faixa = $('bussola-faixa');
 function montarBussola() {
   faixa.innerHTML = '';
   for (let i = 0; i < 8; i++) { const sp = document.createElement('span'); sp.textContent = pontos[i]; sp.dataset.ang = i * 45; if (i % 2) sp.className = 'peq'; faixa.appendChild(sp); }
-  for (const it of interativos) if (it.tipo === 'caixa') { const sp = document.createElement('span'); sp.className = 'alvo'; sp.textContent = '◆'; sp.itRef = it; faixa.appendChild(sp); }
+  for (const it of interativos) if (it.tipo === 'caixa' || it.tipo === 'bau') { const sp = document.createElement('span'); sp.className = it.tipo === 'bau' ? 'alvo bau' : 'alvo'; sp.textContent = '◆'; sp.itRef = it; faixa.appendChild(sp); } // o baú aparece na bússola (dourado)
 }
 // barrinha da mão: refaz os quadradinhos quando muda o que tem neles ou o escolhido
 const NOMES_CURTOS = { 'Garrafa de água': 'Garrafa', 'Lata de feijão': 'Feijão', 'Bússola velha': 'Bússola', 'Fita adesiva': 'Fita' };
@@ -1910,11 +1967,11 @@ function atualizarMao() {
     });
   }
   // sem a pistola na mão, a mira, as balas e os botões de atirar somem; com outra coisa, aparece o "Usar"
-  const comArma = armaNaMao(), n = naMao(), obj = objNaMao(), usa = !!n && !comArma && (n === 'Granada' || !!COMIDAS[n] || !!obj);
+  const comArma = armaNaMao(), n = naMao(), obj = objNaMao(), usa = !!n && !comArma && (n === 'Granada' || n === 'Choque' || !!COMIDAS[n] || !!obj);
   for (const id of ['mira', 'municao', 'btn-toque-atirar', 'btn-toque-recarregar']) if ($(id).hidden === comArma) $(id).hidden = !comArma;
   const bu = $('btn-toque-usar');
   if (bu.hidden === usa) bu.hidden = !usa;
-  if (usa) bu.textContent = n === 'Granada' ? 'Jogar' : obj ? 'Tacar' : n === 'Garrafa de água' ? 'Beber' : 'Comer';
+  if (usa) bu.textContent = n === 'Choque' ? 'Choque' : n === 'Granada' ? 'Jogar' : obj ? 'Tacar' : n === 'Garrafa de água' ? 'Beber' : 'Comer';
   // correndo, aparece a opção da cambalhota (no celular, o botão Mortal vira Cambalhota)
   const caindo = !jog.noChao && quedaPerigosa() && !jog.rolarPouso && !pq.aberto && !jog.carro && !jog.escada && !jog.nadando;
   const camb = estado === 'jogando' && (correndoRapido() || caindo) && !jog.rolar && !jog.mortal && jog.morto < 0;
@@ -2029,10 +2086,36 @@ function mostrar(qual) {
 }
 function comecar() {
   if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audio = null; } }
-  estado = 'jogando'; mostrar(null);
+  if (estado !== 'inicio') return;
+  // a cena de abertura: o personagem acorda deitado no chão, se levanta e pergunta onde está
+  estado = 'abertura'; mostrar(null); $('hud').hidden = true;
+  jog.abertura = { t: 0, ang: cam.yaw };
+  $('abertura').hidden = false; $('abertura-fala').textContent = ''; $('abertura-fala').classList.remove('mostra');
   if (!ehToque && ultimoDispositivo === 'teclado') canvas.requestPointerLock?.();
   evento('partida_iniciada');
 }
+// a abertura: 0-1,4 s deitado (a tela sai do preto); 1,4-3,6 s levanta ("LayToIdle" da UAL 2); depois a fala
+const ABERTURA = { levanta: 1.4, rapidez: 0.7, fala: 3.4, fim: 7.6 };
+function atualizarAbertura(dt) {
+  const A = jog.abertura; if (!A) return;
+  A.t += dt;
+  const el = $('abertura');
+  el.style.setProperty('--preto', String(Math.max(0, 1 - A.t / 1.2)));
+  if (A.t > ABERTURA.fala && !A.falou) { A.falou = true; $('abertura-fala').textContent = '— Onde eu estou? O que aconteceu?'; $('abertura-fala').classList.add('mostra'); }
+  if (A.t > ABERTURA.fim - 0.8) $('abertura-fala').classList.remove('mostra');
+  // a câmera: começa no alto olhando o personagem deitado e desce girando devagar até atrás dele
+  const k = Math.min(1, A.t / ABERTURA.fim), s = k * k * (3 - 2 * k);
+  const ang = A.ang + Math.PI * 0.9 * (1 - s), dist = 4.2 - 1.2 * s, alt = 3.4 - 1.6 * s;
+  camera.position.set(jog.pos.x + Math.sin(ang) * dist, jog.pos.y + alt, jog.pos.z + Math.cos(ang) * dist);
+  camera.lookAt(jog.pos.x, jog.pos.y + 0.4 + 0.8 * s, jog.pos.z);
+  if (A.t >= ABERTURA.fim) terminarAbertura();
+}
+function terminarAbertura() {
+  if (!jog.abertura) return;
+  jog.abertura = null; $('abertura').hidden = true; $('hud').hidden = false;
+  estado = 'jogando';
+}
+$('btn-pular-abertura').addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); terminarAbertura(); });
 function pausar() { if (estado !== 'jogando') return; estado = 'pausa'; teclas.clear(); mostrar('tela-pausa'); if (document.pointerLockElement) document.exitPointerLock(); }
 function continuar() { if (estado !== 'pausa') return; estado = 'jogando'; mostrar(null); if (!ehToque && ultimoDispositivo === 'teclado') canvas.requestPointerLock?.(); }
 function abrirMochila() {
@@ -2191,6 +2274,7 @@ function quadro(agora) {
     centro: jog.pos, ang: jog.angCorpo, inclina: pq.aberto ? 1 : 0,
   });
   atualizarCamera(dt);
+  if (estado === 'abertura') atualizarAbertura(dt);
   espalhados.atualizar(camera.position, jog.pos);
   // a arma vai na mão direita (no boneco de código, perto do cotovelo direito)
   const maoD = modelo ? (armaEsquerda() ? modelo.maoE() : modelo.maoD()) : boneco.cotoveloD.localToWorld(new THREE.Vector3(0, -0.28, 0));
@@ -2200,10 +2284,20 @@ function quadro(agora) {
   arma.visivel = armaNaMao();
   arma.tipo = naMao() === 'Re Gun' ? 'regun' : 'pistola';
   if ((ent.gatilho || ent.gatilhoPad) && naMao() === 'Re Gun' && arma.automatica) atirar(); // a Re Gun atira seguido enquanto o gatilho está apertado
-  gente.atualizar(dt, { jogador: jog.pos, camera });
+  gente.atualizar(dt, { jogador: jog.pos, camera, velJogador: jog.carro ? 0 : Math.hypot(jog.vel.x, jog.vel.z), jogadorVivo: jog.morto < 0 && estado === 'jogando' });
   atualizarFala(dt);
+  bau.atualizar(dt);
   const comGranada = naMao() === 'Granada' && jog.morto < 0 && !jog.carro && !jog.nadando && !(jog.arremesso && jog.arremesso.solto);
   granadaMao.visible = comGranada;
+  // o aparelho de choque na mão direita, apontando para a frente da mira
+  if (esperaChoque > 0) esperaChoque -= dt;
+  const comChoque = naMao() === 'Choque' && jog.morto < 0 && !jog.carro && !jog.nadando;
+  choqueMao.g.visible = comChoque;
+  if (comChoque) {
+    choqueMao.g.position.copy(maoD);
+    choqueMao.g.lookAt(maoD.clone().add(new THREE.Vector3(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw))));
+    choqueMao.g.scale.setScalar(cam.primeira ? 1 : 1.3);
+  }
   if (comGranada) {
     const eixo = dirMao.clone().multiplyScalar(0.5).add(EIXO_Y).normalize();
     granadaMao.quaternion.setFromUnitVectors(EIXO_Y, eixo);
@@ -2235,10 +2329,11 @@ function quadro(agora) {
     aberturaMedida = ambiente.medir(cabeca);
   }
   gfx.ciclo(Math.min(0.1, dtReal)); // o dia e a noite (11 minutos)
+  mundo.atualizarMar(performance.now() / 1000); // as ondas do mar andam
   gfx.adaptar(aberturaMedida, Math.min(0.1, dtReal));
   gfx.desenhar(agora / 1000);
 }
 requestAnimationFrame(quadro);
 
 // para testes automáticos
-window.__ermo = { gfx, gente, acamp, planta, falarComMedico, cena, particulas, pocas, ambiente, portas, espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, tomarDano, mundo, terreno, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };
+window.__ermo = { gfx, praia, bau, abrirBau, usarChoque, gente, acamp, planta, falarComMedico, cena, particulas, pocas, ambiente, portas, espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, tomarDano, mundo, terreno, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };

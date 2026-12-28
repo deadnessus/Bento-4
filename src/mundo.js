@@ -8,6 +8,7 @@
 // "Cliff Side" (Poly Haven, CC0: paredões de Namaqualand, o mesmo deserto da foto do céu).
 // "solidos" e "malhasSolidas" ficam vazios: no mundo não há nada em cima do chão.
 import * as THREE from 'three';
+import { mapaNormaisAgua } from './mapas.js';
 import { texTerra } from './texturas.js';
 
 export const solidos = [];        // { min: Vector3, max: Vector3 }
@@ -16,6 +17,10 @@ export const lugaresCaixas = [];  // onde ficariam caixas de itens (nenhuma por 
 
 const TAM = 3000, CEL = 10, N = TAM / CEL; // 300 x 300 quadradinhos
 const PLANO = 168, COLINAS_FIM = 300, MONTANHAS = 322; // a cidade fica no plano do meio
+// além das montanhas: elas descem, vem a praia de areia e o mar (28/12/2026). A borda da praia muda com o ângulo.
+export const MAR = { descida: 600, praia: 760, agua: 860 };
+// uma passagem entre as montanhas, para o leste (+x), por onde dá para chegar à praia
+const PASSAGEM = 0;
 
 // ---- ruído (sempre igual: o mundo é o mesmo toda vez)
 function hash(i, j) { let h = (i * 374761393 + j * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; }
@@ -41,8 +46,16 @@ function alturaIdeal(x, z) {
   const km = suave(MONTANHAS, MONTANHAS + 190, r);
   const ang = Math.atan2(z, x);
   const grandeza = 0.55 + 0.45 * fbm(Math.cos(ang) * 2.2 + 5, Math.sin(ang) * 2.2 + 5, 2) * 1.6;
-  const montanhas = cristas(x / 260, z / 260) * 230 * grandeza * km;
-  return colinas + montanhas;
+  // a passagem: um vale baixo entre as montanhas, para o leste
+  let dA = ang - PASSAGEM; dA = Math.atan2(Math.sin(dA), Math.cos(dA));
+  const vale = 1 - 0.92 * Math.exp(-((dA / 0.075) ** 2)) * suave(300, 380, r);
+  // depois das montanhas: elas descem até a praia, e a praia desce até o fundo do mar
+  const rr = r + (fbm(Math.cos(ang) * 3 + 2, Math.sin(ang) * 3 - 4, 3) - 0.5) * 90; // a costa não é um círculo
+  const desce = 1 - suave(MAR.descida, MAR.praia + 30, rr);
+  const montanhas = cristas(x / 260, z / 260) * 230 * grandeza * km * vale * desce;
+  const praia = 4.5 * suave(MAR.descida + 40, MAR.praia + 30, rr) * (1 - suave(MAR.praia + 30, MAR.agua + 20, rr));
+  const fundo = -9 * suave(MAR.agua - 10, MAR.agua + 140, rr);
+  return colinas + montanhas + praia + fundo;
 }
 
 export function criarMundo(cena) {
@@ -101,10 +114,20 @@ export function criarMundo(cena) {
         diffuseColor.rgb *= mix(0.78, 1.18, grande) * mix(0.9, 1.08, medio);
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.92, 0.95, 0.9), smoothstep(0.55, 0.7, medio));
         float kRocha = quantoRocha();
+        // a praia: areia clara perto do mar (molhada e mais escura na beira da água, com a espuma branca)
+        float rMar = length(vPosMundo.xz);
+        float kPraia = smoothstep(560.0, 700.0, rMar) * (1.0 - smoothstep(5.0, 16.0, vPosMundo.y));
+        kRocha *= 1.0 - kPraia;
         vec3 wR = pesos(normalize(vNorMundo)), pR = vPosMundo / 14.0; // uma repetição da rocha a cada 14 m
         // a rocha ganha um tom mais acinzentado (a foto é bem laranja) e muda devagar de cor
         vec3 corRocha = tri(rochaCor, pR, wR).rgb * vec3(0.86, 0.8, 0.76) * mix(0.8, 1.15, grande);
-        diffuseColor.rgb = mix(diffuseColor.rgb, corRocha, kRocha);`)
+        diffuseColor.rgb = mix(diffuseColor.rgb, corRocha, kRocha);
+        vec3 areia = vec3(0.86, 0.77, 0.58) * mix(0.88, 1.08, medio);
+        float molhada = kPraia * (1.0 - smoothstep(0.05, 1.0, vPosMundo.y));
+        areia = mix(areia, areia * vec3(0.62, 0.6, 0.58), molhada);
+        diffuseColor.rgb = mix(diffuseColor.rgb, areia, kPraia);
+        float espuma = kPraia * smoothstep(-0.25, 0.0, vPosMundo.y) * (1.0 - smoothstep(0.0, 0.3, vPosMundo.y)) * smoothstep(0.35, 0.6, fbm(vPosMundo.xz * 0.6));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.94, 0.95), espuma);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = mix(roughnessFactor, tri(rochaArm, pR, wR).g, kRocha);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -193,5 +216,13 @@ export function criarMundo(cena) {
     return m;
   }
   const pos0 = (k, eixo) => geo.getAttribute('position').array[k * 3 + eixo];
-  return { chao, altura, inclinacao, definirRelevo };
+  // ---- o mar: um anel de água em y = 0 em volta de tudo, com o mapa de normais das ondas andando
+  const ondas = mapaNormaisAgua();
+  ondas.repeat.set(900, 900);
+  const matMar = new THREE.MeshStandardMaterial({ color: 0x1a5670, roughness: 0.07, metalness: 0.05, transparent: true, opacity: 0.9, normalMap: ondas, normalScale: new THREE.Vector2(0.55, 0.55), envMapIntensity: 1.2 });
+  const mar = new THREE.Mesh(new THREE.RingGeometry(MAR.descida, 9000, 160, 12).rotateX(-Math.PI / 2), matMar);
+  mar.name = 'mar'; mar.receiveShadow = true; mar.renderOrder = 1;
+  cena.add(mar);
+  function atualizarMar(t) { ondas.offset.set(t * 0.004, t * 0.0025); }
+  return { chao, altura, inclinacao, definirRelevo, mar, atualizarMar };
 }

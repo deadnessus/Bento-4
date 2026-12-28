@@ -53,6 +53,10 @@ const LISTA = [
   { arquivo: 'sleeping.glb', clip: 'Sleeping', nome: 'Dormir', soAltura: true },                  // Mesh2Motion (dormindo deitado, os soldados nas camas)
   { arquivo: 'idle-talking.glb', clip: 'Idle_Talking', nome: 'Conversar', soAltura: true },        // Mesh2Motion (o médico falando, com as mãos)
   { arquivo: 'salute.glb', clip: 'Salute', nome: 'Continencia', soAltura: true },                  // Mesh2Motion (continência)
+  { arquivo: 'UAL2.glb', clip: 'LayToIdle', nome: 'Levantar', soAltura: true },                       // UAL 2 (deitado no chão, se levanta: a abertura e quem foi empurrado)
+  { arquivo: 'UAL2.glb', clip: 'Hit_Knockback', nome: 'Empurrado', soAltura: true },                  // UAL 2 (empurrado ou levou choque: cai de costas no chão)
+  { arquivo: 'UAL1.glb', clip: 'Pistol_Aim_Neutral', nome: 'PistolaMirar', soAltura: true },          // UAL 1 (as pessoas em combate mirando)
+  { arquivo: 'UAL1.glb', clip: 'Pistol_Shoot', nome: 'PistolaTiro', soAltura: true },                 // UAL 1 (o tiro, com o coice)
 ];
 const iSo = process.argv.indexOf('--so');
 const SO = iSo > 0 ? new Set(process.argv[iSo + 1].split(',')) : null;
