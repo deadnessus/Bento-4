@@ -50,10 +50,9 @@ menores e malha simplificada) para carregar mais rápido.
 AbrirPorta e FecharPorta (em movimentos.json): "Open Door" e "Interact" do Mesh2Motion
 (https://github.com/Mesh2Motion/mesh2motion-app), licença CC0 (domínio público), adaptados ao esqueleto do Mixamo.
 
-Pistola e granada (desde 20/12/2026):
-- pistola.glb: "Service Pistol", de Mateusz Sadek, do Poly Haven (https://polyhaven.com/a/service_pistol), licença CC0.
-  Ficou só uma das duas pistolas do arquivo, sem o pente solto e com as texturas em 512.
-- granada.glb: "Stick Grenade", de singaii, do Poly Haven (https://polyhaven.com/a/stick_grenade), licença CC0.
+Armas futuristas (desde 28/12/2026; antes eram a "Service Pistol" e a "Stick Grenade" do Poly Haven):
+- futuro/pistola.glb, futuro/fuzil.glb (a Re Gun) e futuro/granada.glb: do "Sci-Fi Essentials Kit" de Quaternius
+  (https://quaternius.com), licença CC0. Baixados da coleção "Shooter Asset Library" (github.com/Touhid-HZ/shooter-asset-library).
   Granada de cabo de madeira; texturas em 512.
 - Rolar (ao pousar de paraquedas): "Roll" do Mesh2Motion (https://github.com/Mesh2Motion/mesh2motion-app), licença CC0.
 - Pegar (abaixar e pegar uma coisa do chão): "Pick Up" do Mesh2Motion (https://github.com/Mesh2Motion/mesh2motion-app), licença CC0.
@@ -95,8 +94,7 @@ aos milhares (poucos triângulos e texturas de 512 ou 256).
   School Chair 01 e Metal Jerrycan, os mesmos do entulho.glb do prédio; o jogo usa os materiais que o
   prédio já carregou (as imagens não são carregadas duas vezes).
 
-Acampamento e Re Gun (desde 28/12/2026), todos do Poly Haven (polyhaven.com), licença CC0 (domínio público):
-- regun.glb: "Bolt Action Rifle 7.62" (sem a luneta), a Re Gun que o médico dá
+Acampamento (desde 28/12/2026), todos do Poly Haven (polyhaven.com), licença CC0 (domínio público):
 - acampamento/caixote-militar.glb: "Old Military Crate"
 - acampamento/caixa-municao.glb: "Ammo Box"
 - acampamento/galao-verde.glb: "Metal Jerrycan Green"
@@ -104,3 +102,8 @@ Texturas reduzidas para 512 x 512.
 Movimentos novos (modelos/movimentos.json): "Sleeping", "Idle_Talking" e "Salute" do Mesh2Motion (CC0); o
 "Desequilibrio" (perder o equilíbrio ao levar tiro) foi criado com poses-chave (ferramentas/receita-desequilibrio.json).
 As pessoas do acampamento são o soldado Rocketbox (soldado.glb, licença MIT, ver rocketbox-LICENSE.txt).
+
+Carros (desde 28/12/2026): os 6 do pacote "Zuujis Cars" (github.com/zuujis-cc0/free-game-assets-cars), licença CC0
+(ver carros/LICENCA-CC0.txt): skipjack (o carro), bluehour (o superesportivo), longnote (o GT), quickstep (o cupê),
+windshift (o carro de asa) e broadside (o carro velho). A tinta, os vidros e as luzes são ajustados pelo jogo.
+O carro esportivo vermelho continua o "Car Concept" (carro-esportivo.glb).

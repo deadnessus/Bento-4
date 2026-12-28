@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { arredondar } from './personagem.js';
 import { GLTFLoader } from '../vendor/three-extras.min.js';
 
-// Modelos realistas do Poly Haven (CC0): a pistola "Service Pistol" (Mateusz Sadek) e a granada
-// "Stick Grenade" (singaii). Ficam em modelos/pistola.glb e modelos/granada.glb.
+// Armas futuristas do "Sci-Fi Essentials Kit" de Quaternius (licença CC0), em modelos/futuro/: a pistola, o fuzil
+// (a Re Gun) e a granada. Nos arquivos o cano aponta para -x e a origem fica no punho.
 const cacheGLB = {};
 export function carregarGLB(url) {
   if (!cacheGLB[url]) cacheGLB[url] = fetch(url).then((r) => r.arrayBuffer())
@@ -18,9 +18,9 @@ function sombras(o) { o.traverse((m) => { if (m.isMesh) { m.castShadow = true; }
 // perto do centro de peso, para ela girar certo no ar.
 export function criarModeloGranada() {
   const g = new THREE.Group();
-  carregarGLB('modelos/granada.glb').then((gltf) => {
+  carregarGLB('modelos/futuro/granada.glb').then((gltf) => {
     const m = gltf.scene.clone(true); sombras(m);
-    m.position.y = -0.06; g.add(m);
+    m.scale.setScalar(0.5); g.add(m);
   }).catch(() => {
     // sem o arquivo: uma granada simples de reserva
     const r = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.1, 12), new THREE.MeshStandardMaterial({ color: 0x3d4a2a }));
@@ -37,20 +37,19 @@ export const ARMAS = {
   regun: { pente: 30, cadencia: 0.09, recarga: 2.0, dano: 0.8, espalha: 1.3, automatica: true },
 };
 
-// a Re Gun: o fuzil "Bolt Action Rifle 7.62" do Poly Haven (CC0), sem a luneta; a origem é o punho, o cano para +z
+// a Re Gun: o fuzil futurista; a origem é o punho, o cano para +z
+const ESCALA_FUZIL = 0.85, ESCALA_PISTOLA = 0.5;
 export function criarModeloReGun() {
   const g = new THREE.Group();
-  const boca = new THREE.Object3D(); boca.position.set(0, 0.07, 0.88); g.add(boca);
+  const boca = new THREE.Object3D(); boca.position.set(0, 0.06, 0.752 * ESCALA_FUZIL); g.add(boca);
   const ejetor = new THREE.Object3D(); ejetor.position.set(0.03, 0.1, 0.07); g.add(ejetor);
-  let ferrolho = null;
-  carregarGLB('modelos/regun.glb').then((gltf) => {
-    const real = gltf.scene.clone(true); sombras(real);
-    for (const n of ['bolt_action_rifle_7_62_scope', 'bolt_action_rifle_7_62_bullet_54mm']) real.getObjectByName(n)?.removeFromParent();
-    real.rotation.y = -Math.PI / 2; real.position.set(0, 0.05, 0.29); // no arquivo o cano aponta para +x e o gatilho fica em x = -0,29
-    ferrolho = real.getObjectByName('bolt_action_rifle_7_62_bolt_a');
+  let real = null;
+  carregarGLB('modelos/futuro/fuzil.glb').then((gltf) => {
+    real = gltf.scene.clone(true); sombras(real);
+    real.rotation.y = Math.PI / 2; real.scale.setScalar(ESCALA_FUZIL); // no arquivo o cano aponta para -x
     g.add(real);
   }).catch(() => {});
-  function coice(v) { if (ferrolho) ferrolho.position.x = -v * 0.03; }
+  function coice(v) { if (real) real.position.z = -v * 0.025; } // o fuzil todo dá um tranco para trás
   return { g, boca, ejetor, coice, comprida: true };
 }
 
@@ -73,21 +72,18 @@ export function criarModeloPistola() {
   for (const s of [-1, 1]) peca(new THREE.BoxGeometry(0.004, 0.008, 0.006), aco, s * 0.006, 0.075, -0.025); // mira de trás
   const boca = new THREE.Object3D(); boca.position.set(0, 0.055, 0.17); g.add(boca);
   const ejetor = new THREE.Object3D(); ejetor.position.set(0.018, 0.065, 0.06); g.add(ejetor);
-  // A pistola realista entra no lugar da de peças assim que o arquivo carrega.
-  // No arquivo o cano aponta para +x; aqui ele vai para +z, com o punho na origem.
-  let ferrolhoReal = null;
-  carregarGLB('modelos/pistola.glb').then((gltf) => {
-    const real = gltf.scene.clone(true); sombras(real);
-    real.getObjectByName('service_pistol_magazine_loaded')?.removeFromParent(); // o pente já fica dentro do punho
-    real.rotation.y = -Math.PI / 2; real.position.z = 0.02;
-    ferrolhoReal = real.getObjectByName('service_pistol_slide_a');
+  // A pistola futurista entra no lugar da de peças assim que o arquivo carrega.
+  let real = null;
+  carregarGLB('modelos/futuro/pistola.glb').then((gltf) => {
+    real = gltf.scene.clone(true); sombras(real);
+    real.rotation.y = Math.PI / 2; real.scale.setScalar(ESCALA_PISTOLA); // no arquivo o cano aponta para -x
     for (const o of [...g.children]) if (o.isMesh) o.visible = false;
     g.add(real);
-    boca.position.set(0, 0.062, 0.198); ejetor.position.set(0.02, 0.07, 0.09);
+    boca.position.set(0, 0.05, 0.372 * ESCALA_PISTOLA + 0.005); ejetor.position.set(0.02, 0.07, 0.05);
   }).catch(() => {});
   function coice(v) {
     ferrolho.position.z = 0.06 - v * 0.03;
-    if (ferrolhoReal) ferrolhoReal.position.x = 0.0302 - v * 0.025; // o ferrolho corre para trás no tiro
+    if (real) real.position.z = -v * 0.02; // a pistola dá um tranco para trás no tiro
   }
   return { g, ferrolho, boca, ejetor, coice };
 }

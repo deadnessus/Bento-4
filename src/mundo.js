@@ -126,7 +126,7 @@ export function criarMundo(cena) {
   cena.add(chao);
 
   // ---- a altura do chão num ponto: a mesma conta dos triângulos da grade
-  function altura(x, z) {
+  function alturaBase(x, z) {
     const gx = (x + TAM / 2) / CEL, gz = (z + TAM / 2) / CEL;
     const i = Math.floor(gx), j = Math.floor(gz);
     if (i < 0 || j < 0 || i >= N || j >= N) return alturaIdeal(x, z);
@@ -140,5 +140,58 @@ export function criarMundo(cena) {
     const e = 0.5;
     return { gx: (altura(x + e, z) - altura(x - e, z)) / (2 * e), gz: (altura(x, z + e) - altura(x, z - e)) / (2 * e) };
   }
-  return { chao, altura, inclinacao };
+  // ---- o relevo da cidade (28/12/2026): o chão do meio deixa de ser plano. Uma grade fina (a cada 1,25 m), com
+  // o mesmo material, entra no lugar da grade grande do meio, com a altura que a função "relevo" der em cada ponto
+  // (os montes de areia e de entulho). A altura do jogo lê a mesma grade, então os pés pisam onde a gente vê.
+  const RC = 1.25;
+  let relevo = null; // { n, meia, h }
+  function alturaRelevo(x, z) {
+    const gx = (x + relevo.meia) / RC, gz = (z + relevo.meia) / RC;
+    const i = Math.floor(gx), j = Math.floor(gz), n = relevo.n, L2 = n + 1, h = relevo.h;
+    if (i < 0 || j < 0 || i >= n || j >= n) return 0;
+    const fx = gx - i, fz = gz - j;
+    const a = h[j * L2 + i], b = h[j * L2 + i + 1], c = h[(j + 1) * L2 + i], d = h[(j + 1) * L2 + i + 1];
+    if (fx + fz <= 1) return a + (b - a) * fx + (c - a) * fz;
+    return d + (c - d) * (1 - fx) + (b - d) * (1 - fz);
+  }
+  function altura(x, z) {
+    const b = alturaBase(x, z);
+    return relevo && x * x + z * z < relevo.r2 ? b + alturaRelevo(x, z) : b;
+  }
+  function definirRelevo(fn, raio) {
+    const n = Math.ceil(raio * 2 / RC), meia = n * RC / 2, L2 = n + 1;
+    const h = new Float32Array(L2 * L2), pos = new Float32Array(L2 * L2 * 3), uv2 = new Float32Array(L2 * L2 * 2);
+    for (let j = 0; j < L2; j++) for (let i = 0; i < L2; i++) {
+      const x = -meia + i * RC, z = -meia + j * RC, k = j * L2 + i;
+      const v = Math.hypot(x, z) < raio - 2 ? fn(x, z) : 0;
+      // na borda, a grade fina fica 1 cm acima da grande (as duas se cruzam ali e piscariam)
+      const borda = Math.hypot(x, z) > raio - 22 ? 0.012 : 0;
+      h[k] = v; pos.set([x, alturaBase(x, z) + v + borda, z], k * 3); uv2.set([x / 7.5, z / 7.5], k * 2);
+    }
+    const ind = [];
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const cx = -meia + (i + 0.5) * RC, cz = -meia + (j + 0.5) * RC;
+      if (Math.hypot(cx, cz) > raio) continue;
+      const a = j * L2 + i, b = a + 1, c = a + L2, d = c + 1;
+      ind.push(a, c, b, c, d, b);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv2, 2));
+    g.setIndex(ind); g.computeVertexNormals(); g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, mat); m.name = 'chao-cidade';
+    m.receiveShadow = true; m.castShadow = true; cena.add(m);
+    // tira da grade grande os quadradinhos que ficam inteiros dentro da grade fina
+    const velho = geo.getIndex().array, novo = [];
+    for (let q = 0; q < velho.length; q += 6) {
+      const pa = velho[q], pd = velho[q + 4];
+      const dentro = [pa, pd].every((k) => Math.hypot(pos0(k, 0), pos0(k, 2)) < raio - 1.5);
+      if (!dentro) for (let t = 0; t < 6; t++) novo.push(velho[q + t]);
+    }
+    geo.setIndex(novo);
+    relevo = { n, meia, h, r2: (raio - 2) * (raio - 2) };
+    return m;
+  }
+  const pos0 = (k, eixo) => geo.getAttribute('position').array[k * 3 + eixo];
+  return { chao, altura, inclinacao, definirRelevo };
 }

@@ -140,9 +140,9 @@ function naBeira(rua, frac, lado = 1) {
   return { x: a.x + nx * lado * 1.7, z: a.z + nz * lado * 1.7, ang: Math.atan2(b.x - a.x, b.z - a.z) };
 }
 const CARROS = [
-  [0, 0.27, 'velho'], [0, 0.2, 'hatch', 0xe8a020], [0, 0.34, 'hatch', 0x3a6ea8], [0, 0.58, 'super'], [0, 0.85, 'hatch', 0xb8b4ac],
-  [0, 0.05, 'real'], [1, 0.1, 'hatch', 0x8a2a22], [1, 0.3, 'super', 0xd02818], [1, 0.52, 'hatch', 0x2f5a3a], [1, 0.75, 'hatch', 0xd8d0b8],
-  [3, 0.3, 'hatch', 0x50546a], [5, 0.45, 'hatch', 0xc89a50], [7, 0.25, 'hatch', 0x6a3a5a], [2, 0.4, 'super', 0x2a5ad0],
+  [0, 0.27, 'velho'], [0, 0.2, 'hatch', 0xb08a50], [0, 0.34, 'cupe'], [0, 0.58, 'super'], [0, 0.85, 'hatch', 0xb8b4ac],
+  [0, 0.05, 'real'], [1, 0.1, 'gt'], [1, 0.3, 'asa'], [1, 0.52, 'hatch', 0x2f5a3a], [1, 0.75, 'real'],
+  [3, 0.3, 'gt', 0x50546a], [5, 0.45, 'hatch'], [7, 0.25, 'cupe', 0x6a3a5a], [2, 0.4, 'super', 0x2a5ad0],
 ];
 const carros = CARROS.map(([rua, f, tipo, cor]) => { const p = naBeira(rua, f); return criarCarro(cena, solidos, chaoCarros, { ...p, cor }, tipo); });
 let carro = null;   // o carro que está sendo dirigido
@@ -160,6 +160,55 @@ for (const c of carros) c.registrarAcertaveis(acertaveis); // a bala também ace
 // o acampamento de guerra na praça do meio (as barracas, a enfermaria, os sacos de areia) e as pessoas
 const acamp = criarAcampamento(cena, { solidos, malhasSolidas, acertaveis });
 predio.retangulos.push(...acamp.retangulos);
+// ---- o chão da cidade não é plano (28/12/2026): areia que o vento juntou (dunas baixas e ondinhas) e montes de
+// entulho espalhados. As ruas, a praça, as casas, os prédios e as barracas continuam no chão (a altura vai a zero
+// perto deles, devagar).
+const montes = [];
+const relevoCidade = (() => {
+  const hash = (i, j) => { let h = (i * 374761393 + j * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
+  const rn = (x, z) => {
+    const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j, u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz);
+    const a = hash(i, j), b = hash(i + 1, j), c = hash(i, j + 1), d = hash(i + 1, j + 1);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  };
+  const fbm = (x, z) => rn(x, z) * 0.5 + rn(x * 2.03 + 5, z * 2.03) * 0.25 + rn(x * 4.1, z * 4.1 + 3) * 0.125;
+  const suave = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  // os montes de entulho: um em cada quadrado de 11 m, em 40% deles
+  const Q = 11;
+  for (let i = -15; i <= 15; i++) for (let j = -15; j <= 15; j++) {
+    if (hash(i + 99, j - 7) > 0.4) continue;
+    montes.push({ x: (i + hash(i, j + 3)) * Q, z: (j + hash(i + 5, j)) * Q, R: 2 + hash(i - 3, j + 9) * 3.2, h: 0.6 + hash(i + 8, j - 2) * 1.4 });
+  }
+  const distRet = (x, z) => {
+    let d = 99;
+    for (const r of predio.retangulos) d = Math.min(d, Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.z0 - z, 0, z - r.z1)));
+    return d;
+  };
+  return (x, z) => {
+    const r = Math.hypot(x, z);
+    const k = suave(0.4, 4, planta.folgaDaRua(x, z)) * suave(0.5, 4, distRet(x, z)) * suave(PRACA + 2, PRACA + 9, r) * (1 - suave(140, 156, r));
+    if (k <= 0) return 0;
+    // areia: dunas baixas e ondinhas que o vento faz (cristas de uns 60 cm de uma para outra)
+    const dunas = Math.max(0, fbm(x / 13, z / 13) - 0.3) * 2.6 + fbm(x / 40 + 9, z / 40) * 0.5;
+    const ondas = (Math.sin(x * 0.8 + z * 0.55 + fbm(x / 4, z / 4) * 5) * 0.5 + 0.5) * 0.07;
+    // entulho: o monte com a superfície cheia de calombos (pedaços de concreto e tijolo embaixo da areia)
+    let entulho = 0;
+    for (const m of montes) {
+      const d2 = ((x - m.x) ** 2 + (z - m.z) ** 2) / (m.R * m.R);
+      if (d2 < 1) entulho = Math.max(entulho, m.h * (1 - d2) * (1 - d2) * (0.75 + fbm(x * 1.7, z * 1.7) * 0.5));
+    }
+    return k * (dunas + ondas + entulho);
+  };
+})();
+acertaveis.push(mundo.definirRelevo(relevoCidade, 158));
+// pedaços de concreto, tijolos e lixo também em cima dos montes de entulho (o mesmo espalhado das ruas)
+const pontoNaRuaOuMonte = (rnd) => {
+  if (rnd() < 0.3) {
+    const m = montes[Math.floor(rnd() * montes.length)], a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * m.R * 0.8;
+    return { x: m.x + Math.cos(a) * d, z: m.z + Math.sin(a) * d };
+  }
+  return planta.pontoNaRua(rnd);
+};
 const CAMINHOS = [];
 {
   const roda = []; for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; roda.push({ x: Math.cos(a) * 8, z: Math.sin(a) * 8 }); }
@@ -182,7 +231,7 @@ const espalhados = (() => {
     return h < 30 && Math.hypot(gx, gz) < 0.45;
   };
   const celular = matchMedia('(pointer: coarse)').matches;
-  return criarEspalhados(cena, { so: ['capim', 'rua'], ruas: planta.pontoNaRua, livre, altura: terreno, solidos, malhasSolidas, acertaveis, predio: null, modelosPredio: carregarModelos().then((m) => m.modelos), materiaisPredio: materiaisCidade, densidade: celular ? 0.6 : 1 });
+  return criarEspalhados(cena, { so: ['capim', 'rua'], ruas: pontoNaRuaOuMonte, livre, altura: terreno, solidos, malhasSolidas, acertaveis, predio: null, modelosPredio: carregarModelos().then((m) => m.modelos), materiaisPredio: materiaisCidade, densidade: celular ? 0.6 : 1 });
 })();
 const arma = criarArma(cena, camera, { acertaveis, acertar: (h, d) => inimigo.acertar(h) || soldado.acertar(h) || canhao.acertar(h) || carros.reduce((r, c) => r || c.acertar(h), null) || alvos.acertar(h, d), som: (...a) => som(...a), aoAcertar: (r) => mostrarAcerto(r) });
 const interativos = [];    // caixas, placas

@@ -29,3 +29,8 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
 - 14 carros nas ruas, entre eles o carro velho, o mais rápido do jogo.
 - Céu com nuvens feitas com ruído procedural e o dia e a noite de 11 minutos (5 de manhã, 1 de tarde, 5 de noite).
 - Levar tiro faz perder o equilíbrio.
+
+## Chão com areia e entulho, carros de verdade e armas futuristas (28/12/2026)
+- O chão da cidade não é mais plano: dunas de areia, ondinhas e montes de entulho (src/mundo.js, definirRelevo).
+- Todos os carros são modelos pesquisados (6 do pacote Zuujis Cars, CC0, e o Car Concept).
+- Pistola, Re Gun e granada futuristas (Sci-Fi Essentials Kit de Quaternius, CC0).

@@ -1,12 +1,10 @@
-// Carros para dirigir, feitos de caixas pelo próprio jogo, sempre com as janelas abertas
-// (sem vidro dos lados: dá para atirar para fora). No carro, +z é a frente e +x é a esquerda;
-// o motorista senta do lado esquerdo.
-// - hatch: um carro compacto com medidas de um carro de verdade (4,3 m x 1,8 m x 1,58 m, 2,6 m entre os eixos).
-// - super: um superesportivo de motor central, inspirado nos carros esportivos (4,8 m x 2,0 m x 1,22 m), bem baixo,
-//   em cunha e com aerofólio, sem marca nem logotipo. É mais rápido e o motorista vai quase deitado.
-// - real: um carro esportivo realista feito por artista (modelos/carro-esportivo.glb, o "Car Concept" dos exemplos
-//   do glTF, de Eric Chadwick / Darmstadt Graphics Group, licença CC-BY 4.0), sem marca de fábrica. O motorista
-//   senta no meio, como nos carros de corrida.
+// Carros para dirigir. No carro, +z é a frente e +x é a esquerda; o motorista senta do lado esquerdo.
+// Os carros são modelos grátis feitos por artistas (pesquisados), sem marca nem logotipo:
+// - os 6 do pacote "Zuujis Cars" (modelos/carros/, licença CC0): skipjack (carro de 5 portas), broadside (o carro
+//   velho de motor V8, o mais rápido), bluehour (superesportivo), longnote (GT), quickstep (cupê) e windshift (com
+//   asa). Cada um tem as rodas separadas (wheel_fl, wheel_fr, wheel_rl, wheel_rr), que giram e viram no jogo.
+// - real: o "Car Concept" dos exemplos do glTF (modelos/carro-esportivo.glb, de Eric Chadwick / Darmstadt Graphics
+//   Group, licença CC-BY 4.0). O motorista senta no meio, como nos carros de corrida.
 import * as THREE from 'three';
 import { materialPBR } from './pbr.js';
 import { GLTFLoader } from '../vendor/three-extras.min.js';
@@ -14,17 +12,41 @@ import { GLTFLoader } from '../vendor/three-extras.min.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const TIPOS = {
   hatch: {
-    nome: 'carro', comp: 4.3, larg: 1.8, alto: 1.58, eixos: 2.6, roda: 0.33, rodaX: 0.84, larguraRoda: 0.24,
-    velMax: 24, velRe: 6, acel: 8, freio: 16, re: 5, arrasto: 1.6, curvaMax: 0.55, // m/s e m/s² (24 m/s = 86 km/h)
-    // onde fica o personagem sentado (a origem dele, perto do chão do carro), o volante e a mão esquerda no volante
-    assento: V(0.38, 0.1, -0.15), volante: V(0.38, 1.08, 0.09), pega: V(0.57, 1.09, 0.07),
-    circulos: [-1.45, 0, 1.45], raio: 0.9, saida: 1.45, portaY: 1,
+    nome: 'carro', arquivo3d: 'modelos/carros/skipjack.glb', comp: 4.25, larg: 1.98, alto: 1.49, eixos: 2.64, roda: 0.315, rodaX: 0.775, larguraRoda: 0.24,
+    velMax: 26, velRe: 7, acel: 9, freio: 14, re: 6, arrasto: 1.4, curvaMax: 0.52,   // 94 km/h
+    assento: V(0.37, -0.09, 0.31), volante: V(0.37, 0.89, 0.55), pega: V(0.56, 0.9, 0.53),
+    circulos: [-1.38, 0, 1.38], raio: 0.95, saida: 1.55, portaY: 0.85,
   },
   super: {
-    nome: 'superesportivo', comp: 4.8, larg: 2.0, alto: 1.22, eixos: 2.7, roda: 0.36, rodaX: 0.9, larguraRoda: 0.32,
-    velMax: 42, velRe: 7, acel: 14, freio: 24, re: 6, arrasto: 1.4, curvaMax: 0.5,    // 42 m/s = 151 km/h
-    assento: V(0.42, -0.22, -0.4), volante: V(0.42, 0.76, -0.16), pega: V(0.61, 0.77, -0.18),
-    circulos: [-1.65, 0, 1.65], raio: 1.0, saida: 1.55, portaY: 0.7,
+    nome: 'superesportivo', arquivo3d: 'modelos/carros/bluehour.glb', comp: 4.63, larg: 2.23, alto: 1.18, eixos: 2.75, roda: 0.345, rodaX: 0.85, larguraRoda: 0.24,
+    velMax: 44, velRe: 7, acel: 15, freio: 22, re: 6, arrasto: 1.4, curvaMax: 0.52,   // 158 km/h
+    assento: V(0.37, -0.24, 0.45), volante: V(0.37, 0.74, 0.69), pega: V(0.56, 0.75, 0.67),
+    circulos: [-1.56, 0, 1.56], raio: 0.95, saida: 1.55, portaY: 0.7,
+  },
+  gt: {
+    nome: 'carro GT', arquivo3d: 'modelos/carros/longnote.glb', comp: 4.73, larg: 2.14, alto: 1.27, eixos: 2.73, roda: 0.344, rodaX: 0.81, larguraRoda: 0.24,
+    velMax: 42, velRe: 7, acel: 13, freio: 20, re: 6, arrasto: 1.4, curvaMax: 0.52,   // 151 km/h
+    assento: V(0.37, -0.16, -0.15), volante: V(0.37, 0.82, 0.09), pega: V(0.56, 0.83, 0.07),
+    circulos: [-1.62, 0, 1.62], raio: 0.95, saida: 1.55, portaY: 0.78,
+  },
+  cupe: {
+    nome: 'cupê', arquivo3d: 'modelos/carros/quickstep.glb', comp: 4.4, larg: 2.04, alto: 1.29, eixos: 2.56, roda: 0.327, rodaX: 0.785, larguraRoda: 0.24,
+    velMax: 36, velRe: 7, acel: 12, freio: 18, re: 6, arrasto: 1.4, curvaMax: 0.52,   // 130 km/h
+    assento: V(0.37, -0.16, 0.02), volante: V(0.37, 0.82, 0.26), pega: V(0.56, 0.83, 0.24),
+    circulos: [-1.45, 0, 1.45], raio: 0.95, saida: 1.55, portaY: 0.78,
+  },
+  asa: {
+    nome: 'carro de asa', arquivo3d: 'modelos/carros/windshift.glb', comp: 4.76, larg: 2.14, alto: 1.35, eixos: 2.79, roda: 0.344, rodaX: 0.815, larguraRoda: 0.24,
+    velMax: 40, velRe: 7, acel: 14, freio: 21, re: 6, arrasto: 1.4, curvaMax: 0.52,   // 144 km/h
+    assento: V(0.37, -0.11, 0.3), volante: V(0.37, 0.87, 0.54), pega: V(0.56, 0.88, 0.52),
+    circulos: [-1.63, 0, 1.63], raio: 0.95, saida: 1.55, portaY: 0.83,
+  },
+  // carro velho (o broadside: motor V8, capô comprido e a tinta desbotada), mas é o mais rápido do jogo
+  velho: {
+    nome: 'carro velho', arquivo3d: 'modelos/carros/broadside.glb', comp: 5.08, larg: 2.16, alto: 1.42, eixos: 2.95, roda: 0.357, rodaX: 0.835, larguraRoda: 0.24,
+    velMax: 54, velRe: 7, acel: 17, freio: 26, re: 6, arrasto: 1.4, curvaMax: 0.52,   // 194 km/h
+    assento: V(0.37, -0.02, 0.1), volante: V(0.37, 0.96, 0.34), pega: V(0.56, 0.97, 0.32),
+    circulos: [-1.79, 0, 1.79], raio: 0.95, saida: 1.55, portaY: 0.92,
   },
   real: {
     nome: 'carro esportivo', comp: 4.36, larg: 2.05, alto: 1.15, eixos: 2.8, roda: 0.384, rodaX: 0.98, larguraRoda: 0.28,
@@ -32,14 +54,6 @@ export const TIPOS = {
     assento: V(0, -0.3, 0.6), volante: V(0, 0.655, 0.85), pega: V(0.19, 0.665, 0.83),
     circulos: [-1.45, 0, 1.5], raio: 1.0, saida: 1.6, portaY: 0.7,
     modelo: 'modelos/carro-esportivo.glb', deslocZ: -0.086, // o meio entre os eixos do modelo fica em z = 0,086
-  },
-  // carro velho (um sedã dos anos 70, comprido e quadrado, com a tinta desbotada e ferrugem), mas com um motor
-  // enorme: é o mais rápido do jogo
-  velho: {
-    nome: 'carro velho', comp: 5.0, larg: 1.9, alto: 1.42, eixos: 2.9, roda: 0.34, rodaX: 0.84, larguraRoda: 0.24,
-    velMax: 54, velRe: 7, acel: 17, freio: 20, re: 6, arrasto: 1.2, curvaMax: 0.5,     // 54 m/s = 194 km/h
-    assento: V(0.4, 0.05, -0.25), volante: V(0.4, 1.0, 0.0), pega: V(0.59, 1.01, -0.02),
-    circulos: [-1.7, 0, 1.7], raio: 0.95, saida: 1.5, portaY: 0.95,
   },
   // barco de pesca de 5 m com motor de popa (modelos/barco.glb): anda só na água do lago; o piloto senta no banco
   // do lado do painel e guia pelo volante; o motor vira junto
@@ -52,140 +66,8 @@ export const TIPOS = {
   },
 };
 const GRAVIDADE = 22;
-
-// ---- a carroceria de cada tipo
-function corpoHatch(C, caixa, mat, pintura, escuro, banco, grupo) {
-  const meia = C.larg / 2;
-  // embaixo: o chão do carro e as saias
-  caixa(C.larg - 0.1, 0.1, 2.5, 0, 0.17, -0.2, escuro);
-  // capô (frente) e porta-malas (trás)
-  caixa(C.larg, 0.6, 1.4, 0, 0.66, 1.45);
-  caixa(C.larg - 0.04, 0.12, 0.25, 0, 0.42, 2.12, escuro);        // para-choque da frente
-  caixa(C.larg, 0.7, 0.6, 0, 0.67, -1.85);
-  caixa(C.larg - 0.04, 0.12, 0.2, 0, 0.42, -2.15, escuro);         // para-choque de trás
-  // portas (dos dois lados), até a altura da janela
-  for (const s of [1, -1]) caixa(0.08, 0.66, 2.5, s * (meia - 0.04), 0.65, -0.3);
-  // painel e o vidro da frente (o de trás também); dos lados não tem vidro
-  caixa(C.larg - 0.16, 0.3, 0.35, 0, 0.86, 0.6, escuro);
-  const vidro = new THREE.MeshStandardMaterial({ color: 0x9fc7e0, transparent: true, opacity: 0.25, roughness: 0.05, metalness: 0.2, depthWrite: false, side: THREE.DoubleSide });
-  const parabrisa = new THREE.Mesh(new THREE.PlaneGeometry(C.larg - 0.12, 0.72), vidro);
-  parabrisa.position.set(0, 1.26, 0.6); parabrisa.rotation.x = -0.67; grupo.add(parabrisa);
-  const traseiro = new THREE.Mesh(new THREE.PlaneGeometry(C.larg - 0.12, 0.62), vidro);
-  traseiro.position.set(0, 1.26, -1.4); traseiro.rotation.x = 0.49; grupo.add(traseiro);
-  // colunas e teto
-  const coluna = (z0, y0, z1, y1, x) => {
-    const len = Math.hypot(z1 - z0, y1 - y0);
-    const b = caixa(0.07, len, 0.08, x, (y0 + y1) / 2, (z0 + z1) / 2);
-    b.rotation.x = Math.atan2(z1 - z0, y1 - y0);
-  };
-  for (const s of [1, -1]) {
-    const x = s * (meia - 0.05);
-    coluna(0.82, 0.98, 0.38, C.alto - 0.04, x);   // coluna da frente (inclinada)
-    coluna(-0.35, 0.98, -0.35, C.alto - 0.04, x); // coluna do meio
-    coluna(-1.55, 0.98, -1.25, C.alto - 0.04, x); // coluna de trás
-  }
-  caixa(C.larg - 0.04, 0.06, 1.7, 0, C.alto - 0.03, -0.43);   // teto
-  // bancos: os dois da frente e o de trás
-  for (const x of [0.38, -0.38]) {
-    caixa(0.5, 0.14, 0.5, x, 0.6, -0.2, banco);
-    const encosto = caixa(0.5, 0.65, 0.12, x, 0.95, -0.42, banco); encosto.rotation.x = -0.18;
-  }
-  caixa(C.larg - 0.2, 0.14, 0.5, 0, 0.6, -1.2, banco);
-  caixa(C.larg - 0.2, 0.55, 0.12, 0, 0.92, -1.48, banco);
-  // faróis e lanternas
-  const farol = mat(0xfff4cc, { emissive: 0xfff0b0, emissiveIntensity: 3.5 }); // brilho emissivo: acima de 1, o brilho espalha
-  const lanterna = mat(0x8a1010, { emissive: 0xff2010, emissiveIntensity: 2.2 });
-  for (const s of [1, -1]) {
-    caixa(0.32, 0.12, 0.04, s * 0.62, 0.82, 2.16, farol);
-    caixa(0.3, 0.14, 0.04, s * 0.65, 0.86, -2.16, lanterna);
-  }
-}
-
-function corpoSuper(C, caixa, mat, pintura, escuro, banco, grupo) {
-  const meia = C.larg / 2;
-  // peça em cunha: um perfil de lado (z, y) esticado na largura
-  const cunha = (pontos, largura, x, m = pintura) => {
-    const forma = new THREE.Shape(pontos.map(([z, y]) => new THREE.Vector2(z, y)));
-    const geo = new THREE.ExtrudeGeometry(forma, { depth: largura, bevelEnabled: false });
-    geo.rotateY(-Math.PI / 2); geo.translate(x + largura / 2, 0, 0); // o perfil vira o lado do carro
-    const malha = new THREE.Mesh(geo, m); malha.castShadow = malha.receiveShadow = true; grupo.add(malha); return malha;
-  };
-  // frente baixa e comprida (o bico quase no chão) e a traseira com o motor
-  cunha([[0.7, 0.1], [2.3, 0.1], [2.42, 0.22], [2.36, 0.4], [0.7, 0.72]], C.larg, 0);
-  cunha([[-2.42, 0.12], [-0.95, 0.12], [-0.95, C.alto], [-1.35, C.alto - 0.02], [-2.38, 0.9], [-2.45, 0.55]], C.larg, 0);
-  // o chão bem baixo e as portas, com a janela grande
-  caixa(C.larg - 0.08, 0.1, 1.7, 0, 0.08, -0.12, escuro);
-  for (const s of [1, -1]) {
-    cunha([[-0.95, 0.1], [0.7, 0.1], [0.7, 0.7], [-0.95, 0.62]], 0.08, s * (meia - 0.04));
-    caixa(0.06, 0.3, 0.42, s * (meia + 0.005), 0.55, -1.2, escuro);   // entrada de ar atrás da porta
-  }
-  // painel, vidro da frente bem deitado, colunas e teto
-  caixa(C.larg - 0.2, 0.18, 0.4, 0, 0.6, 0.5, escuro);
-  const vidro = new THREE.MeshStandardMaterial({ color: 0x9fc7e0, transparent: true, opacity: 0.25, roughness: 0.05, metalness: 0.2, depthWrite: false, side: THREE.DoubleSide });
-  const z0 = 0.72, y0 = 0.72, z1 = -0.2, y1 = C.alto - 0.03, len = Math.hypot(z0 - z1, y1 - y0);
-  const parabrisa = new THREE.Mesh(new THREE.PlaneGeometry(C.larg - 0.24, len), vidro);
-  parabrisa.position.set(0, (y0 + y1) / 2, (z0 + z1) / 2); parabrisa.rotation.x = -Math.atan2(z0 - z1, y1 - y0); grupo.add(parabrisa);
-  for (const s of [1, -1]) {
-    const b = caixa(0.07, len, 0.08, s * (meia - 0.12), (y0 + y1) / 2, (z0 + z1) / 2);
-    b.rotation.x = -Math.atan2(z0 - z1, y1 - y0);
-  }
-  caixa(C.larg - 0.22, 0.05, 0.78, 0, C.alto - 0.025, -0.58);         // teto
-  // bancos baixos, quase deitados
-  for (const x of [0.42, -0.42]) {
-    caixa(0.5, 0.1, 0.5, x, 0.3, -0.45, banco);
-    const encosto = caixa(0.5, 0.62, 0.1, x, 0.62, -0.78, banco); encosto.rotation.x = -0.35;
-  }
-  // aerofólio atrás
-  caixa(C.larg - 0.1, 0.05, 0.32, 0, 1.08, -2.2, escuro);
-  for (const s of [1, -1]) caixa(0.05, 0.22, 0.12, s * 0.55, 0.96, -2.12, escuro);
-  // faróis finos e lanternas
-  const farol = mat(0xfff4cc, { emissive: 0xfff0b0, emissiveIntensity: 3.5 });
-  const lanterna = mat(0x8a1010, { emissive: 0xff2010, emissiveIntensity: 2.2 });
-  for (const s of [1, -1]) {
-    const f = caixa(0.42, 0.05, 0.25, s * 0.66, 0.4, 2.2, farol); f.rotation.x = 0.35;
-    caixa(0.5, 0.06, 0.04, s * 0.6, 0.78, -2.41, lanterna);
-  }
-  caixa(C.larg - 0.3, 0.12, 0.05, 0, 0.32, -2.43, escuro);         // saída de ar de trás
-}
-
-function corpoVelho(C, caixa, mat, pintura, escuro, banco, grupo) {
-  const meia = C.larg / 2;
-  const cromo = mat(0xc8ccd0, { metalness: 0.95, roughness: 0.25 });
-  const ferrugem = materialPBR('ferrugem', { metros: 0.5, metal: true, local: true });
-  caixa(C.larg - 0.1, 0.1, 2.6, 0, 0.18, -0.2, escuro);
-  // capô bem comprido, porta-malas comprido e as portas (sedã de 4 portas)
-  caixa(C.larg, 0.5, 1.75, 0, 0.62, 1.6);
-  caixa(C.larg, 0.55, 1.3, 0, 0.64, -1.85);
-  for (const s of [1, -1]) caixa(0.08, 0.6, 2.2, s * (meia - 0.04), 0.62, -0.1);
-  caixa(C.larg + 0.06, 0.14, 0.12, 0, 0.42, 2.5, cromo);   // para-choques cromados
-  caixa(C.larg + 0.06, 0.14, 0.12, 0, 0.42, -2.52, cromo);
-  // grade e faróis redondos
-  caixa(C.larg - 0.5, 0.26, 0.04, 0, 0.66, 2.48, cromo);
-  const farol = mat(0xfff4cc, { emissive: 0xfff0b0, emissiveIntensity: 3.5 });
-  const lanterna = mat(0x8a1010, { emissive: 0xff2010, emissiveIntensity: 2.2 });
-  for (const s of [1, -1]) {
-    const f = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.05, 14), farol);
-    f.rotation.x = Math.PI / 2; f.position.set(s * 0.7, 0.68, 2.49); grupo.add(f);
-    caixa(0.36, 0.14, 0.04, s * 0.65, 0.72, -2.51, lanterna);
-  }
-  // a cabine: painel, vidros da frente e de trás, colunas finas e teto
-  caixa(C.larg - 0.16, 0.26, 0.35, 0, 0.98, 0.55, escuro);
-  const vidro = new THREE.MeshStandardMaterial({ color: 0x9fc7e0, transparent: true, opacity: 0.25, roughness: 0.05, metalness: 0.2, depthWrite: false, side: THREE.DoubleSide });
-  const parabrisa = new THREE.Mesh(new THREE.PlaneGeometry(C.larg - 0.14, 0.6), vidro);
-  parabrisa.position.set(0, 1.15, 0.62); parabrisa.rotation.x = -0.55; grupo.add(parabrisa);
-  const traseiro = new THREE.Mesh(new THREE.PlaneGeometry(C.larg - 0.14, 0.55), vidro);
-  traseiro.position.set(0, 1.15, -1.13); traseiro.rotation.x = 0.55; grupo.add(traseiro);
-  const coluna = (z0, y0, z1, y1, x) => { const len = Math.hypot(z1 - z0, y1 - y0); const b = caixa(0.06, len, 0.07, x, (y0 + y1) / 2, (z0 + z1) / 2, cromo); b.rotation.x = Math.atan2(z1 - z0, y1 - y0); };
-  for (const s of [1, -1]) { const x = s * (meia - 0.05); coluna(0.78, 0.92, 0.46, C.alto - 0.03, x); coluna(-0.3, 0.92, -0.3, C.alto - 0.03, x); coluna(-1.3, 0.92, -0.98, C.alto - 0.03, x); }
-  caixa(C.larg - 0.06, 0.06, 1.5, 0, C.alto - 0.03, -0.27);
-  // bancos inteiriços (de sofá), como nos carros antigos
-  caixa(C.larg - 0.25, 0.14, 0.55, 0, 0.56, -0.3, banco); caixa(C.larg - 0.25, 0.6, 0.12, 0, 0.88, -0.56, banco);
-  caixa(C.larg - 0.25, 0.14, 0.5, 0, 0.56, -1.25, banco); caixa(C.larg - 0.25, 0.55, 0.12, 0, 0.86, -1.5, banco);
-  // manchas de ferrugem e a tampa do capô de outra cor (trocada no ferro-velho)
-  for (const [lx, lz, x, y, z] of [[0.6, 0.5, 0.4, 0.875, 1.9], [0.4, 0.35, -0.5, 0.875, 1.2], [0.5, 0.4, -0.3, 0.925, -1.6]]) caixa(lx, 0.01, lz, x, y, z, ferrugem);
-  for (const s of [1, -1]) caixa(0.01, 0.22, 0.6, s * (meia + 0.002), 0.45, -1.4 + s * 0.3, ferrugem);
-  caixa(0.03, 0.16, 0.16, -0.75, 0.5, -2.56, cromo); // o escapamento
-}
+// a cor de cada carro, quando a lista do mundo não diz outra (as cores dos modelos)
+const CORES = { hatch: 0x2f62c8, super: 0x18b8b0, gt: 0x8a2a9a, cupe: 0xc8301c, asa: 0x2a9a3a };
 
 export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
   const C = TIPOS[tipo];
@@ -198,16 +80,9 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
   const verniz = (cor, rough, metal) => new THREE.MeshPhysicalMaterial({ color: cor, roughness: rough, metalness: metal, clearcoat: 1, clearcoatRoughness: 0.03 });
   // o carro velho tem a tinta desbotada (fosca, sem verniz); os outros podem vir de outra cor (inicio.cor)
   const pintura = tipo === 'velho' ? new THREE.MeshStandardMaterial({ color: inicio.cor ?? 0x6f8f86, roughness: 0.78, metalness: 0.15 })
-    : tipo === 'super' ? verniz(inicio.cor ?? 0x8ad615, 0.35, 0.5) : verniz(inicio.cor ?? 0xe8a020, 0.45, 0.4);
+    : verniz(inicio.cor ?? CORES[tipo] ?? 0xe8a020, 0.35, 0.5);
   pintura.userData.tinta = true;
   const escuro = materialPBR('metal', { metros: 0.6, cor: 0x5a5c60, metal: true, relevo: 0.4, local: true });
-  const banco = materialPBR('tecido', { metros: 0.4, cor: 0x6a7080, local: true });
-  const caixa = (lx, ly, lz, x, y, z, m = pintura) => {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(lx, ly, lz), m);
-    b.position.set(x, y, z); b.castShadow = true; b.receiveShadow = true; grupo.add(b); return b;
-  };
-  const corpo = { hatch: corpoHatch, super: corpoSuper, velho: corpoVelho }[tipo];
-  if (corpo) corpo(C, caixa, mat, pintura, escuro, banco, grupo);
   // o barco: o casco e o motor vêm do modelo; o motor fica num pivô para virar com o volante
   const barco = C.barco ? { motor: new THREE.Group(), helice: new THREE.Object3D() } : null;
   if (barco) {
@@ -241,7 +116,7 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
   for (const [x, z] of C.barco ? [] : [[C.rodaX, C.eixos / 2], [-C.rodaX, C.eixos / 2], [C.rodaX, -C.eixos / 2], [-C.rodaX, -C.eixos / 2]]) {
     const vira = new THREE.Group(); vira.position.set(x, C.roda, z); grupo.add(vira);
     const gira = new THREE.Group(); vira.add(gira);
-    if (!C.modelo) {
+    if (!C.modelo && !C.arquivo3d) {
       const p = new THREE.Mesh(geoRoda, pneu); p.castShadow = true; gira.add(p);
       gira.add(new THREE.Mesh(geoCalota, calota));
     }
@@ -249,6 +124,7 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
   }
   const janelas = []; // vidros das portas (só no carro realista): descem quando o motorista atira
   if (C.modelo) carregarCarroReal(C, grupo, rodas, janelas, () => marcarMalhas());
+  if (C.arquivo3d) carregarCarroArtista(C, grupo, rodas, pintura, () => marcarMalhas());
 
   // ---- estado
   const c = {
@@ -571,4 +447,46 @@ function carregarCarroReal(C, grupo, rodas, janelas, pronto) {
     }
     pronto();
   }, undefined, () => { /* sem o arquivo, o carro fica invisível: não acontece no jogo publicado */ });
+}
+
+// ---- carros do pacote Zuujis: cada material tem um nome (paint, glass, chrome, tyre...), e cada roda é uma peça
+// com o centro no eixo. A tinta vira a do jogo (com verniz, ou desbotada no carro velho); as rodas vão para os
+// grupos do jogo que giram e viram.
+const cacheCarros = {};
+function carregarCarroArtista(C, grupo, rodas, pintura, pronto) {
+  if (!cacheCarros[C.arquivo3d]) cacheCarros[C.arquivo3d] = new Promise((ok, erro) => new GLTFLoader().load(C.arquivo3d, ok, undefined, erro));
+  cacheCarros[C.arquivo3d].then((gltf) => {
+    const m = gltf.scene.clone(true);
+    const trocados = new Map();
+    m.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = true; o.receiveShadow = true;
+      const lista = Array.isArray(o.material) ? o.material : [o.material];
+      const novos = lista.map((mt) => {
+        if (!mt) return mt;
+        if (mt.name === 'paint') return pintura;
+        if (!trocados.has(mt)) {
+          const n = mt.clone();
+          if (mt.name === 'glass') { n.transparent = true; n.opacity = 0.35; n.roughness = 0.05; n.metalness = 0.2; n.depthWrite = false; n.color.set(0x1a2228); }
+          else if (mt.name === 'chrome') { n.metalness = 1; n.roughness = 0.12; }
+          else if (mt.name === 'tyre') { n.roughness = 0.92; n.metalness = 0; }
+          else if (mt.name === 'rim') { n.metalness = 0.9; n.roughness = 0.28; }
+          else if (mt.name === 'headlight') { n.emissive = new THREE.Color(0xfff2d8); n.emissiveIntensity = 1.6; }
+          else if (mt.name === 'taillight') { n.emissive = new THREE.Color(0xff2010); n.emissiveIntensity = 1.2; }
+          else if (mt.name === 'interior' || mt.name === 'trim') { n.roughness = Math.max(0.6, n.roughness); }
+          trocados.set(mt, n);
+        }
+        return trocados.get(mt);
+      });
+      o.material = Array.isArray(o.material) ? novos : novos[0];
+    });
+    grupo.add(m);
+    for (const w of rodas) {
+      const r = m.getObjectByName('wheel_' + (w.frente ? 'f' : 'r') + (w.vira.position.x > 0 ? 'l' : 'r'));
+      if (!r) continue;
+      w.vira.position.set(r.position.x, r.position.y, r.position.z);
+      r.position.set(0, 0, 0); w.gira.add(r);
+    }
+    pronto();
+  }).catch(() => { /* sem o arquivo, o carro fica invisível: não acontece no jogo publicado */ });
 }
