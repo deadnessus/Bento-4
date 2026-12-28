@@ -21,6 +21,7 @@ import { criarCarro } from './carro.js';
 import { criarPraia } from './praia.js';
 import { criarBau } from './bau.js';
 import { criarCabana, criarCabanaReal } from './cabana.js';
+import { criarPraiaGuerra } from './praia-guerra.js';
 import { CASAS_SECRETAS, MAR } from './mundo.js';
 import { criarPostes } from './postes.js';
 import { criarFratura } from './fratura.js';
@@ -393,8 +394,11 @@ const CONTADORES = [
     : 'Você parece de confiança. Eu vi uma cabana escondida nas montanhas, com um Canhão de Plasma dentro: a bola verde explode tudo em volta! Fica para o ' + rumo + ', uns ' + metros + ' metros daqui, num cantinho plano lá no alto, a uns ' + alto + ' metros. Boa sorte, guerreiro.';
   return { ...c, x, z, ang: Math.atan2(-x, -z), texto, fala: { falando: 0 } };
 });
+// a praia em guerra: navios de metal, destroços e os guardas de roupa azul (src/praia-guerra.js)
+const praiaGuerra = criarPraiaGuerra(cena, { altura: mundo.altura, solidos, malhasSolidas, acertaveis });
 const gente = criarGente(cena, {
   camas: acamp.camas, caminhos: CAMINHOS, medico: acamp.medico, contadores: CONTADORES, altura: mundo.altura, acertaveis, paredes: malhasSolidas,
+  guardas: praiaGuerra.guardas, aoAlertar: () => { mensagem('Os guardas da praia viram você!', 2500); som('clique'); },
   // as pessoas em combate atiram em você (40% mais fraco que o tiro normal)
   atirarNoJogador: (dano) => { som('tiro'); if (dano > 0) tomarDano(dano, 'tiro'); },
   // esbarrou numa pessoa: ela cai e você toma um pouco de dano
@@ -2540,7 +2544,9 @@ function quadro(agora) {
   if (jog.carro && arma.comprida && !jog.mirando && arma.estado.pronta <= 0) arma.visivel = false;
   arma.tipo = ARMA_DE[naMao()] || 'pistola';
   if ((ent.gatilho || ent.gatilhoPad) && armaNaMao() && arma.automatica) atirar(); // as automáticas (Re Gun, submetralhadora) atiram seguido enquanto o gatilho está apertado
-  gente.atualizar(dt, { jogador: jog.pos, camera, velJogador: jog.carro ? 0 : Math.hypot(jog.vel.x, jog.vel.z), jogadorVivo: jog.morto < 0 && estado === 'jogando' });
+  praiaGuerra.atualizar(camera.position);
+  gente.atualizar(dt, { jogador: jog.pos, camera, velJogador: jog.carro ? 0 : Math.hypot(jog.vel.x, jog.vel.z), jogadorVivo: jog.morto < 0 && estado === 'jogando',
+    jogadorNaPraia: praiaGuerra.naPraia(jog.pos.x, jog.pos.z), jogadorAgachado: !!(jog.agachado || (jog.deslize && jog.deslize.sai < 0.15)) && !jog.carro });
   atualizarFala(dt);
   for (const b of baus) b.atualizar(dt);
   const comGranada = naMao() === 'Granada' && jog.morto < 0 && !jog.carro && !jog.nadando && !(jog.arremesso && jog.arremesso.solto);
@@ -2593,4 +2599,4 @@ function quadro(agora) {
 requestAnimationFrame(quadro);
 
 // para testes automáticos
-window.__ermo = { solidos, gfx, fratura, CONTADORES, falarComContador, itensDaMao, postes, cabanas, praia, bau, baus, armasNoChao, pegarArma, abrirBau, usarChoque, gente, acamp, planta, falarComMedico, cena, particulas, pocas, ambiente, portas, espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, tomarDano, mundo, terreno, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };
+window.__ermo = { praiaGuerra, solidos, gfx, fratura, CONTADORES, falarComContador, itensDaMao, postes, cabanas, praia, bau, baus, armasNoChao, pegarArma, abrirBau, usarChoque, gente, acamp, planta, falarComMedico, cena, particulas, pocas, ambiente, portas, espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, tomarDano, mundo, terreno, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };

@@ -121,3 +121,9 @@ Cidade maior (desde 28/12/2026):
   (https://quaternius.com), licença CC0, o mesmo pacote da pistola, do fuzil e da granada.
 - As cabanas secretas e os postes de luz são montados pelo jogo (src/cabana.js e src/postes.js), com as texturas PBR
   que o jogo já tinha (tábuas, madeira, ferrugem).
+
+Navios da praia (28/12/2026), em modelos/navios/: do pacote "Free Low-Poly 3D .GLB Destruction, Vehicle & Environment
+Models Pack", de Micky (https://github.com/lsk12345/free-glb-3d-destruction-models), licença MIT:
+- porta-avioes.glb: "Naval_Aircraft_Carrier_Hull"
+- transatlantico.glb: "Sovereign_Dreadnought_Liner"
+As peças de cada um foram juntadas por material (gltf-transform flatten, join e weld), para pesar menos.

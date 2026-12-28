@@ -58,6 +58,17 @@ function clonar(fonte) {
   return copia;
 }
 
+// a roupa azul dos guardas da praia (o mesmo soldado, com a farda, o capacete e o equipamento pintados de azul)
+const AZUL = { corpo: 0x6f8fd6, capacete: 0x4a62a8, equipamento: 0x5d6f96 };
+const azuis = new Map();
+function pintarAzul(corpo) {
+  corpo.traverse((o) => {
+    if (!o.isMesh || !o.material || !AZUL[o.material.name]) return;
+    if (!azuis.has(o.material)) { const m = o.material.clone(); m.color.setHex(AZUL[o.material.name]); azuis.set(o.material, m); }
+    o.material = azuis.get(o.material);
+  });
+}
+
 function novaPessoa(B) {
   const corpo = clonar(B.cena);
   corpo.scale.setScalar(B.esc); corpo.position.y = B.chaoY;
@@ -88,7 +99,7 @@ function novaPessoa(B) {
  * Põe as pessoas: camas (lugar e ângulo de cada cama, com a altura do colchão), caminhos (listas de pontos, cada
  * pessoa anda pelo seu) e o médico (lugar e ângulo). Devolve { atualizar, medico }.
  */
-export function criarGente(cena, { camas = [], caminhos = [], medico = null, contadores = [], altura, acertaveis = null, atirarNoJogador = () => {}, aoEmpurrar = () => {}, paredes = [] }) {
+export function criarGente(cena, { camas = [], caminhos = [], medico = null, contadores = [], guardas = [], aoAlertar = () => {}, altura, acertaveis = null, atirarNoJogador = () => {}, aoEmpurrar = () => {}, paredes = [] }) {
   const pessoas = [];
   const med = { pos: medico ? new THREE.Vector3(medico.x, 0, medico.z) : null, pronto: false, falando: 0 };
   carregarSoldados().then((B) => {
@@ -130,6 +141,14 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
       p.raiz.position.set(c.x, altura(c.x, c.z), c.z); p.raiz.rotation.y = c.ang;
       cena.add(p.raiz); pessoas.push({ ...p, tipo: 'medico', fala: c.fala, x: c.x, z: c.z, angBase: c.ang, casa: { x: c.x, z: c.z } });
     }
+    // os guardas da praia (roupa azul): ficam no meio da praia olhando em volta; se veem você na praia, todos do
+    // acampamento vêm atrás de você. Agachado e fora da vista deles, você fica escondido.
+    for (const g of guardas) {
+      const p = novaPessoa(B); pintarAzul(p.corpo);
+      p.tocar('Idle', 0); p.mixer.update(Math.random() * 2);
+      p.raiz.position.set(g.x, altura(g.x, g.z), g.z); p.raiz.rotation.y = g.ang;
+      cena.add(p.raiz); pessoas.push({ ...p, tipo: 'guarda', x: g.x, z: g.z, angBase: g.ang, casa: { x: g.x, z: g.z }, acamp: g.acamp, fase: Math.random() * 6, tVer: Math.random() * 0.3, perdido: 0 });
+    }
     for (const P of pessoas) {
       P.vida = VIDA; P.estado = 'normal'; P.tipoInicial = P.tipo; P.dx = 0; P.dz = 0;
       P.alvo.userData.pessoa = P;
@@ -164,6 +183,7 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
       return { texto: 'Derrubado!' };
     }
     entrarEmCombate(P);
+    if (P.tipo === 'guarda') alertar(P); // os outros guardas do acampamento ouvem e vêm também
     return { texto: cabeca ? 'Na cabeça!' : 'Acertou' };
   }
   function entrarEmCombate(P) {
@@ -171,6 +191,20 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
     if (P.estado === 'caido') { P.depois = 'combate'; return; }
     if (P.tipo === 'dorme') { levantarDaCama(P); P.depois = 'combate'; return; }
     P.estado = 'combate'; P.espera = 0.8 + Math.random() * 0.6;
+  }
+  // um guarda viu você (ou levou tiro): todos do mesmo acampamento entram em combate
+  function alertar(P0) {
+    let novo = false;
+    for (const P of pessoas) if (P.tipo === 'guarda' && P.acamp === P0.acamp && P.estado !== 'morto') { if (P.estado !== 'combate') novo = true; P.perdido = 0; entrarEmCombate(P); }
+    if (novo) aoAlertar();
+  }
+  // dá para ver de A até B? (as dunas e o relevo no meio, e as paredes, tapam a vista)
+  const VER = new THREE.Raycaster();
+  function linhaLivre(ax, ay, az, bx, by, bz) {
+    for (let k = 1; k < 10; k++) { const t = k / 10, x = ax + (bx - ax) * t, z = az + (bz - az) * t; if (altura(x, z) > ay + (by - ay) * t - 0.05) return false; }
+    const d = Math.hypot(bx - ax, by - ay, bz - az);
+    VER.set(OLHO.set(ax, ay, az), PARA.set(bx - ax, by - ay, bz - az).normalize()); VER.far = d - 0.6;
+    return paredes.length === 0 || VER.intersectObjects(paredes, false).length === 0;
   }
   // quem dormia sai da cama: fica em pé do lado dela e se levanta
   function levantarDaCama(P) {
@@ -223,6 +257,8 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
         P.tipo = 'dorme'; P.raiz.position.set(P.cama.x, altura(P.cama.x, P.cama.z), P.cama.z); P.raiz.rotation.y = P.cama.ang;
         P.pivo.position.copy(P.cama.pivoPos); P.pivo.rotation.y = P.cama.giro; P.alvo.scale.set(1, 0.3, 3.6); P.alvo.position.y = 0.55;
         P.tocar('Dormir', 0.1);
+      } else if (P.tipoInicial === 'guarda') {
+        P.tipo = 'guarda'; P.x = P.casa.x; P.z = P.casa.z; P.perdido = 0; P.raiz.position.set(P.x, altura(P.x, P.z), P.z); P.raiz.rotation.y = P.angBase; P.tocar('Idle');
       } else if (P.tipoInicial === 'medico') {
         P.tipo = 'medico'; P.x = P.casa.x; P.z = P.casa.z; P.raiz.position.set(P.x, altura(P.x, P.z), P.z); P.raiz.rotation.y = P.angBase; P.tocar('Idle');
       } else { P.tipo = 'anda'; P.tocar('Walk'); }
@@ -238,7 +274,8 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
   }
   const longe = (P, cam) => Math.hypot(P.x - cam.x, P.z - cam.z);
   const OLHO = new THREE.Vector3(), MAO = new THREE.Vector3(), PARA = new THREE.Vector3();
-  function atualizar(dt, { jogador, camera, velJogador = 0, jogadorVivo = true }) {
+  const naAreia = (x, z) => { const h = altura(x, z); return h > 0.2 && h < 7.5; };
+  function atualizar(dt, { jogador, camera, velJogador = 0, jogadorVivo = true, jogadorNaPraia = false, jogadorAgachado = false }) {
     for (let i = rastros.length - 1; i >= 0; i--) { const r = rastros[i]; r.t -= dt; r.l.material.opacity = Math.max(0, r.t / 0.08); if (r.t <= 0) { cena.remove(r.l); r.l.geometry.dispose(); rastros.splice(i, 1); } }
     for (let i = faiscas.length - 1; i >= 0; i--) { const r = faiscas[i]; r.t -= dt; if (r.t <= 0) { cena.remove(r.l); r.l.geometry.dispose(); faiscas.splice(i, 1); } }
     for (const P of pessoas) {
@@ -277,7 +314,8 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
             P.estado = 'normal'; P.tipo = P.voltar; P.voltar = null;
             if (P.tipo === 'anda') { const q = noCaminho(P, P.s); P.dx = P.x - q.x; P.dz = P.z - q.z; }
             if (P.tipo === 'medico') { P.raiz.position.set(P.casa.x, altura(P.casa.x, P.casa.z), P.casa.z); }
-          } else { P.estado = 'normal'; P.tocar('Idle'); }
+          } else if (P.tipo === 'guarda') { P.estado = 'volta'; } // o guarda volta para o lugar dele
+          else { P.estado = 'normal'; P.tocar('Idle'); }
           P.depois = null;
         }
         if (dCam < 120) P.mixer.update(dt);
@@ -287,7 +325,16 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
         const px = P.raiz.position.x, pz = P.raiz.position.z, dx = jogador.x - px, dz = jogador.z - pz, d = Math.hypot(dx, dz);
         const alvoAng = Math.atan2(dx, dz);
         let da = alvoAng - P.raiz.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); P.raiz.rotation.y += da * Math.min(1, dt * 6);
+        if (P.tipo === 'guarda') {
+          // o guarda perde você: se você sai da praia, ou se fica agachado onde ele não vê, por uns segundos
+          P.tVer -= dt;
+          if (P.tVer <= 0) { P.tVer = 0.3; P.vendo = linhaLivre(px, P.raiz.position.y + 1.6, pz, jogador.x, jogador.y + (jogadorAgachado ? 0.8 : 1.4), jogador.z); }
+          const some = !jogadorNaPraia || (jogadorAgachado && (!P.vendo || d > 30));
+          P.perdido = some ? P.perdido + dt : 0;
+          if (P.perdido > 4 || !jogadorVivo) { P.estado = 'volta'; P.perdido = 0; if (P.arma) P.arma.g.visible = false; continue; }
+        }
         if (!jogadorVivo || d > 120) { // você morreu ou foi longe: desiste
+          if (P.tipo === 'guarda') { P.estado = 'volta'; P.perdido = 0; if (P.arma) P.arma.g.visible = false; continue; }
           P.estado = 'normal'; if (P.arma) P.arma.g.visible = false;
           if (P.tipoInicial === 'anda') { P.tipo = 'anda'; const q = noCaminho(P, P.s); P.dx = px - q.x; P.dz = pz - q.z; }
           else { P.tipo = 'solto'; P.tocar('Idle'); }
@@ -295,7 +342,9 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
         }
         if (d > 13) { // longe: corre até você
           P.tocar('Run'); const v = 3.6 * dt;
-          P.raiz.position.x += dx / d * v; P.raiz.position.z += dz / d * v;
+          const nx = P.raiz.position.x + dx / d * v, nz = P.raiz.position.z + dz / d * v;
+          if (P.tipo !== 'guarda' || naAreia(nx, nz)) { P.raiz.position.x = nx; P.raiz.position.z = nz; } // os guardas não saem da areia
+          else P.tocar('PistolaMirar', 0.2);
           P.raiz.position.y = altura(P.raiz.position.x, P.raiz.position.z);
           if (P.arma) P.arma.g.visible = false;
         } else {
@@ -313,7 +362,8 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
             const boca = arma.boca.getWorldPosition(new THREE.Vector3());
             const dir = PARA.clone().sub(boca), dist = dir.length(); dir.normalize();
             raio.set(boca, dir); raio.far = dist;
-            const parede = paredes.length ? raio.intersectObjects(paredes, false)[0] : null;
+            let parede = paredes.length ? raio.intersectObjects(paredes, false)[0] : null;
+            if (!parede && P.tipo === 'guarda' && !P.vendo) parede = { point: PARA.clone().lerp(boca, 0.3) }; // a duna no meio segura a bala
             const chance = Math.max(0.15, 0.8 - d * 0.04);
             const acertou = !parede && Math.random() < chance;
             const fim = parede ? parede.point : acertou ? PARA : PARA.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.5, (Math.random() - 0.5), (Math.random() - 0.5) * 1.5));
@@ -323,6 +373,35 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
           if (P.tTiro > 0) P.tTiro -= dt;
         }
         if (dCam < 120) P.mixer.update(dt);
+        continue;
+      }
+      if (P.tipo === 'guarda') {
+        const px = P.raiz.position.x, pz = P.raiz.position.z;
+        if (P.estado === 'volta') { // volta andando para o lugar dele
+          const dx = P.casa.x - px, dz = P.casa.z - pz, d = Math.hypot(dx, dz);
+          if (d < 0.4) { P.estado = 'normal'; P.tocar('Idle'); }
+          else {
+            P.tocar('Walk'); const v = Math.min(d, 1.4 * dt);
+            P.raiz.position.x += dx / d * v; P.raiz.position.z += dz / d * v; P.raiz.position.y = altura(P.raiz.position.x, P.raiz.position.z);
+            let da = Math.atan2(dx, dz) - P.raiz.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); P.raiz.rotation.y += da * Math.min(1, dt * 5);
+          }
+        } else { // parado no lugar, olhando devagar para um lado e para o outro
+          P.fase += dt * 0.35;
+          const alvo = P.angBase + Math.sin(P.fase) * 0.7;
+          let da = alvo - P.raiz.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); P.raiz.rotation.y += da * Math.min(1, dt * 2);
+        }
+        P.x = P.raiz.position.x; P.z = P.raiz.position.z;
+        // vigia: você na praia, perto e à vista. Em pé, ele vê de longe (75 m) para todo lado; agachado, só bem
+        // perto (9 m) e se você estiver na frente dele
+        P.tVer -= dt;
+        if (jogadorVivo && jogadorNaPraia && P.tVer <= 0) {
+          P.tVer = 0.25;
+          const dx = jogador.x - px, dz = jogador.z - pz, d = Math.hypot(dx, dz);
+          const frente = (dx * Math.sin(P.raiz.rotation.y) + dz * Math.cos(P.raiz.rotation.y)) / (d || 1);
+          const alcance = jogadorAgachado ? 9 : 75;
+          if (d < alcance && (!jogadorAgachado || frente > 0.25 || d < 3) && linhaLivre(px, P.raiz.position.y + 1.6, pz, jogador.x, jogador.y + (jogadorAgachado ? 0.8 : 1.4), jogador.z)) alertar(P);
+        }
+        if (dCam < 90) P.mixer.update(dt);
         continue;
       }
       if (P.tipo === 'solto') { if (dCam < 90) P.mixer.update(dt); continue; } // levantou e ficou parado

@@ -136,3 +136,14 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
   Não mudam de lugar; aberto, o baú some e volta quando o jogo recomeça. As cabanas secretas não têm mais baú (a
   arma continua lá). A bússola mostra os 3 baús fechados mais perto e a casa secreta que alguém contou. O modelo do baú
   é carregado uma vez só e o baú some de longe (70 m).
+
+## A praia em guerra (28/12/2026)
+- Em 6 trechos da praia, depois das montanhas (um perto da passagem do leste), tem um acampamento dos soldados de
+  roupa azul: 7 guardas no meio da praia, olhando devagar para os lados. Se veem você na praia, todos do acampamento
+  vêm atrás de você e atiram (como as pessoas da cidade em combate). Eles não saem da areia.
+- Esconder: em pé, eles veem você de até 75 m, para qualquer lado; agachado, só de até 9 m e se você estiver na frente
+  deles. As dunas e as paredes tapam a vista (e seguram a bala deles). Se você sai da praia, ou fica agachado onde eles
+  não veem, por uns 4 segundos, eles perdem você e voltam para o lugar.
+- Na água: o porta-aviões e um navio grande de aço (modelos prontos, licença MIT, ver modelos/LEIA.txt) e uma barcaça
+  de desembarque com a rampa na areia. Na areia: dunas pequenas, ouriços tchecos, sacos de areia, blocos de concreto,
+  tábuas e chapas de metal (todos sólidos, menos as tábuas).

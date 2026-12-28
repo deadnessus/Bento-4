@@ -64,7 +64,11 @@ function alturaBruta(x, z) {
   const montanhas = cristas(x / 260, z / 260) * 230 * grandeza * km * vale * desce;
   const praia = 4.5 * suave(MAR.descida + 40, MAR.praia + 30, rr) * (1 - suave(MAR.praia + 30, MAR.agua + 20, rr));
   const fundo = -9 * suave(MAR.agua - 10, MAR.agua + 140, rr);
-  return colinas + montanhas + praia + fundo;
+  // colinas pequenas de areia (dunas) no meio da praia (28/12/2026): morrinhos de até uns 2,5 m, dá para se
+  // esconder atrás deles
+  const kDuna = suave(MAR.descida + 90, MAR.praia - 20, rr) * (1 - suave(MAR.agua - 70, MAR.agua - 25, rr));
+  const dunas = kDuna > 0 ? Math.max(0, fbm(x / 26 + 31, z / 26 - 17, 2) - 0.42) * 9 * kDuna : 0;
+  return colinas + montanhas + praia + fundo + dunas;
 }
 
 // ---- as casas secretas na montanha (28/12/2026): 4 platôs escondidos no meio das montanhas, entre 18 m e 120 m
