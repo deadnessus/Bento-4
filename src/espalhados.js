@@ -112,8 +112,10 @@ function geoConcreto(semente) {
 }
 
 // so: só estes tipos (pelo nome; por exemplo ['capim']). Sem "so", todos.
-export function criarEspalhados(cena, { livre, altura, solidos, malhasSolidas, acertaveis, predio, modelosPredio, materiaisPredio = {}, densidade = 1, so = null }) {
-  const usa = (T) => !so || so.includes(T.nome);
+export function criarEspalhados(cena, { livre, altura, solidos, malhasSolidas, acertaveis, predio, modelosPredio, materiaisPredio = {}, densidade = 1, so = null, ruas = null }) {
+  // ruas: uma função que sorteia um ponto em cima das ruas e da praça ({x, z}); nelas vai a camada 4 (muito lixo,
+  // destroços, pedras e plantas), pedida com 'rua' na lista "so"
+  const usa = (T) => !so || so.includes(T.nome) || (T.rua && so.includes('rua'));
   const soCapim = !!so && so.every((n) => n === 'capim');
   const grupo = new THREE.Group(); grupo.name = 'espalhados'; cena.add(grupo);
   const info = { total: 0, contagem: {}, pronto: false };
@@ -195,6 +197,18 @@ export function criarEspalhados(cena, { livre, altura, solidos, malhasSolidas, a
       { nome: 'pedrinha', formas: pedrinhas, n: 260, tam: [0.06, 0.35], jeito: 'pedra', cores: claros },
       { nome: 'barril', formas: [F.barril], n: 14, tam: [0.6, 0.6], jeito: 'emPe', cores: [0xffffff, 0xe0c8b8, 0xb8c0a8, 0xd8d0b8], solido: true, sombra: true },
     ].filter((T) => T.formas.length && usa(T));
+    // nas ruas destruídas e na praça: muito lixo, destroços, pedras e plantas (camada 4)
+    const RUA = ruas ? [
+      { nome: 'rua-concreto', rua: true, formas: F.concreto, n: 520, tam: [0.25, 1.4], jeito: 'pedra', cores: cinzas },
+      { nome: 'rua-pedrinha', rua: true, formas: pedrinhas, n: 1300, tam: [0.06, 0.35], jeito: 'pedra', cores: claros },
+      { nome: 'rua-pedra', rua: true, formas: pedregulhos, n: 220, tam: [0.3, 0.9], jeito: 'pedra', cores: rocha },
+      { nome: 'rua-lixo', rua: true, formas: lixoPredio, n: 260, tam: [0.45, 0.85], jeito: 'tombado', cores: claros },
+      { nome: 'rua-latas', rua: true, formas: lixoNovo, n: 300, tam: [0.15, 0.4], jeito: 'tombado', cores: claros },
+      { nome: 'rua-tabua', rua: true, formas: [F.tabua], n: 140, tam: [1.0, 2.0], jeito: 'deitado', cores: MADEIRA },
+      { nome: 'rua-planta', rua: true, formas: tem('suculentas').slice(0, 5), n: 320, tam: [0.3, 0.8], jeito: 'emPe', cores: claros },
+      { nome: 'rua-galhos', rua: true, formas: tem('galhosSecos'), n: 70, tam: [0.9, 1.9], jeito: 'emPe', cores: claros },
+      { nome: 'rua-barril', rua: true, formas: [F.barril], n: 26, tam: [0.6, 0.6], jeito: 'emPe', cores: [0xffffff, 0xe0c8b8, 0xb8c0a8, 0xd8d0b8], solido: true, sombra: true },
+    ].filter((T) => T.formas.length && usa(T)) : [];
 
     // ---------- pôr uma cópia: matriz e cor (o ponto mais baixo fica no chão, mesmo deitada)
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3(), cor = new THREE.Color(), cant = new THREE.Vector3();
@@ -275,6 +289,18 @@ export function criarEspalhados(cena, { livre, altura, solidos, malhasSolidas, a
         copias.push({ f: sd.f, m: matriz(T, T.formas[sd.f], x, z, sd.tam, sd.r).clone(), cor: colorir(T, sd.r).clone() }); k++;
       }
       malhas(T, copias, '-predio');
+    });
+
+    // ---------- 4. nas ruas e na praça
+    RUA.forEach((T, ti) => {
+      const rnd = sorteio(7707 + ti * 4111), copias = [], quer = Math.round(T.n * densidade);
+      for (let k = 0, tent = 0; k < quer && tent < quer * 4; tent++) {
+        const pt = ruas(rnd); if (!pt) continue;
+        const sd = sortear(rnd, T);
+        if (!livre(pt.x, pt.z, T.solido ? 0.9 : 0.25, true)) continue;
+        copias.push({ f: sd.f, m: matriz(T, T.formas[sd.f], pt.x, pt.z, sd.tam, sd.r).clone(), cor: colorir(T, sd.r).clone() }); k++;
+      }
+      malhas(T, copias, '-rua');
     });
 
     // ---------- 2. perto do jogador: as malhas já com espaço sobrando; enchidas em encher()

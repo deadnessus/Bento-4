@@ -29,9 +29,30 @@ export function criarModeloGranada() {
   return g;
 }
 
-export const PENTE = 12;          // balas por pente
-const CADENCIA = 0.16;            // segundos entre tiros
-const TEMPO_RECARGA = 1.3;
+export const PENTE = 12;          // balas por pente (pistola)
+// as armas: a pistola e a Re Gun (o fuzil que o médico dá: atira seguido, como metralhadora, enquanto o gatilho
+// está apertado, com 20% menos dano por bala que a pistola)
+export const ARMAS = {
+  pistola: { pente: PENTE, cadencia: 0.16, recarga: 1.3, dano: 1, espalha: 1, automatica: false },
+  regun: { pente: 30, cadencia: 0.09, recarga: 2.0, dano: 0.8, espalha: 1.3, automatica: true },
+};
+
+// a Re Gun: o fuzil "Bolt Action Rifle 7.62" do Poly Haven (CC0), sem a luneta; a origem é o punho, o cano para +z
+export function criarModeloReGun() {
+  const g = new THREE.Group();
+  const boca = new THREE.Object3D(); boca.position.set(0, 0.07, 0.88); g.add(boca);
+  const ejetor = new THREE.Object3D(); ejetor.position.set(0.03, 0.1, 0.07); g.add(ejetor);
+  let ferrolho = null;
+  carregarGLB('modelos/regun.glb').then((gltf) => {
+    const real = gltf.scene.clone(true); sombras(real);
+    for (const n of ['bolt_action_rifle_7_62_scope', 'bolt_action_rifle_7_62_bullet_54mm']) real.getObjectByName(n)?.removeFromParent();
+    real.rotation.y = -Math.PI / 2; real.position.set(0, 0.05, 0.29); // no arquivo o cano aponta para +x e o gatilho fica em x = -0,29
+    ferrolho = real.getObjectByName('bolt_action_rifle_7_62_bolt_a');
+    g.add(real);
+  }).catch(() => {});
+  function coice(v) { if (ferrolho) ferrolho.position.x = -v * 0.03; }
+  return { g, boca, ejetor, coice, comprida: true };
+}
 
 export function criarModeloPistola() {
   const g = new THREE.Group();     // a origem é o punho; o cano aponta para +z
@@ -84,9 +105,11 @@ function texturaClarao() {
 }
 
 export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar }) {
-  const modelo = criarModeloPistola();
-  modelo.g.scale.setScalar(1.35); // as luvas do personagem são grandes
-  cena.add(modelo.g);
+  const modelos = { pistola: criarModeloPistola(), regun: criarModeloReGun() };
+  modelos.pistola.g.scale.setScalar(1.35); // as luvas do personagem são grandes
+  for (const m of Object.values(modelos)) cena.add(m.g);
+  let tipo = 'pistola', modelo = modelos.pistola, A = ARMAS.pistola;
+  const balasDe = { pistola: PENTE, regun: ARMAS.regun.pente };
 
   const clarao = new THREE.Sprite(new THREE.SpriteMaterial({ map: texturaClarao(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, color: 0xffffff }));
   clarao.scale.setScalar(0.25); clarao.visible = false; cena.add(clarao);
@@ -100,16 +123,16 @@ export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar })
   const geoPoeira = new THREE.SphereGeometry(0.06, 8, 6);
   const raycaster = new THREE.Raycaster();
 
-  const estado = { balas: PENTE, espera: 0, recarregando: 0, coice: 0, pronta: 0, abertura: 0 };
+  const estado = { balas: PENTE, espera: 0, recarregando: 0, coice: 0, pronta: 0, abertura: 0, pente: PENTE };
   let visivel = true; // sem a pistola na mão (outra coisa escolhida na barrinha), ela some
 
   // ---- atirar: o tiro sai do centro da tela, com um pouco de espalhamento
   function atirar(ctx) {
     if (estado.recarregando > 0 || estado.espera > 0) return false;
     if (estado.balas <= 0) { som('vazio'); estado.espera = 0.25; recarregar(); return false; }
-    estado.balas--; estado.espera = CADENCIA; estado.coice = 1; estado.pronta = 1.2;
-    const espalha = (ctx.mirando ? 0.004 : 0.022) + ctx.velocidade * 0.006 + estado.abertura * 0.02;
-    estado.abertura = Math.min(1, estado.abertura + 0.35);
+    estado.balas--; estado.espera = A.cadencia; estado.coice = 1; estado.pronta = 1.2;
+    const espalha = ((ctx.mirando ? 0.004 : 0.022) + ctx.velocidade * 0.006 + estado.abertura * 0.02) * A.espalha;
+    estado.abertura = Math.min(1, estado.abertura + (A.automatica ? 0.18 : 0.35));
     const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
     const lado = new THREE.Vector3().crossVectors(dir, camera.up).normalize(), cima = new THREE.Vector3().crossVectors(lado, dir).normalize();
     const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * espalha;
@@ -121,7 +144,7 @@ export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar })
     let tChao = dir.y < -1e-4 ? -camera.position.y / dir.y : Infinity;
     if (hit && hit.distance < tChao) {
       ponto = hit.point;
-      const res = acertar(hit, dir);
+      const res = acertar(hit, dir, A.dano);
       if (res) { aoAcertar(res); som('acerto'); } else som('madeira');
       poeira(ponto, 0x8a6a4a, 3);
     } else if (tChao < 300) {
@@ -147,8 +170,8 @@ export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar })
   }
 
   function recarregar() {
-    if (estado.recarregando > 0 || estado.balas === PENTE) return;
-    estado.recarregando = TEMPO_RECARGA; som('recarga');
+    if (estado.recarregando > 0 || estado.balas === A.pente) return;
+    estado.recarregando = A.recarga; som('recarga');
   }
 
   function poeira(p, cor, n) {
@@ -168,7 +191,7 @@ export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar })
     estado.coice = Math.max(0, estado.coice - dt * 9);
     if (estado.recarregando > 0) {
       estado.recarregando -= dt;
-      if (estado.recarregando <= 0) { estado.balas = PENTE; som('engatilha'); }
+      if (estado.recarregando <= 0) { estado.balas = A.pente; som('engatilha'); }
     }
     const dirCam = camera.getWorldDirection(new THREE.Vector3());
     if (ctx.primeira) {
@@ -176,12 +199,12 @@ export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar })
       const lado = new THREE.Vector3().crossVectors(dirCam, camera.up).normalize(), cima = new THREE.Vector3().crossVectors(lado, dirCam).normalize();
       const m = ctx.mira;
       modelo.g.scale.setScalar(1);
-      modelo.g.position.copy(camera.position).addScaledVector(dirCam, 0.4 - estado.coice * 0.04)
+      modelo.g.position.copy(camera.position).addScaledVector(dirCam, (modelo.comprida ? 0.12 : 0.4) - estado.coice * 0.04)
         .addScaledVector(lado, 0.16 * (1 - m)).addScaledVector(cima, -0.15 + m * 0.06 - (estado.recarregando > 0 ? 0.08 : 0));
       modelo.g.quaternion.copy(camera.quaternion); modelo.g.rotateY(Math.PI); // o modelo aponta para +z
       modelo.g.rotateX(-estado.coice * 0.25);
     } else {
-      modelo.g.scale.setScalar(1.35);
+      modelo.g.scale.setScalar(modelo.comprida ? 1 : 1.35);
       modelo.g.position.copy(ctx.maoD);
       // apontada: para onde a mira olha; solta: para a frente e um pouco para baixo, seguindo a mão
       const paraMira = ctx.alvoMira ? ctx.alvoMira.clone().sub(modelo.g.position).normalize() : dirCam;
@@ -190,10 +213,10 @@ export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar })
       alvoOlhar.copy(modelo.g.position).add(tmp);
       modelo.g.lookAt(alvoOlhar);
       modelo.g.rotateX(-estado.coice * 0.35);
-      if (estado.recarregando > 0) modelo.g.rotateZ(Math.sin((1 - estado.recarregando / TEMPO_RECARGA) * Math.PI) * 0.9);
+      if (estado.recarregando > 0) modelo.g.rotateZ(Math.sin((1 - estado.recarregando / A.recarga) * Math.PI) * 0.9);
     }
     modelo.coice(estado.coice);
-    modelo.g.visible = visivel;
+    for (const m of Object.values(modelos)) m.g.visible = visivel && m === modelo;
 
     // efeitos
     if (clarao.visible) { clarao.userData.t -= dt; if (clarao.userData.t <= 0) clarao.visible = false; }
@@ -225,6 +248,15 @@ export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar })
     estado, atirar, recarregar, atualizar,
     get pronta() { return estado.pronta > 0 || estado.recarregando > 0; },
     get abertura() { return estado.abertura; },
+    // qual arma está na mão: 'pistola' ou 'regun' (cada uma guarda as balas dela)
+    get tipo() { return tipo; },
+    set tipo(t) {
+      if (t === tipo || !ARMAS[t]) return;
+      balasDe[tipo] = estado.balas; tipo = t; modelo = modelos[t]; A = ARMAS[t];
+      estado.balas = balasDe[t]; estado.recarregando = 0; estado.pente = A.pente; estado.espera = 0.3;
+    },
+    get automatica() { return A.automatica; },
+    encher() { balasDe.pistola = PENTE; balasDe.regun = ARMAS.regun.pente; estado.balas = A.pente; estado.recarregando = 0; },
     get visivel() { return visivel; },
     set visivel(v) { visivel = !!v; },
   };

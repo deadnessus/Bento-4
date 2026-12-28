@@ -50,6 +50,9 @@ const LISTA = [
   { arquivo: 'roll.glb', clip: 'Roll', nome: 'Rolar', soAltura: true },
   { arquivo: 'pick-up.glb', clip: 'Pick Up', nome: 'Pegar', soAltura: true }, // abaixa e pega uma coisa do chão (Mesh2Motion, CC0)                       // Mesh2Motion (rolamento para a frente ao pousar de paraquedas)
   { arquivo: 'sitting-idle.glb', clip: 'Sitting_Idle', nome: 'SentadoBarco', soAltura: true },       // Mesh2Motion (sentado no banco do barco)
+  { arquivo: 'sleeping.glb', clip: 'Sleeping', nome: 'Dormir', soAltura: true },                  // Mesh2Motion (dormindo deitado, os soldados nas camas)
+  { arquivo: 'idle-talking.glb', clip: 'Idle_Talking', nome: 'Conversar', soAltura: true },        // Mesh2Motion (o médico falando, com as mãos)
+  { arquivo: 'salute.glb', clip: 'Salute', nome: 'Continencia', soAltura: true },                  // Mesh2Motion (continência)
 ];
 const iSo = process.argv.indexOf('--so');
 const SO = iSo > 0 ? new Set(process.argv[iSo + 1].split(',')) : null;

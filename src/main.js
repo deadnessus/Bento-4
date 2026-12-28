@@ -14,6 +14,11 @@ import { criarAmbiente } from './ambiente.js';
 import { criarEspalhados } from './espalhados.js';
 import { criarPredio } from './predio.js';
 import { criarCasa } from './casas.js';
+import { planejarCidade, desenharCidade, PRACA } from './cidade.js';
+import { criarAcampamento } from './acampamento.js';
+import { criarGente } from './gente.js';
+import { criarCarro } from './carro.js';
+import { carregarModelos } from './predio.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -96,36 +101,51 @@ const escadas = [];
 // ---- A cidade destruída no meio do mapa (28/12/2026): 4 prédios (o prédio do Bento, cada um com outra altura,
 // outra cor e outros móveis, coisas soltas e destroços) e 9 casas destruídas (src/casas.js), cada uma diferente.
 // Em volta do começo fica uma praça vazia.
+// os 4 prédios grandes (o do Bento e 3 cópias diferentes) ficam entre as ruas que saem da praça
 const PREDIOS = [
-  { x: 0, z: -45, andares: 5, semente: 4242 },                     // o prédio do Bento, igual ao de antes
-  { x: -48, z: 2, andares: 4, semente: 101, tom: 0xc4b2a2 },
-  { x: 48, z: -10, andares: 6, semente: 202, tom: 0xe2d8cc },
-  { x: 20, z: 54, andares: 4, semente: 303, tom: 0xb8a696 },
+  { x: 15.5, z: -58, andares: 5, semente: 4242 },                    // o prédio do Bento, igual ao de antes
+  { x: -58, z: 15.5, andares: 4, semente: 101, tom: 0xc4b2a2 },
+  { x: 42.4, z: 42.4, andares: 6, semente: 202, tom: 0xe2d8cc },
+  { x: -42.4, z: -42.4, andares: 4, semente: 303, tom: 0xb8a696 },
 ];
-const CASAS = [
-  { x: -22, z: -22, semente: 11, porta: '+z' }, { x: 22, z: -24, semente: 12, porta: '+z' }, { x: -26, z: 32, semente: 13, porta: '-z' },
-  { x: -8, z: 38, semente: 14, porta: '-z' }, { x: -52, z: -36, semente: 15, porta: '+x' }, { x: 50, z: 28, semente: 16, porta: '-x' },
-  { x: -56, z: 40, semente: 17, porta: '+x' }, { x: 56, z: -46, semente: 18, porta: '-x' }, { x: -20, z: 64, semente: 19, porta: '-z' },
-];
+const retPredio = (op) => ({ x0: op.x - 19, x1: op.x + 19, z0: op.z - 9, z1: op.z + 12 });
+// a planta da cidade: as ruas tortas e os lotes das casas e dos prédios pequenos (src/cidade.js)
+const planta = planejarCidade(PREDIOS.map(retPredio), 70);
+const CASAS = planta.lotes;
+const chaoCidade = desenharCidade(cena, planta, mundo.altura);
 const predio = { pegaveis: [], malhas: [], retangulos: [] }; // tudo da cidade junto: as coisas para pegar e as paredes
+let materiaisCidade = {};
 const cargas = [];
 for (const op of PREDIOS) {
   // uma luz fraca lá dentro em cada prédio (luz demais pesa no celular)
   const p = criarPredio(cena, solidos, malhasSolidas, { ...op, luzes: 1 });
+  if (!materiaisCidade.entulho) materiaisCidade = p.materiais;
   predio.malhas.push(...p.malhas);
-  predio.retangulos.push({ x0: op.x - 19, x1: op.x + 19, z0: op.z - 9, z1: op.z + 12 });
+  predio.retangulos.push(retPredio(op));
   cargas.push(p.carregar().then(() => predio.pegaveis.push(...p.pegaveis)).catch(() => {}));
 }
 for (const op of CASAS) {
-  const c = criarCasa(cena, solidos, malhasSolidas, op);
+  const c = criarCasa(cena, solidos, malhasSolidas, { ...op, poucas: op.longe });
   predio.malhas.push(...c.malhas); predio.retangulos.push(c.retangulo);
   cargas.push(c.carregar().then(() => predio.pegaveis.push(...c.pegaveis)).catch(() => {}));
 }
 const modelosPredio = Promise.all(cargas);
 modelosPredio.then(() => registrarPegaveis());
 const chaoCarros = terreno;
-const carros = [];
-let carro = null;   // o carro que está sendo dirigido (nenhum no mundo limpo)
+// muitos carros para dirigir, estacionados na beira das ruas (a mesma física dos carros de antes), e o carro velho,
+// o mais rápido de todos, perto do começo
+function naBeira(rua, frac, lado = 1) {
+  const pts = planta.ruas[rua].pts, i = Math.max(0, Math.min(pts.length - 2, Math.floor(frac * (pts.length - 1)))), a = pts[i], b = pts[i + 1];
+  const L = Math.hypot(b.x - a.x, b.z - a.z), nx = -(b.z - a.z) / L, nz = (b.x - a.x) / L;
+  return { x: a.x + nx * lado * 1.7, z: a.z + nz * lado * 1.7, ang: Math.atan2(b.x - a.x, b.z - a.z) };
+}
+const CARROS = [
+  [0, 0.27, 'velho'], [0, 0.2, 'hatch', 0xe8a020], [0, 0.34, 'hatch', 0x3a6ea8], [0, 0.58, 'super'], [0, 0.85, 'hatch', 0xb8b4ac],
+  [0, 0.05, 'real'], [1, 0.1, 'hatch', 0x8a2a22], [1, 0.3, 'super', 0xd02818], [1, 0.52, 'hatch', 0x2f5a3a], [1, 0.75, 'hatch', 0xd8d0b8],
+  [3, 0.3, 'hatch', 0x50546a], [5, 0.45, 'hatch', 0xc89a50], [7, 0.25, 'hatch', 0x6a3a5a], [2, 0.4, 'super', 0x2a5ad0],
+];
+const carros = CARROS.map(([rua, f, tipo, cor]) => { const p = naBeira(rua, f); return criarCarro(cena, solidos, chaoCarros, { ...p, cor }, tipo); });
+let carro = null;   // o carro que está sendo dirigido
 const pocas = [];
 // quanto o lugar é aberto para o céu (a luz e o olho mudam dentro de uma sala fechada)
 const ambiente = criarAmbiente(solidos);
@@ -136,22 +156,60 @@ const soldado = ninguem();
 const placar = { voce: 0, inimigo: 0 };
 // a bala para no chão (nas colinas e nas montanhas) e nas paredes da cidade
 const acertaveis = [mundo.chao, ...predio.malhas];
+for (const c of carros) c.registrarAcertaveis(acertaveis); // a bala também acerta os carros (menos o que você dirige)
+// o acampamento de guerra na praça do meio (as barracas, a enfermaria, os sacos de areia) e as pessoas
+const acamp = criarAcampamento(cena, { solidos, malhasSolidas, acertaveis });
+predio.retangulos.push(...acamp.retangulos);
+const CAMINHOS = [];
+{
+  const roda = []; for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; roda.push({ x: Math.cos(a) * 8, z: Math.sin(a) * 8 }); }
+  for (const inicio of [0, 0.34, 0.67]) CAMINHOS.push({ pts: roda, fechado: true, inicio });
+  const anel = planta.ruas[0].pts.slice(0, -1);
+  for (const inicio of [0.1, 0.45, 0.8]) CAMINHOS.push({ pts: anel, fechado: true, inicio });
+  CAMINHOS.push({ pts: [{ x: -10, z: 13.5 }, { x: 10, z: 13.5 }], fechado: false, inicio: 0.3 });
+  for (const r of [3, 6]) CAMINHOS.push({ pts: planta.ruas[r].pts.slice(0, 18), fechado: false, inicio: 0.2 });
+}
+const gente = criarGente(cena, { camas: acamp.camas, caminhos: CAMINHOS, medico: acamp.medico, altura: mundo.altura });
 // só o capim continua espalhado pelo chão (com instanciamento); as pedras, as plantas e o lixo saíram.
 // Nada de capim no alto nem nas encostas íngremes.
 const espalhados = (() => {
-  const livre = (x, z) => {
-    if (Math.hypot(x, z - 5) < 7) return false; // o começo
-    for (const r of predio.retangulos) if (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) return false; // nada de capim dentro das casas e dos prédios
+  const livre = (x, z, folga, naRua = false) => {
+    if (Math.hypot(x, z - 10) < 3) return false; // o começo
+    for (const r of predio.retangulos) if (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) return false; // nada dentro das casas, dos prédios e das barracas
+    if (naRua) return Math.hypot(x, z) > 9.5 || Math.hypot(x, z) < 6.5; // o lixo da rua (não no caminho da roda dos soldados)
+    if (planta.naRua(x, z)) return false; // capim não nasce no asfalto
     const h = terreno(x, z), { gx, gz } = mundo.inclinacao(x, z);
     return h < 30 && Math.hypot(gx, gz) < 0.45;
   };
   const celular = matchMedia('(pointer: coarse)').matches;
-  return criarEspalhados(cena, { so: ['capim'], livre, altura: terreno, solidos, malhasSolidas, acertaveis, predio: null, modelosPredio, materiaisPredio: {}, densidade: celular ? 0.6 : 1 });
+  return criarEspalhados(cena, { so: ['capim', 'rua'], ruas: planta.pontoNaRua, livre, altura: terreno, solidos, malhasSolidas, acertaveis, predio: null, modelosPredio: carregarModelos().then((m) => m.modelos), materiaisPredio: materiaisCidade, densidade: celular ? 0.6 : 1 });
 })();
 const arma = criarArma(cena, camera, { acertaveis, acertar: (h, d) => inimigo.acertar(h) || soldado.acertar(h) || canhao.acertar(h) || carros.reduce((r, c) => r || c.acertar(h), null) || alvos.acertar(h, d), som: (...a) => som(...a), aoAcertar: (r) => mostrarAcerto(r) });
 const interativos = [];    // caixas, placas
 for (const p of portas.portas) interativos.push({ tipo: 'porta', get pos() { return p.centro; }, texto: () => (p.aberta ? 'Fechar a porta' : 'Abrir a porta'), agir: () => mexerPorta(p) });
 for (const c of carros) interativos.push({ tipo: 'carro', get pos() { return c.porta(); }, texto: () => 'Entrar no ' + c.nome, agir: () => entrarNoCarro(c) });
+// o médico da enfermaria: falar com ele (E) e ganhar a Re Gun
+interativos.push({ tipo: 'medico', pos: new THREE.Vector3(acamp.medico.x, 1.4, acamp.medico.z), texto: () => 'Falar com o médico', agir: () => falarComMedico() });
+const FALA_MEDICO = 'Olá, guerreiro real! Pegue essa arma, vai te ajudar na sua luta e nas guerras. Tome cuidado... vingue-se deles por mim.';
+const fala = { el: null, t: 0 };
+function falarComMedico() {
+  if (!fala.el) { fala.el = document.createElement('div'); fala.el.id = 'fala'; document.body.appendChild(fala.el); }
+  fala.el.innerHTML = '';
+  const quem = document.createElement('b'); quem.textContent = 'Médico'; fala.el.append(quem, document.createElement('br'), FALA_MEDICO);
+  fala.el.hidden = false; fala.t = 9; gente.medico.falando = 7; som('clique');
+  if (!mochila['Re Gun']) {
+    mochila['Re Gun'] = 1;
+    setTimeout(() => {
+      const i = itensDaMao().indexOf('Re Gun'); if (i >= 0) { mao.sel = i; arma.estado.pronta = 0; }
+      mensagem('Você ganhou a Re Gun! Segure o clique (ou o botão Atirar) para atirar seguido.', 4500); som('engatilha');
+    }, 2500);
+  }
+}
+function atualizarFala(dt) {
+  if (!fala.el || fala.el.hidden) return;
+  fala.t -= dt;
+  if (fala.t <= 0 || Math.hypot(jog.pos.x - acamp.medico.x, jog.pos.z - acamp.medico.z) > 7) fala.el.hidden = true;
+}
 // as caixas de itens: metal pintado com textura PBR (src/pbr.js)
 const mat = (cor, rough = 0.9, metal = 0) => materialPBR('metal-pintado', { metros: 0.8, cor, metal: metal > 0, relevo: 0.6, local: true });
 
@@ -177,7 +235,7 @@ function itensDaMao() {
 const naMao = () => itensDaMao()[mao.sel];
 // o objeto do prédio que está no quadradinho escolhido (ou null)
 const objNaMao = () => { const i = mao.sel - 2; return i >= 0 && i < pegos.mao.length ? pegos.mao[i] : null; };
-const armaNaMao = () => naMao() === 'Pistola';
+const armaNaMao = () => naMao() === 'Pistola' || naMao() === 'Re Gun'; // a Re Gun é a arma que o médico dá
 // o que o personagem está vestindo (as roupas clássicas de guerreiro) e o que vai nas costas
 const EQUIP = [
   { slot: 'capacete', rotulo: 'Cabeça' }, { slot: 'peitoral', rotulo: 'Peito' },
@@ -263,6 +321,7 @@ const jog = {
   pousoForte: -1,    // tempo desde uma aterrissagem forte (-1 = nenhuma)
   travado: 0,        // não anda por um instante (depois da aterrissagem forte)
   tDano: -1,         // tempo desde o último dano (para o movimento de levar dano)
+  tDeseq: -1,        // tempo desde o último tiro levado (perder o equilíbrio)
   morto: -1,         // tempo desde que a vida acabou (-1 = vivo)
   deslize: null,     // deslizando de joelhos: { t, sai (levantando), caiu }
   mortal: null,      // mortal para trás: { fase: prep, ar, solta ou volta; t: instante do movimento }
@@ -314,10 +373,10 @@ addEventListener('blur', () => teclas.clear());
 canvas.addEventListener('mousedown', (e) => {
   if (estado !== 'jogando' || ultimoDispositivo === 'toque') return;
   if (!document.pointerLockElement) { canvas.requestPointerLock?.(); return; }
-  if (e.button === 0) usarDaMao();
+  if (e.button === 0) { ent.gatilho = true; usarDaMao(); }
   if (e.button === 2) ent.mirarMouse = true;
 });
-addEventListener('mouseup', (e) => { if (e.button === 2) ent.mirarMouse = false; });
+addEventListener('mouseup', (e) => { if (e.button === 2) ent.mirarMouse = false; if (e.button === 0) ent.gatilho = false; });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 // rodinha do mouse: passa para o quadradinho de cima ou de baixo da barrinha da mão
 addEventListener('wheel', (e) => { if (estado === 'jogando' && Math.abs(e.deltaY) > 2) escolherMao(mao.sel + Math.sign(e.deltaY)); }, { passive: true });
@@ -374,6 +433,7 @@ function lerControle(dt) {
     if (apertou(BOT.BAIXO)) fazerMortal();
     if (apertou(BOT.R3)) trocarCamera();
     if (apertou(BOT.RT)) usarDaMao();
+    ent.gatilhoPad = !!b[BOT.RT]; // segurando o gatilho, a Re Gun atira seguido
     if (apertou(BOT.ESQ)) escolherMao(mao.sel - 1);
     if (apertou(BOT.DIR)) escolherMao(mao.sel + 1);
     if (apertou(BOT.RB)) jogarBola();
@@ -441,7 +501,8 @@ if (ehToque) {
   tb('btn-toque-agachar', alternarAgachar);
   tb('btn-toque-deslizar', () => { if (!tentarDeslizar()) mensagem('Corra e aperte Deslizar para escorregar de joelhos.'); });
   tb('btn-toque-mortal', fazerMortal);
-  tb('btn-toque-atirar', atirar);
+  tb('btn-toque-atirar', () => { ent.gatilho = true; atirar(); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('btn-toque-atirar').addEventListener(ev, () => { ent.gatilho = false; });
   tb('btn-toque-recarregar', () => arma.recarregar());
   tb('btn-toque-usar', usarDaMao);
   tb('btn-toque-camera', trocarCamera);
@@ -487,7 +548,7 @@ function escolherMao(i) {
 function usarDaMao() {
   if (estado !== 'jogando') return;
   const n = naMao();
-  if (n === 'Pistola') { atirar(); return; }
+  if (n === 'Pistola' || n === 'Re Gun') { atirar(); return; }
   if (n === 'Granada') { jogarBola(); return; }
   const g = objNaMao();
   if (g) { tacar(g); return; }
@@ -1018,6 +1079,7 @@ function cabeTeto(altura) {
 function fisica(dt) {
   if (jog.pousoForte >= 0) { jog.pousoForte += dt; if (jog.pousoForte > 1.4) jog.pousoForte = -1; }
   if (jog.tDano >= 0) { jog.tDano += dt; if (jog.tDano > 1) jog.tDano = -1; }
+  if (jog.tDeseq >= 0) { jog.tDeseq += dt; if (jog.tDeseq > 1.2) jog.tDeseq = -1; }
   if (jog.morto >= 0) {
     // a vida acabou: cai no chão e, depois de uns segundos, o jogo recomeça
     jog.morto += dt; jog.escada = null; jog.mirando = false; jog.correndo = false;
@@ -1044,6 +1106,7 @@ function fisica(dt) {
   jog.correndo = querCorrer && jog.folego > 0 && !jog.agachado && mz < 0.3;
 
   let vmax = jog.agachado ? FIS.agachado : jog.mirando ? FIS.mirando : jog.correndo ? FIS.correr : FIS.andar;
+  if (jog.tDeseq >= 0 && jog.tDeseq < 0.9) vmax *= 0.35; // perdendo o equilíbrio: quase não anda
   vmax *= mag; // analógico meio apertado = anda devagar
 
   // deslizando de joelhos: perde velocidade aos poucos e dá para guiar um pouco
@@ -1266,6 +1329,12 @@ function tomarDano(valor, tipo, texto) {
   jog.vida = Math.max(0, jog.vida - valor);
   jog.semCura = FIS.esperaCura;
   if (tipo !== 'queda') jog.tDano = 0; // na queda o movimento é o da aterrissagem
+  // cada tiro faz perder o equilíbrio: o corpo é empurrado para trás e recua uns passos (fora do carro e da água)
+  if (tipo === 'tiro' && !jog.carro && !jog.nadando && !jog.escada) {
+    jog.tDeseq = 0;
+    const f = 1.6; jog.vel.x -= Math.sin(jog.angCorpo) * f; jog.vel.z -= Math.cos(jog.angCorpo) * f;
+    cam.pitch += 0.03; cam.yaw += (Math.random() - 0.5) * 0.05;
+  }
   som('dor');
   const el = $('dano-tela'); el.classList.remove('pisca'); void el.offsetWidth; el.classList.add('pisca');
   const nomes = { queda: 'Queda', tiro: 'Tiro', pancada: 'Pancada', explosao: 'Explosão' };
@@ -1283,7 +1352,7 @@ function morrer() {
 function reiniciarJogo() {
   Object.assign(jog, {
     vida: FIS.vidaMax, folego: FIS.folegoMax, descanso: 0, agachado: false, alturaAtual: FIS.altura, correndo: false, mirando: false,
-    noChao: true, tempoFora: 0, pularPedido: 0, escada: null, pesoEscada: 0, semEscada: 0, pousoForte: -1, travado: 0, tDano: -1,
+    noChao: true, tempoFora: 0, pularPedido: 0, escada: null, pesoEscada: 0, semEscada: 0, pousoForte: -1, travado: 0, tDano: -1, tDeseq: -1,
     semCura: 0, morto: -1, angCorpo: Math.PI, deslize: null, mortal: null, nadando: false, arremesso: null,
   });
   mao.sel = 0;
@@ -1293,7 +1362,7 @@ function reiniciarJogo() {
   for (const k of Object.keys(mochila)) delete mochila[k];
   mochila.Paraquedas = 1; equip.costas = null;
   if (pq.aberto) pq.fecharPano();
-  arma.estado.balas = PENTE; arma.estado.recarregando = 0;
+  arma.tipo = 'pistola'; arma.encher(); ent.gatilho = false;
   for (const it of interativos) if (it.tipo === 'caixa') { it.aberta = false; it.abrir = 0; it.dobra.rotation.x = 0; }
   inimigo.reiniciar();
   soldado.reiniciar();
@@ -1723,7 +1792,7 @@ function animarBoneco(dt) {
       planar: equip.costas === 'Paraquedas' && !jog.carro, paraquedas: pq.aberto ? 1 : 0,
       // no carro, os movimentos de levar dano e de aterrissar (feitos para quem está em pé) tirariam o corpo do banco:
       // no lugar deles, só um tranco do tronco e da cabeça
-      pousoForte: jog.carro ? -1 : jog.pousoForte, dano: jog.carro ? -1 : jog.tDano,
+      pousoForte: jog.carro ? -1 : jog.pousoForte, dano: jog.carro ? -1 : jog.tDano, desequilibrio: jog.carro ? -1 : jog.tDeseq,
       trancoCarro: jog.carro && jog.tranco ? jog.tranco : null,
     });
     return;
@@ -1827,8 +1896,8 @@ function atualizarHUD() {
   $('mira').style.setProperty('--abre', ((jog.mirando ? 4 : 10) + arma.abertura * 14 + Math.hypot(jog.vel.x, jog.vel.z) * 1.5).toFixed(1) + 'px');
   atualizarMao();
   const e = arma.estado;
-  $('municao').textContent = e.recarregando > 0 ? 'Recarregando…' : e.balas + ' / ' + PENTE;
-  $('municao').classList.toggle('pouca', e.balas <= 3 && e.recarregando <= 0);
+  $('municao').textContent = e.recarregando > 0 ? 'Recarregando…' : e.balas + ' / ' + e.pente;
+  $('municao').classList.toggle('pouca', e.balas <= Math.ceil(e.pente / 4) && e.recarregando <= 0);
   const aviso = $('aviso-acao');
   if (maisPerto) {
     const tecla = { teclado: '[E]', xbox: '(X)', ps: '(□)', toque: '' }[ultimoDispositivo];
@@ -2080,6 +2149,10 @@ function quadro(agora) {
   const miraArma = (jog.mirando || arma.pronta) ? 1 : 0;
   cam.miraArma = (cam.miraArma || 0) + (miraArma - (cam.miraArma || 0)) * (1 - Math.exp(-12 * dt));
   arma.visivel = armaNaMao();
+  arma.tipo = naMao() === 'Re Gun' ? 'regun' : 'pistola';
+  if ((ent.gatilho || ent.gatilhoPad) && naMao() === 'Re Gun' && arma.automatica) atirar(); // a Re Gun atira seguido enquanto o gatilho está apertado
+  gente.atualizar(dt, { jogador: jog.pos, camera });
+  atualizarFala(dt);
   const comGranada = naMao() === 'Granada' && jog.morto < 0 && !jog.carro && !jog.nadando && !(jog.arremesso && jog.arremesso.solto);
   granadaMao.visible = comGranada;
   if (comGranada) {
@@ -2112,10 +2185,11 @@ function quadro(agora) {
     if (jog.carro) cabeca.copy(carro.centro()).y += 1.2; else cabeca.set(jog.pos.x, jog.pos.y + jog.alturaAtual - 0.15, jog.pos.z);
     aberturaMedida = ambiente.medir(cabeca);
   }
+  gfx.ciclo(Math.min(0.1, dtReal)); // o dia e a noite (11 minutos)
   gfx.adaptar(aberturaMedida, Math.min(0.1, dtReal));
   gfx.desenhar(agora / 1000);
 }
 requestAnimationFrame(quadro);
 
 // para testes automáticos
-window.__ermo = { gfx, cena, particulas, pocas, ambiente, portas, espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, tomarDano, mundo, terreno, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };
+window.__ermo = { gfx, gente, acamp, planta, falarComMedico, cena, particulas, pocas, ambiente, portas, espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, tomarDano, mundo, terreno, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };

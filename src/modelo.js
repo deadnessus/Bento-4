@@ -124,7 +124,7 @@ export function carregarModelo(url, urlMovimentos, opcoes = {}) {
 // (um "st" para cada personagem: o jogador e o inimigo)
 const novoEstado = () => ({ fase: 0, faseAg: 0, ar: 0, incl: 0, costas: 0, quadril: 0, noChao: true, tAr: 0, pouso: 9, forcaPouso: 0, queda: 0, faseEsc: 0, mexendoEsc: 0, planar: 0, pq: 0, sair: 0, pesoArma: 0, pesoUmaMao: 0 });
 // estes movimentos recebem o peso na hora (os outros chegam ao peso aos poucos)
-const DIRETOS = /^(Pulo|Escada|Queda|Aterrissagem|Dano|Planar|Paraquedas|Morte|Deslizar|Mortal|Dirigir|AbrirPorta|FecharPorta|Nadar|JogarBola|Rolar|Pegar)/; // EscadaSair também começa com Escada
+const DIRETOS = /^(Pulo|Escada|Queda|Aterrissagem|Dano|Desequilibrio|Planar|Paraquedas|Morte|Deslizar|Mortal|Dirigir|AbrirPorta|FecharPorta|Nadar|JogarBola|Rolar|Pegar)/; // EscadaSair também começa com Escada
 // quantos segundos do movimento de subir escada correspondem a 1 metro subido (3 passos de ~0,76 m no arquivo)
 const ESCADA_S_POR_M = 1.57;
 const chegar = (atual, alvo, rapidez, dt) => atual + (alvo - atual) * (1 - Math.exp(-rapidez * dt));
@@ -272,6 +272,18 @@ function atualizar(dt, s, mixer, acoes, ossos, st) {
       const w = Math.sin(Math.PI * t / d) * 0.75;
       for (const k of Object.keys(alvo)) alvo[k] *= 1 - w;
       alvo.Dano = w;
+    }
+  }
+  // ---- levou um tiro: perde o equilíbrio (criado com poses-chave: ferramentas/receita-desequilibrio.json, feito com
+  // o editar.mjs da skill movimentos-humanos): o tronco vai para trás, os braços abrem, recua dois passos e se firma
+  if (A.Desequilibrio && s.desequilibrio >= 0) {
+    const d = A.Desequilibrio.getClip().duration, t = s.desequilibrio * 0.95;
+    if (t < d) {
+      A.Desequilibrio.time = t;
+      const w = Math.min(1, t / 0.08, (d - t) / 0.2) * 0.9;
+      for (const k of Object.keys(alvo)) alvo[k] *= 1 - w;
+      alvo.Desequilibrio = (alvo.Desequilibrio || 0) + w;
+      if (alvo.Dano) alvo.Dano *= 1 - w;
     }
   }
   // ---- caiu (o inimigo, quando a vida acaba): por cima de tudo

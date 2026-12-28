@@ -21,3 +21,11 @@ no fundo (src/mundo.js), e só o capim espalhado.
 No meio do mapa: 4 prédios em ruínas (o prédio do Bento e 3 cópias com outra altura, outra cor de tijolo e outros
 móveis, coisas soltas e destroços) e 9 casas destruídas feitas pelo código (src/casas.js), cada uma diferente.
 As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e CASAS).
+
+## O vale inteiro e o acampamento (28/12/2026)
+- A cidade enche o vale (src/cidade.js): ruas tortas de asfalto rachado, 70 casas e prédios pequenos e 4 prédios grandes.
+- Na praça do meio, o acampamento de guerra (src/acampamento.js) com as pessoas de roupa de soldado (src/gente.js):
+  9 andando, 14 dormindo nas camas e o médico, que dá a Re Gun (fuzil que atira seguido, 20% menos dano que a pistola).
+- 14 carros nas ruas, entre eles o carro velho, o mais rápido do jogo.
+- Céu com nuvens feitas com ruído procedural e o dia e a noite de 11 minutos (5 de manhã, 1 de tarde, 5 de noite).
+- Levar tiro faz perder o equilíbrio.

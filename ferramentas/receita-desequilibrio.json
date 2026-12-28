@@ -1,0 +1,13 @@
+[{ "op": "poses", "nome": "Desequilibrio", "base": "Idle", "duracao": 1.1,
+   "chaves": [
+     { "t": 0 },
+     { "t": 0.07, "giros": { "tronco": { "x": -16 }, "cabeca": { "x": -14 }, "upperarm_r": { "z": -40, "x": -15 }, "upperarm_l": { "z": 40, "x": -15 } }, "quadril": [0, -0.02, -0.06] },
+     { "t": 0.22, "giros": { "tronco": { "x": -24, "z": 6 }, "cabeca": { "x": -10 }, "upperarm_r": { "z": -85, "x": -25 }, "lowerarm_r": { "z": -30 }, "upperarm_l": { "z": 70, "x": 10 }, "lowerarm_l": { "z": 25 } },
+       "alvos": { "foot_r": [-0.13, 0.14, -0.3] }, "quadril": [0, -0.04, -0.1] },
+     { "t": 0.4, "giros": { "tronco": { "x": -14, "z": -5 }, "upperarm_r": { "z": -70, "x": 10 }, "lowerarm_r": { "z": -20 }, "upperarm_l": { "z": 85, "x": -20 }, "lowerarm_l": { "z": 30 } },
+       "alvos": { "foot_r": [-0.14, 0.0, -0.38], "foot_l": [0.13, 0.12, -0.12] }, "quadril": [0, -0.07, -0.16] },
+     { "t": 0.6, "giros": { "tronco": { "x": 6 }, "upperarm_r": { "z": -40 }, "upperarm_l": { "z": 40 } },
+       "alvos": { "foot_r": [-0.14, 0.0, -0.36], "foot_l": [0.13, 0.0, -0.2] }, "quadril": [0, -0.08, -0.14] },
+     { "t": 0.8, "giros": { "tronco": { "x": 3 }, "upperarm_r": { "z": -15 }, "upperarm_l": { "z": 15 } }, "quadril": [0, -0.03, -0.05] },
+     { "t": 1.1 }
+   ] }]

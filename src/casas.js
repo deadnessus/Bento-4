@@ -44,9 +44,12 @@ export function criarCasa(cena, solidos, malhasSolidas, op) {
   const rnd = sorteio(op.semente || 1);
   const larg = op.largura ?? 7 + Math.round(rnd() * 3), fundo = op.fundo ?? 6 + Math.round(rnd() * 2);
   const andares = op.andares ?? (rnd() < 0.45 ? 2 : 1);
+  // laje: um prédio pequeno de 3 ou 4 andares, de telhado reto (a laje de concreto), com uma mureta em volta
+  const laje = op.laje ?? andares >= 3;
   const queimada = op.queimada ?? rnd() < 0.25;
   const X0 = op.x - larg / 2, X1 = op.x + larg / 2, Z0 = op.z - fundo / 2, Z1 = op.z + fundo / 2;
   const ALTO = andares * ANDAR + 0.2; // onde começa o telhado
+  const MURETA = laje ? 0.9 : 0; // a mureta em volta da laje de cima
   const grupo = new THREE.Group(); grupo.name = 'casa'; cena.add(grupo);
   const malhas = [], pegaveis = [];
 
@@ -110,7 +113,7 @@ export function criarCasa(cena, solidos, malhasSolidas, op) {
   for (const W of PAREDES) {
     const comp = W.a1 - W.a0, n = Math.max(1, Math.round(comp));
     const passo = comp / n;
-    const empena = (W.eixo === 'x') !== cumeEmX; // as paredes das pontas sobem em triângulo até a cumeeira
+    const empena = !laje && (W.eixo === 'x') !== cumeEmX; // as paredes das pontas sobem em triângulo até a cumeeira
     // os vãos: janelas a cada 2 tiras (menos nas pontas), a porta no meio da frente
     const vaos = new Map(); // índice da tira -> lista de [y0, y1]
     for (let i = 1; i < n - 1; i += 2) for (let k = 0; k < andares; k++) {
@@ -121,7 +124,7 @@ export function criarCasa(cena, solidos, malhasSolidas, op) {
     let anterior = null;
     for (let i = 0; i < n; i++) {
       const a = W.a0 + (i + 0.5) * passo, u = (a - W.a0) / comp;
-      let topo = ALTO;
+      let topo = ALTO + MURETA;
       if (empena) { const meio = cumeEmX ? fundo / 2 : larg / 2; topo += Math.max(0, (meio - Math.abs(a - (W.eixo === 'x' ? op.x : op.z))) * caida); }
       // a parte que caiu: a beirada desce até perto do chão, em degraus
       if (W.nome === ladoCaido) {
@@ -164,21 +167,26 @@ export function criarCasa(cena, solidos, malhasSolidas, op) {
 
   // ---- o chão de dentro e o piso de cima (com o canto que caiu, inclinado até o chão)
   bloco(M.chao, larg - PAREDE * 2, 0.06, fundo - PAREDE * 2, V(op.x, 0.03, op.z));
-  if (andares === 2) {
+  // os pisos de cima: num deles um canto caiu, inclinado até o piso de baixo; a laje do alto tem um buraco
+  const xi0 = X0 + PAREDE, xi1 = X1 - PAREDE, zi0 = Z0 + PAREDE, zi1 = Z1 - PAREDE;
+  const andarCaido = 1 + Math.floor(rnd() * Math.max(1, andares - 1));
+  function piso(y, caiu, ehTeto) {
     const bx = rnd() < 0.5 ? -1 : 1, bz = rnd() < 0.5 ? -1 : 1;           // o canto que caiu
     const hx = 2.2 + rnd() * 1.5, hz = 2.0 + rnd() * 1.4;               // o tamanho do buraco
-    const xi0 = X0 + PAREDE, xi1 = X1 - PAREDE, zi0 = Z0 + PAREDE, zi1 = Z1 - PAREDE;
     const xb = bx < 0 ? xi0 + hx : xi1 - hx, zb = bz < 0 ? zi0 + hz : zi1 - hz; // onde o buraco termina
-    const y = ANDAR, L = 0.22;
-    const laje = (x0, x1, z0, z1) => { if (x1 - x0 < 0.1 || z1 - z0 < 0.1) return; bloco(M.teto, x1 - x0, L, z1 - z0, V((x0 + x1) / 2, y - L / 2, (z0 + z1) / 2), null, { solida: true }); };
+    const L = 0.22, tom = ehTeto ? 0.8 : 1;
+    const placa = (x0, x1, z0, z1) => { if (x1 - x0 < 0.1 || z1 - z0 < 0.1) return; bloco(M.teto, x1 - x0, L, z1 - z0, V((x0 + x1) / 2, y - L / 2, (z0 + z1) / 2), null, { solida: true, tom }); };
+    if (!caiu) { placa(xi0, xi1, zi0, zi1); return; }
     // a laje em 2 pedaços, em volta do canto que caiu
-    if (bx < 0) { laje(xb, xi1, zi0, zi1); laje(xi0, xb, bz < 0 ? zb : zi0, bz < 0 ? zi1 : zb); }
-    else { laje(xi0, xb, zi0, zi1); laje(xb, xi1, bz < 0 ? zb : zi0, bz < 0 ? zi1 : zb); }
-    // o pedaço que caiu, inclinado do buraco até o chão
+    if (bx < 0) { placa(xb, xi1, zi0, zi1); placa(xi0, xb, bz < 0 ? zb : zi0, bz < 0 ? zi1 : zb); }
+    else { placa(xi0, xb, zi0, zi1); placa(xb, xi1, bz < 0 ? zb : zi0, bz < 0 ? zi1 : zb); }
+    // o pedaço que caiu, inclinado do buraco até o piso de baixo
     const cx = bx < 0 ? xi0 + hx / 2 : xi1 - hx / 2, cz = bz < 0 ? zi0 + hz / 2 : zi1 - hz / 2;
-    bloco(M.teto, hx * 0.95, L, Math.hypot(hz, ANDAR) * 0.9, V(cx, ANDAR / 2, cz), [Math.atan2(ANDAR, hz) * -bz, rnd() * 0.2 - 0.1, 0]);
-    monte(cx, cz, hx * 0.5, hz * 0.5, 0.9);
+    bloco(M.teto, hx * 0.95, L, Math.hypot(hz, ANDAR) * 0.9, V(cx, y - ANDAR / 2, cz), [Math.atan2(ANDAR, hz) * -bz, rnd() * 0.2 - 0.1, 0]);
+    if (y - ANDAR < 0.5) monte(cx, cz, hx * 0.5, hz * 0.5, 0.9);
   }
+  for (let k = 1; k < andares; k++) piso(k * ANDAR, k === andarCaido, false);
+  if (laje) piso(ALTO, true, true);
 
   // ---- o telhado: duas águas de telha de barro, com um buraco onde as vigas aparecem (ou quase nada, queimada)
   // Cada peça é medida ao longo da água do telhado: s = 0 na cumeeira (o alto), s = S no beiral (a ponta de baixo).
@@ -196,7 +204,7 @@ export function criarCasa(cena, solidos, malhasSolidas, op) {
   const aguaDaFrente = (cumeEmX && frente[1] === 'z') || (!cumeEmX && frente[1] === 'x') ? (frente[0] === '+' ? 1 : -1) : 0;
   const buracoMeio = (rnd() * 0.6 - 0.3) * comp, buracoRaio = 1.8 + rnd() * 1.6, buracoLado = aguaDaFrente && rnd() < 0.75 ? aguaDaFrente : (rnd() < 0.5 ? -1 : 1);
   const noBuraco = (lado, a, folga = 0) => queimada || (lado === buracoLado && Math.abs(a - buracoMeio) < buracoRaio + folga);
-  for (const lado of [-1, 1]) {
+  for (const lado of (laje ? [] : [-1, 1])) {
     const nTiras = Math.max(2, Math.round(comp + 0.6)), t = (comp + 0.6) / nTiras;
     for (let i = 0; i < nTiras; i++) {
       const a = -comp / 2 - 0.3 + (i + 0.5) * t;
@@ -213,7 +221,7 @@ export function criarCasa(cena, solidos, malhasSolidas, op) {
     }
   }
   // a cumeeira (a viga do alto) e um pedaço do telhado caído dentro da casa
-  if (!queimada || rnd() < 0.5) {
+  if (!laje && (!queimada || rnd() < 0.5)) {
     const pos = V(op.x, cume - 0.12, op.z), cc = comp * (queimada ? 0.6 : 1);
     if (cumeEmX) bloco(M.madeira, cc, 0.2, 0.14, pos, null, { tom: queimada ? 0.3 : 0.8 });
     else bloco(M.madeira, 0.14, 0.2, cc, pos, null, { tom: queimada ? 0.3 : 0.8 });
@@ -221,7 +229,7 @@ export function criarCasa(cena, solidos, malhasSolidas, op) {
   {
     const dl = buracoLado * meio * 0.45;
     const pos = cumeEmX ? V(op.x + buracoMeio, 0.9, op.z + dl) : V(op.x + dl, 0.9, op.z + buracoMeio);
-    bloco(M.telhado, 2.2, 0.09, 2.6, pos, [0.55 * (rnd() < 0.5 ? 1 : -1), rnd() * 3, 0.3]);
+    bloco(laje ? M.teto : M.telhado, 2.2, laje ? 0.22 : 0.09, 2.6, pos, [0.55 * (rnd() < 0.5 ? 1 : -1), rnd() * 3, 0.3]);
   }
 
   // ---- montes de entulho (em camadas de 35 cm: dá para subir andando) e tijolos soltos
@@ -268,7 +276,7 @@ export function criarCasa(cena, solidos, malhasSolidas, op) {
     return carregarModelos().then(({ modelos, leves }) => {
       const JEITOS = Object.keys(TOMBO);
       const lista = [];
-      const nMoveis = 1 + Math.floor(rnd() * 3), nSoltas = 3 + Math.floor(rnd() * 5);
+      const nMoveis = (op.poucas ? 0 : 1) + Math.floor(rnd() * (op.poucas ? 2 : 3)), nSoltas = op.poucas ? 1 + Math.floor(rnd() * 2) : 3 + Math.floor(rnd() * 5); // longe do meio, menos coisas (pesa menos)
       for (let i = 0; i < nMoveis; i++) lista.push([MOVEIS[Math.floor(rnd() * MOVEIS.length)], true]);
       for (let i = 0; i < nSoltas; i++) lista.push([SOLTAS[Math.floor(rnd() * SOLTAS.length)], false]);
       for (const [nome, solida] of lista) {

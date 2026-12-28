@@ -123,3 +123,12 @@ select { font: inherit; color: #1b1712; background: #ffe9c2; border: 2px solid #
 #dica-cambalhota { position: absolute; left: 50%; top: calc(50% + 46px); transform: translateX(-50%); padding: 4px 10px; border-radius: 6px; background: rgba(20, 16, 12, 0.6); color: #ffd58a; font-size: 13px; pointer-events: none; }
 body.toque #dica-cambalhota { display: none; }
 #tela-pegar small { display: block; font-size: 12px; opacity: .75; }
+
+/* a fala do médico (balão embaixo da tela) */
+#fala {
+  position: fixed; left: 50%; bottom: 120px; transform: translateX(-50%); z-index: 30;
+  width: min(560px, 88vw); padding: 14px 18px; border-radius: 12px; pointer-events: none;
+  background: rgba(14, 18, 14, 0.82); border: 2px solid #3f8a4a; color: #f2efe6;
+  font: 600 17px/1.4 system-ui, sans-serif; text-shadow: 0 1px 2px #000;
+}
+#fala b { color: #7fd08a; font-size: 14px; letter-spacing: 0.04em; text-transform: uppercase; }

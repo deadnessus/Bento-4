@@ -33,6 +33,14 @@ export const TIPOS = {
     circulos: [-1.45, 0, 1.5], raio: 1.0, saida: 1.6, portaY: 0.7,
     modelo: 'modelos/carro-esportivo.glb', deslocZ: -0.086, // o meio entre os eixos do modelo fica em z = 0,086
   },
+  // carro velho (um sedã dos anos 70, comprido e quadrado, com a tinta desbotada e ferrugem), mas com um motor
+  // enorme: é o mais rápido do jogo
+  velho: {
+    nome: 'carro velho', comp: 5.0, larg: 1.9, alto: 1.42, eixos: 2.9, roda: 0.34, rodaX: 0.84, larguraRoda: 0.24,
+    velMax: 54, velRe: 7, acel: 17, freio: 20, re: 6, arrasto: 1.2, curvaMax: 0.5,     // 54 m/s = 194 km/h
+    assento: V(0.4, 0.05, -0.25), volante: V(0.4, 1.0, 0.0), pega: V(0.59, 1.01, -0.02),
+    circulos: [-1.7, 0, 1.7], raio: 0.95, saida: 1.5, portaY: 0.95,
+  },
   // barco de pesca de 5 m com motor de popa (modelos/barco.glb): anda só na água do lago; o piloto senta no banco
   // do lado do painel e guia pelo volante; o motor vira junto
   barco: {
@@ -140,6 +148,45 @@ function corpoSuper(C, caixa, mat, pintura, escuro, banco, grupo) {
   caixa(C.larg - 0.3, 0.12, 0.05, 0, 0.32, -2.43, escuro);         // saída de ar de trás
 }
 
+function corpoVelho(C, caixa, mat, pintura, escuro, banco, grupo) {
+  const meia = C.larg / 2;
+  const cromo = mat(0xc8ccd0, { metalness: 0.95, roughness: 0.25 });
+  const ferrugem = materialPBR('ferrugem', { metros: 0.5, metal: true, local: true });
+  caixa(C.larg - 0.1, 0.1, 2.6, 0, 0.18, -0.2, escuro);
+  // capô bem comprido, porta-malas comprido e as portas (sedã de 4 portas)
+  caixa(C.larg, 0.5, 1.75, 0, 0.62, 1.6);
+  caixa(C.larg, 0.55, 1.3, 0, 0.64, -1.85);
+  for (const s of [1, -1]) caixa(0.08, 0.6, 2.2, s * (meia - 0.04), 0.62, -0.1);
+  caixa(C.larg + 0.06, 0.14, 0.12, 0, 0.42, 2.5, cromo);   // para-choques cromados
+  caixa(C.larg + 0.06, 0.14, 0.12, 0, 0.42, -2.52, cromo);
+  // grade e faróis redondos
+  caixa(C.larg - 0.5, 0.26, 0.04, 0, 0.66, 2.48, cromo);
+  const farol = mat(0xfff4cc, { emissive: 0xfff0b0, emissiveIntensity: 3.5 });
+  const lanterna = mat(0x8a1010, { emissive: 0xff2010, emissiveIntensity: 2.2 });
+  for (const s of [1, -1]) {
+    const f = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.05, 14), farol);
+    f.rotation.x = Math.PI / 2; f.position.set(s * 0.7, 0.68, 2.49); grupo.add(f);
+    caixa(0.36, 0.14, 0.04, s * 0.65, 0.72, -2.51, lanterna);
+  }
+  // a cabine: painel, vidros da frente e de trás, colunas finas e teto
+  caixa(C.larg - 0.16, 0.26, 0.35, 0, 0.98, 0.55, escuro);
+  const vidro = new THREE.MeshStandardMaterial({ color: 0x9fc7e0, transparent: true, opacity: 0.25, roughness: 0.05, metalness: 0.2, depthWrite: false, side: THREE.DoubleSide });
+  const parabrisa = new THREE.Mesh(new THREE.PlaneGeometry(C.larg - 0.14, 0.6), vidro);
+  parabrisa.position.set(0, 1.15, 0.62); parabrisa.rotation.x = -0.55; grupo.add(parabrisa);
+  const traseiro = new THREE.Mesh(new THREE.PlaneGeometry(C.larg - 0.14, 0.55), vidro);
+  traseiro.position.set(0, 1.15, -1.13); traseiro.rotation.x = 0.55; grupo.add(traseiro);
+  const coluna = (z0, y0, z1, y1, x) => { const len = Math.hypot(z1 - z0, y1 - y0); const b = caixa(0.06, len, 0.07, x, (y0 + y1) / 2, (z0 + z1) / 2, cromo); b.rotation.x = Math.atan2(z1 - z0, y1 - y0); };
+  for (const s of [1, -1]) { const x = s * (meia - 0.05); coluna(0.78, 0.92, 0.46, C.alto - 0.03, x); coluna(-0.3, 0.92, -0.3, C.alto - 0.03, x); coluna(-1.3, 0.92, -0.98, C.alto - 0.03, x); }
+  caixa(C.larg - 0.06, 0.06, 1.5, 0, C.alto - 0.03, -0.27);
+  // bancos inteiriços (de sofá), como nos carros antigos
+  caixa(C.larg - 0.25, 0.14, 0.55, 0, 0.56, -0.3, banco); caixa(C.larg - 0.25, 0.6, 0.12, 0, 0.88, -0.56, banco);
+  caixa(C.larg - 0.25, 0.14, 0.5, 0, 0.56, -1.25, banco); caixa(C.larg - 0.25, 0.55, 0.12, 0, 0.86, -1.5, banco);
+  // manchas de ferrugem e a tampa do capô de outra cor (trocada no ferro-velho)
+  for (const [lx, lz, x, y, z] of [[0.6, 0.5, 0.4, 0.875, 1.9], [0.4, 0.35, -0.5, 0.875, 1.2], [0.5, 0.4, -0.3, 0.925, -1.6]]) caixa(lx, 0.01, lz, x, y, z, ferrugem);
+  for (const s of [1, -1]) caixa(0.01, 0.22, 0.6, s * (meia + 0.002), 0.45, -1.4 + s * 0.3, ferrugem);
+  caixa(0.03, 0.16, 0.16, -0.75, 0.5, -2.56, cromo); // o escapamento
+}
+
 export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
   const C = TIPOS[tipo];
   const ASSENTO = C.assento, VOLANTE = C.volante, PEGA_ESQUERDA = C.pega, CIRCULOS = C.circulos, RAIO = C.raio;
@@ -149,7 +196,9 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
   // tinta de carro de verdade: a cor metálica embaixo e uma camada de verniz (clearcoat) lisa por cima,
   // que reflete o céu e as coisas em volta
   const verniz = (cor, rough, metal) => new THREE.MeshPhysicalMaterial({ color: cor, roughness: rough, metalness: metal, clearcoat: 1, clearcoatRoughness: 0.03 });
-  const pintura = tipo === 'super' ? verniz(0x8ad615, 0.35, 0.5) : verniz(0xe8a020, 0.45, 0.4);
+  // o carro velho tem a tinta desbotada (fosca, sem verniz); os outros podem vir de outra cor (inicio.cor)
+  const pintura = tipo === 'velho' ? new THREE.MeshStandardMaterial({ color: inicio.cor ?? 0x6f8f86, roughness: 0.78, metalness: 0.15 })
+    : tipo === 'super' ? verniz(inicio.cor ?? 0x8ad615, 0.35, 0.5) : verniz(inicio.cor ?? 0xe8a020, 0.45, 0.4);
   pintura.userData.tinta = true;
   const escuro = materialPBR('metal', { metros: 0.6, cor: 0x5a5c60, metal: true, relevo: 0.4, local: true });
   const banco = materialPBR('tecido', { metros: 0.4, cor: 0x6a7080, local: true });
@@ -157,7 +206,7 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
     const b = new THREE.Mesh(new THREE.BoxGeometry(lx, ly, lz), m);
     b.position.set(x, y, z); b.castShadow = true; b.receiveShadow = true; grupo.add(b); return b;
   };
-  const corpo = { hatch: corpoHatch, super: corpoSuper }[tipo];
+  const corpo = { hatch: corpoHatch, super: corpoSuper, velho: corpoVelho }[tipo];
   if (corpo) corpo(C, caixa, mat, pintura, escuro, banco, grupo);
   // o barco: o casco e o motor vêm do modelo; o motor fica num pivô para virar com o volante
   const barco = C.barco ? { motor: new THREE.Group(), helice: new THREE.Object3D() } : null;
@@ -442,9 +491,9 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
       c.acertavel = sim; if (!lista) return;
       for (const m of malhas) { const i = lista.indexOf(m); if (sim && i < 0) lista.push(m); if (!sim && i >= 0) lista.splice(i, 1); }
     },
-    acertar(hit) {
+    acertar(hit, fator = 1) {
       if (hit.object.userData.carro !== c) return null;
-      const antes = c.quebrado; levarTiro(8);
+      const antes = c.quebrado; levarTiro(8 * fator);
       return { texto: c.quebrado ? (antes ? 'Carro já quebrado' : 'Carro quebrou!') : 'Carro ' + Math.ceil(c.vida) + '%' };
     },
     // onde o personagem fica sentado (no mundo) e para onde ele olha

@@ -15,7 +15,7 @@ export const malhasSolidas = [];  // para a câmera não entrar nas paredes
 export const lugaresCaixas = [];  // onde ficariam caixas de itens (nenhuma por enquanto)
 
 const TAM = 3000, CEL = 10, N = TAM / CEL; // 300 x 300 quadradinhos
-const PLANO = 115, COLINAS_FIM = 260, MONTANHAS = 285; // a cidade fica no plano do meio
+const PLANO = 168, COLINAS_FIM = 300, MONTANHAS = 322; // a cidade fica no plano do meio
 
 // ---- ruído (sempre igual: o mundo é o mesmo toda vez)
 function hash(i, j) { let h = (i * 374761393 + j * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; }

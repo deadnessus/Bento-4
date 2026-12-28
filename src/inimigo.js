@@ -492,11 +492,11 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
   }
 
   // a bala do jogador acertou o inimigo?
-  function acertar(hit) {
+  function acertar(hit, fator = 1) {
     const parte = hit.object.userData.inimigo;
     if (!parte || hit.object.userData.dono !== dono) return null;
     if (n.morto >= 0) return { pontos: 0, texto: 'Já caiu' };
-    const dano = parte === 'cabeca' ? CFG.danoCabeca : CFG.danoCorpo;
+    const dano = (parte === 'cabeca' ? CFG.danoCabeca : CFG.danoCorpo) * fator; // a Re Gun tira 20% menos
     if (soldado && !n.bravo) { n.bravo = true; n.espera = 0.8; if (mensagem) mensagem('O soldado ficou bravo e vai revidar!', 3000); }
     tomarDano(dano);
     if (Math.random() < 0.35) { n.lado *= -1; n.tLado = 1.2; }   // desvia depois de levar um tiro

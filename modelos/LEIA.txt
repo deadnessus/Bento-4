@@ -94,3 +94,13 @@ aos milhares (poucos triângulos e texturas de 512 ou 256).
 - lixo.glb: só a forma, mais leve e sem imagens, de Trash Bag, Cardboard Box 01, Old Tyre, Television 02,
   School Chair 01 e Metal Jerrycan, os mesmos do entulho.glb do prédio; o jogo usa os materiais que o
   prédio já carregou (as imagens não são carregadas duas vezes).
+
+Acampamento e Re Gun (desde 28/12/2026), todos do Poly Haven (polyhaven.com), licença CC0 (domínio público):
+- regun.glb: "Bolt Action Rifle 7.62" (sem a luneta), a Re Gun que o médico dá
+- acampamento/caixote-militar.glb: "Old Military Crate"
+- acampamento/caixa-municao.glb: "Ammo Box"
+- acampamento/galao-verde.glb: "Metal Jerrycan Green"
+Texturas reduzidas para 512 x 512.
+Movimentos novos (modelos/movimentos.json): "Sleeping", "Idle_Talking" e "Salute" do Mesh2Motion (CC0); o
+"Desequilibrio" (perder o equilíbrio ao levar tiro) foi criado com poses-chave (ferramentas/receita-desequilibrio.json).
+As pessoas do acampamento são o soldado Rocketbox (soldado.glb, licença MIT, ver rocketbox-LICENSE.txt).

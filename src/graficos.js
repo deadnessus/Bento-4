@@ -19,32 +19,75 @@ export const NIVEIS = {
 export const DIR_SOL = new THREE.Vector3(-0.38, 0.26, -1).normalize();
 export const COR_NEVOA = new THREE.Color(0xd9b9b0);
 
-// Céu de fim de tarde enevoado: perto do horizonte tem exatamente a cor da névoa
-// (o chão some no céu sem emenda), rosado no meio, lilás em cima, e o sol com brilho grande.
+// O céu, com o dia e a noite (src/graficos.js: CICLO) e as nuvens.
+// As nuvens são feitas com ruído procedural (o "fbm": várias camadas de ruído somadas, cada uma com o dobro do
+// detalhe e metade da força), como as nuvens de verdade:
+// - cúmulos: as nuvens de tempo bom, em flocos fofos e separados, com o lado do sol mais claro e a barriga
+//   mais escura (cada ponto olha um pouco na direção do sol: se ali tem mais nuvem, fica na sombra);
+// - cirros: as nuvens altas e finas, em fiapos esticados pelo vento lá de cima.
+// As duas andam com o vento. De noite aparecem as estrelas (piscando de leve) e a lua.
+// Perto do horizonte o céu tem a cor da névoa (o chão some no céu sem emenda).
+const RUIDO_GLSL = `
+  float hash2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  float ruido(vec2 p) {
+    vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), u.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), u.x), u.y);
+  }
+  float fbm(vec2 p) { float s = 0.0, a = 0.5; mat2 g = mat2(1.6, 1.2, -1.2, 1.6); for (int i = 0; i < 5; i++) { s += a * ruido(p); p = g * p; a *= 0.5; } return s; }
+`;
 function criarCeu(comSol) {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: {
-      sol: { value: DIR_SOL.clone() },
+      sol: { value: DIR_SOL.clone() }, lua: { value: new THREE.Vector3(0, 1, 0) },
       cHorizonte: { value: COR_NEVOA.clone() },
       cMeio: { value: new THREE.Color(0xd6aab4) },
       cTopo: { value: new THREE.Color(0x8f93b8) },
       cSol: { value: new THREE.Color(0xffd9b0) },
-      comSol: { value: comSol ? 1 : 0 },
+      cNuvem: { value: new THREE.Color(0xf4e6dc) }, cNuvemSombra: { value: new THREE.Color(0x9a8a96) },
+      comSol: { value: comSol ? 1 : 0 }, noite: { value: 0 }, tempo: { value: 0 }, cobertura: { value: 0.4 },
+      nuvens: { value: comSol ? 1 : 0 },
     },
     vertexShader: `varying vec3 vDir;
       void main(){ vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }`,
-    fragmentShader: `uniform vec3 sol, cHorizonte, cMeio, cTopo, cSol; uniform float comSol; varying vec3 vDir;
+    fragmentShader: `uniform vec3 sol, lua, cHorizonte, cMeio, cTopo, cSol, cNuvem, cNuvemSombra; uniform float comSol, noite, tempo, cobertura, nuvens; varying vec3 vDir;
+      ${RUIDO_GLSL}
       void main(){
         vec3 d = normalize(vDir);
         float y = d.y;
         vec3 c = mix(cHorizonte, cMeio, smoothstep(0.0, 0.18, y));
         c = mix(c, cTopo, smoothstep(0.15, 0.85, y));
         if (y < 0.0) c = cHorizonte;
-        float s = max(dot(d, sol), 0.0);
-        c += cSol * (pow(s, 6.0) * 0.35 + pow(s, 40.0) * 0.6) * (0.6 + 0.4 * comSol);   // brilho em volta do sol
+        float s = max(dot(d, sol), 0.0), acima = smoothstep(-0.12, 0.02, sol.y);
+        c += cSol * (pow(s, 6.0) * 0.35 + pow(s, 40.0) * 0.6) * (0.6 + 0.4 * comSol) * acima;   // brilho em volta do sol
+        // as estrelas e a lua (de noite)
+        if (noite > 0.01 && y > 0.0) {
+          vec3 g = floor(d * 320.0); float h = fract(sin(dot(g, vec3(12.9898, 78.233, 45.164))) * 43758.5453);
+          float brilho = step(0.9965, h) * (0.6 + 0.4 * sin(tempo * (2.0 + h * 9.0) + h * 40.0));
+          c += vec3(0.85, 0.9, 1.0) * brilho * noite * smoothstep(0.02, 0.25, y) * 1.4;
+          float l = max(dot(d, lua), 0.0);
+          c += vec3(0.75, 0.8, 0.95) * (smoothstep(0.99965, 0.99975, l) * 1.6 + pow(l, 200.0) * 0.12) * noite;
+        }
+        // as nuvens (ruído procedural), num "teto" plano visto de baixo
+        if (nuvens > 0.5 && y > 0.0) {
+          vec2 p = d.xz / (y + 0.06);
+          vec2 vento = vec2(tempo * 0.012, tempo * 0.005);
+          // cúmulos: flocos fofos
+          vec2 q = p * 0.9 + vento;
+          float n = fbm(q) + 0.35 * fbm(q * 3.1 - vento * 2.0);
+          float dens = smoothstep(cobertura, cobertura + 0.22, n * 0.8);
+          float luz = clamp(1.0 - (fbm(q + sol.xz * 0.12) - fbm(q)) * 3.0, 0.25, 1.0);   // o lado do sol mais claro
+          vec3 corN = mix(cNuvemSombra, cNuvem, luz);
+          corN += cSol * pow(s, 8.0) * 0.6 * acima;                                     // a beirada acesa perto do sol
+          float longe = smoothstep(0.02, 0.22, y);
+          c = mix(c, corN, dens * longe * 0.95);
+          // cirros: fiapos altos esticados pelo vento
+          vec2 r = p * vec2(0.35, 1.6) + vento * 1.5;
+          float fi = smoothstep(0.55, 0.85, fbm(r) * 0.75 + 0.3 * ruido(r * 6.0));
+          c = mix(c, cNuvem * 1.05, fi * 0.35 * longe * (1.0 - dens));
+        }
         c = mix(c, cHorizonte, (1.0 - smoothstep(-0.02, 0.06, y)) * 0.6);            // faixa de névoa no horizonte
-        c += cSol * smoothstep(0.9993, 0.9997, s) * 6.0 * comSol;                    // disco do sol (forte, para brilhar)
+        c += cSol * smoothstep(0.9993, 0.9997, s) * 6.0 * comSol * acima;            // disco do sol (forte, para brilhar)
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -53,6 +96,27 @@ function criarCeu(comSol) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(1000, 48, 24), mat);
   m.frustumCulled = false; m.renderOrder = -1;
   return m;
+}
+
+// ---- o dia e a noite: um dia tem 11 minutos: 5 de manhã, 1 de tarde e 5 de noite.
+// De manhã o sol nasce no leste e sobe; à tarde desce depressa até se pôr no oeste; de noite fica embaixo do
+// horizonte e a lua ilumina, fraquinha e azulada. As cores do céu, da névoa e das luzes mudam junto.
+export const CICLO = { manha: 300, tarde: 60, noite: 300, t: 40, parado: false };
+const C = (h) => new THREE.Color(h);
+const PALETA = {
+  dia: { h: C(0xd8cbbd), m: C(0xa8bad0), t: C(0x6c8cbf), n: C(0xf6f1ea), ns: C(0xa4a8b4), sol: C(0xfff1de) },
+  por: { h: C(0xd9b9b0), m: C(0xd6aab4), t: C(0x8f93b8), n: C(0xf4d8c8), ns: C(0x8a7a8c), sol: C(0xffb880) },
+  noite: { h: C(0x1c2232), m: C(0x121a2e), t: C(0x070b18), n: C(0x2a3044), ns: C(0x141a28), sol: C(0x9fb4ff) },
+};
+export function estadoDoCiclo(t) {
+  const { manha: M, tarde: T, noite: N } = CICLO, dia = M + T + N;
+  t = ((t % dia) + dia) % dia;
+  let e, az, parte;
+  if (t < M) { const k = t / M; e = -0.08 + 0.93 * Math.sin(k * Math.PI / 2); az = 1.45 * k; parte = 'manhã'; }
+  else if (t < M + T) { const k = (t - M) / T; e = 0.85 - 0.95 * (k * k * (3 - 2 * k)); az = 1.45 + (Math.PI - 1.45) * k; parte = 'tarde'; }
+  else { const k = (t - M - T) / N; e = -0.10 - 0.5 * Math.sin(Math.PI * k) + 0.02 * k; az = Math.PI + Math.PI * k; parte = 'noite'; }
+  const sinE = Math.max(-1, Math.min(1, e)), cosE = Math.sqrt(1 - sinE * sinE);
+  return { t, parte, sinE, sol: new THREE.Vector3(Math.cos(az) * cosE, sinE, -Math.sin(az) * cosE).normalize() };
 }
 
 export function criarGraficos(canvas, cena, camera) {
@@ -261,7 +325,7 @@ export function criarGraficos(canvas, cena, camera) {
       solTela.copy(camera.position).addScaledVector(DIR_SOL, 500).project(camera);
       raios.uniforms.solTela.value.set(solTela.x * 0.5 + 0.5, solTela.y * 0.5 + 0.5);
       raios.uniforms.aspecto.value = camera.aspect;
-      raios.uniforms.forca.value = RAIOS.forca * THREE.MathUtils.smoothstep(olha, 0.15, 0.6);
+      raios.uniforms.forca.value = RAIOS.forca * THREE.MathUtils.smoothstep(olha, 0.15, 0.6) * CIC.raios;
       const dt = tempoAntes ? Math.min(0.25, Math.max(0.001, tempo - tempoAntes)) : 1 / 60; tempoAntes = tempo;
       camera.updateMatrixWorld();
       lente.antes(dt); gi.antes(tempo); volumetrica.antes(tempo);
@@ -293,21 +357,49 @@ export function criarGraficos(canvas, cena, camera) {
   // Ao sair para o sol, o olho ainda está aberto: tudo estoura de claro e vai voltando ao normal em meio
   // segundo. "abertura" vem de src/ambiente.js (0 = sala toda fechada, 1 = campo aberto).
   const ADAPTA = { ligado: true, abertura: 1, olho: 1, maximo: 1.7 };
+  // ---- o dia e a noite (CICLO, lá em cima): a cada quadro o sol (ou a lua) anda e as cores mudam
+  const CIC = { amb: 1, expo: 1, raios: 1, parte: 'manhã', relogio: 0 };
+  const _p = { h: new THREE.Color(), m: new THREE.Color(), t: new THREE.Color(), n: new THREE.Color(), ns: new THREE.Color(), sol: new THREE.Color() };
+  const corCeuDia = new THREE.Color(0xd8c4d8), corCeuNoite = new THREE.Color(0x6a7cb8), luaDir = new THREE.Vector3();
+  const sstep = THREE.MathUtils.smoothstep;
+  function ciclo(dt) {
+    if (!CICLO.parado) CICLO.t += dt;
+    const st = estadoDoCiclo(CICLO.t), e = st.sinE;
+    const dia = sstep(e, -0.12, 0.2), por = Math.exp(-(((e - 0.05) / 0.14) ** 2)), noite = 1 - sstep(e, -0.2, -0.03);
+    for (const k of Object.keys(_p)) { _p[k].copy(PALETA.noite[k]).lerp(PALETA.dia[k], dia).lerp(PALETA.por[k], por * 0.85); }
+    const u = ceu.material.uniforms;
+    u.cHorizonte.value.copy(_p.h); u.cMeio.value.copy(_p.m); u.cTopo.value.copy(_p.t); u.cNuvem.value.copy(_p.n); u.cNuvemSombra.value.copy(_p.ns);
+    u.cSol.value.copy(PALETA.por.sol).lerp(PALETA.dia.sol, sstep(e, 0.05, 0.5));
+    u.sol.value.copy(st.sol); u.noite.value = noite; u.tempo.value += dt;
+    luaDir.set(-st.sol.x, Math.max(0.3, -st.sol.y), -st.sol.z).normalize(); u.lua.value.copy(luaDir);
+    COR_NEVOA.copy(_p.h); cena.fog.color.copy(_p.h);
+    // a luz que faz sombra: o sol de dia, a lua de noite (as duas fracas na hora de trocar, para não pular)
+    const comSol = e > -0.06;
+    if (comSol) DIR_SOL.set(st.sol.x, Math.max(0.05, st.sol.y), st.sol.z).normalize(); else DIR_SOL.copy(luaDir);
+    const k = comSol ? sstep(e, -0.06, 0.12) : 0.14 * (1 - sstep(e, -0.2, -0.06));
+    sol.intensity = FORCA_SOL * 0.4 * k; solLonge.intensity = FORCA_SOL * 0.6 * k;
+    const corLuz = comSol ? u.cSol.value : PALETA.noite.sol;
+    sol.color.copy(corLuz); solLonge.color.copy(corLuz);
+    luzCeu.color.copy(corCeuNoite).lerp(corCeuDia, dia);
+    CIC.amb = 0.08 + 0.92 * dia; CIC.expo = THREE.MathUtils.lerp(1.9, 1, dia); CIC.raios = comSol ? sstep(e, -0.04, 0.1) : 0;
+    CIC.parte = st.parte; CIC.relogio = st.t;
+    return CIC;
+  }
   function adaptar(abertura, dt) {
     if (!ADAPTA.ligado) abertura = 1;
     ADAPTA.abertura += (abertura - ADAPTA.abertura) * (1 - Math.exp(-dt * 3));
     const a = ADAPTA.abertura;
-    luzCeu.intensity = baseCeu * (0.2 + 0.8 * a);
-    cena.environmentIntensity = baseAmbiente * (0.3 + 0.7 * a);
+    luzCeu.intensity = baseCeu * (0.2 + 0.8 * a) * CIC.amb;
+    cena.environmentIntensity = baseAmbiente * (0.3 + 0.7 * a) * CIC.amb;
     const alvo = THREE.MathUtils.lerp(ADAPTA.maximo, 1, a);
     const tau = alvo > ADAPTA.olho ? 1.4 : 0.45; // o olho abre devagar e fecha depressa
     ADAPTA.olho += (alvo - ADAPTA.olho) * (1 - Math.exp(-dt / tau));
-    renderer.toneMappingExposure = 0.78 * ADAPTA.olho;
+    renderer.toneMappingExposure = 0.78 * ADAPTA.olho * CIC.expo; // de noite o olho também abre (dá para enxergar)
     if (bloomPass) { bloomPass.threshold = 0.92 / Math.sqrt(ADAPTA.olho); bloomPass.strength = 0.34 + 0.14 * (ADAPTA.olho - 1); }
   }
 
   // o céu anda junto com a câmera (fica sempre longe)
   function moverCeu(p) { ceu.position.copy(p); }
 
-  return { renderer, moverCeu, adaptar, adaptacao: ADAPTA, sol, solLonge, estado, aplicarNivel, ajustar, desenhar, seguir, correcao: CORRECAO, raios: RAIOS, lente: lente.config, ssr, gi: gi.config, volumetrica: volumetrica.config, passeRaios: raios, get composer() { return composer; }, get nivel() { return nivelAtual; } };
+  return { renderer, moverCeu, adaptar, ciclo, cicloEstado: CIC, adaptacao: ADAPTA, sol, solLonge, estado, aplicarNivel, ajustar, desenhar, seguir, correcao: CORRECAO, raios: RAIOS, lente: lente.config, ssr, gi: gi.config, volumetrica: volumetrica.config, passeRaios: raios, get composer() { return composer; }, get nivel() { return nivelAtual; } };
 }
