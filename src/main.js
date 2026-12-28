@@ -3,7 +3,7 @@
 // Three.js fica guardado em vendor/ (nada de fora). Gráficos em graficos.js, mundo em mundo.js, personagem em personagem.js, texturas em texturas.js.
 import * as THREE from 'three';
 import { materialPBR } from './pbr.js';
-import { criarGraficos, NIVEIS } from './graficos.js';
+import { criarGraficos, NIVEIS, ORDEM_NIVEIS } from './graficos.js';
 import { criarMundo, solidos, malhasSolidas, lugaresCaixas } from './mundo.js';
 import { criarPersonagem } from './personagem.js';
 import { carregarModelo } from './modelo.js';
@@ -24,6 +24,7 @@ import { criarCabana } from './cabana.js';
 import { CASAS_SECRETAS, MAR } from './mundo.js';
 import { criarPostes } from './postes.js';
 import { criarFratura } from './fratura.js';
+import { mergeGeometries } from '../vendor/three-extras.min.js';
 import { reflexoPlanar } from './reflexo.js';
 import { criarPocas } from './ssr.js';
 import { criarModeloChoque, CHOQUE } from './choque.js';
@@ -133,6 +134,26 @@ const chaoCidade = desenharCidade(cena, planta, mundo.altura);
 const predio = { pegaveis: [], malhas: [], retangulos: [] }; // tudo da cidade junto: as coisas para pegar e as paredes
 let materiaisCidade = {};
 const cargas = [];
+// as casas de longe não são desenhadas (nem na sombra): a névoa já esconde quase tudo lá (desde 28/12/2026: travava)
+const casasLonge = [];
+let proximaCasas = 0;
+function esconderCasasLonge(cx, cz, agora) {
+  if (agora < proximaCasas) return;
+  proximaCasas = agora + 0.3;
+  const lim = LONGE_CASAS[gfx.nivel] || 230;
+  const limMoveis = (LONGE_COISAS[gfx.nivel] || 70) * 1.5;
+  for (const c of casasLonge) { const d = Math.hypot(c.x - cx, c.z - cz); c.g.visible = d < lim; c.moveis.visible = d < limMoveis; }
+  for (const b of blocosCasas) b.g.visible = Math.hypot(b.x - cx, b.z - cz) < lim + 40;
+  // os carros: de longe ficam escondidos (o que você está dirigindo, nunca)
+  const limCarros = LONGE_CARROS[gfx.nivel] || 160;
+  for (const c of carros) c.grupo.visible = c === carro || Math.hypot(c.grupo.position.x - cx, c.grupo.position.z - cz) < limCarros;
+  // as coisas soltas (lixo, caixas, cadeiras...) só de perto: são pequenas e são muitas
+  const limCoisas = LONGE_COISAS[gfx.nivel] || 70;
+  for (const g of predio.pegaveis) if (g.onde === 'mundo' && g.centro) g.obj.visible = Math.hypot(g.centro.x - cx, g.centro.z - cz) < limCoisas;
+}
+const LONGE_CASAS = { alto: 380, medio: 330, baixo: 270, leve: 210 };
+const LONGE_CARROS = { alto: 320, medio: 240, baixo: 170, leve: 120 };
+const LONGE_COISAS = { alto: 110, medio: 85, baixo: 65, leve: 45 };
 for (const op of PREDIOS) {
   // uma luz fraca lá dentro em cada prédio (luz demais pesa no celular)
   const p = criarPredio(cena, solidos, malhasSolidas, { ...op, luzes: 1 });
@@ -143,8 +164,50 @@ for (const op of PREDIOS) {
 }
 for (const op of CASAS) {
   const c = criarCasa(cena, solidos, malhasSolidas, { ...op, poucas: op.longe });
-  predio.malhas.push(...c.malhas); predio.retangulos.push(c.retangulo);
+  casasLonge.push({ g: c.grupo, moveis: c.detalhes, x: op.x, z: op.z, malhas: c.malhas });
+  predio.retangulos.push(c.retangulo);
   cargas.push(c.carregar().then(() => predio.pegaveis.push(...c.pegaveis)).catch(() => {}));
+}
+// ---- juntar as paredes das casas vizinhas (desde 28/12/2026: travava). Cada casa já era uma peça por material;
+// agora as casas de cada quadrado de 64 m viram uma peça só por material (o jogo desenha bem menos coisas por quadro).
+const blocosCasas = [];
+{
+  const celulas = new Map();
+  for (const c of casasLonge) {
+    const k = Math.floor(c.x / 64) + ',' + Math.floor(c.z / 64);
+    if (!celulas.has(k)) celulas.set(k, { x: 0, z: 0, n: 0, mats: new Map() });
+    const cel = celulas.get(k); cel.x += c.x; cel.z += c.z; cel.n++;
+    c.g.updateMatrixWorld(true);
+    for (const m of c.malhas) {
+      // casas diferentes têm materiais diferentes só na cor: a cor vai para os vértices e o material fica um só
+      const mt = m.material, k = [mt.map?.uuid, mt.normalMap?.uuid, mt.roughnessMap?.uuid, mt.normalScale?.x, mt.roughness].join('|');
+      if (!cel.mats.has(k)) cel.mats.set(k, []);
+      cel.mats.get(k).push(m);
+      m.parent.remove(m);
+    }
+  }
+  const solidasAntes = new Set(malhasSolidas);
+  const unicos = new Map(); // um material (de cor branca) para cada tipo
+  const materialUnico = (k, mt) => { if (!unicos.has(k)) { const u = mt.clone(); u.color.set(0xffffff); unicos.set(k, u); } return unicos.get(k); };
+  for (const cel of celulas.values()) {
+    const bloco = new THREE.Group(); bloco.name = 'bloco-casas'; cena.add(bloco);
+    for (const [k, lista] of cel.mats) {
+      const mat = materialUnico(k, lista[0].material);
+      const geo = mergeGeometries(lista.map((m) => {
+        const g = m.geometry.clone().applyMatrix4(m.matrixWorld), c = g.getAttribute('color'), cor = m.material.color;
+        if (c) for (let i = 0; i < c.count; i++) c.setXYZ(i, c.getX(i) * cor.r, c.getY(i) * cor.g, c.getZ(i) * cor.b);
+        return g;
+      }));
+      if (!geo) continue;
+      const junto = new THREE.Mesh(geo, mat); junto.castShadow = true; junto.receiveShadow = true;
+      bloco.add(junto); predio.malhas.push(junto);
+      if (lista.some((m) => solidasAntes.has(m))) malhasSolidas.push(junto);
+    }
+    blocosCasas.push({ g: bloco, x: cel.x / cel.n, z: cel.z / cel.n });
+  }
+  // tira as peças antigas da lista das paredes (a câmera não bate mais nelas)
+  const velhas = new Set(casasLonge.flatMap((c) => c.malhas));
+  for (let i = malhasSolidas.length - 1; i >= 0; i--) if (velhas.has(malhasSolidas[i])) malhasSolidas.splice(i, 1);
 }
 // o baú com o aparelho de choque, numa casa sorteada (depois de aberto, aparece outro em outra casa)
 // Desde a cidade maior: 6 baús ao mesmo tempo, cada um numa casa diferente (mais os das casas secretas)
@@ -233,7 +296,7 @@ const acertaveis = [mundo.chao, ...predio.malhas];
 for (const c of cabanas) acertaveis.push(...c.malhas); // as cabanas das montanhas param as balas
 // ---- os efeitos visuais nas coisas novas (28/12/2026)
 // o mar reflete o mundo (reflexo planar), perto da praia
-reflexoPlanar(mundo.mar, { resolucao: matchMedia('(pointer: coarse)').matches ? 256 : 512, forca: 0.75, seguirCamera: true, ligado: (c) => Math.hypot(c.x, c.z) > MAR.descida - 260 });
+reflexoPlanar(mundo.mar, { resolucao: matchMedia('(pointer: coarse)').matches ? 256 : 512, forca: 0.75, seguirCamera: true, ligado: (c) => gfx.nivel !== 'leve' && Math.hypot(c.x, c.z) > MAR.descida - 260 });
 // poças d'água nas ruas (reflexos em espaço de tela)
 {
   let sp = 99; const r = () => { sp = (sp * 1664525 + 1013904223) >>> 0; return sp / 4294967296; };
@@ -2376,18 +2439,22 @@ usarNivel(NIVEIS[nivelSalvo] ? nivelSalvo : (ehToque ? 'baixo' : 'alto'), false)
 $('opt-graficos').onchange = (e) => { usarNivel(e.target.value, true); medida.feito = true; };
 addEventListener('resize', () => gfx.ajustar());
 // se nos primeiros segundos de jogo ficar lento, baixa um nível sozinho (uma vez por nível)
-const medida = { quadros: 0, tempo: 0, feito: !!nivelSalvo };
-function conferirDesempenho(dt) {
+// (desde 28/12/2026: confere o jogo todo, não só o começo; quando trava, desce um nível, até o leve, e guarda)
+const medida = { quadros: 0, tempo: 0, feito: false, lentas: 0 };
+const NOME_NIVEL = { alto: 'alto', medio: 'médio', baixo: 'baixo', leve: 'leve' };
+function conferirDesempenho(dt, dtReal) {
   if (medida.feito || estado !== 'jogando') return;
-  medida.quadros++; medida.tempo += dt;
-  if (medida.tempo < 4) return;
+  medida.quadros++; medida.tempo += dtReal;
+  if (medida.tempo < 3) return;
   const fps = medida.quadros / medida.tempo;
   medida.quadros = 0; medida.tempo = 0;
-  if (fps < 40 && gfx.nivel !== 'baixo') {
-    const prox = gfx.nivel === 'alto' ? 'medio' : 'baixo';
-    usarNivel(prox, false);
-    mensagem('Gráficos ajustados para ' + (prox === 'medio' ? 'médio' : 'baixo') + ' para ficar mais leve. Dá para mudar no menu de pausa.', 4000);
-  } else medida.feito = true;
+  medida.lentas = fps < 32 ? medida.lentas + 1 : 0;
+  const i = ORDEM_NIVEIS.indexOf(gfx.nivel);
+  if (medida.lentas >= 1 && i < ORDEM_NIVEIS.length - 1) {
+    const prox = ORDEM_NIVEIS[i + 1];
+    usarNivel(prox, true); medida.lentas = 0;
+    mensagem('Gráficos ajustados para ' + NOME_NIVEL[prox] + ' para o jogo ficar mais suave. Dá para mudar no menu de pausa.', 4000);
+  }
 }
 montarBussola();
 
@@ -2400,7 +2467,8 @@ let ultimo = performance.now();
 function quadro(agora) {
   requestAnimationFrame(quadro);
   const dtReal = (agora - ultimo) / 1000; const dt = Math.min(0.05, dtReal); ultimo = agora;
-  conferirDesempenho(dtReal);
+  conferirDesempenho(dt, dtReal);
+  esconderCasasLonge(camera.position.x, camera.position.z, agora / 1000);
 
   lerControle(dt);
   if (estado === 'jogando') {

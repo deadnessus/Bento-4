@@ -12,8 +12,13 @@ import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass, GTAOPass, Shad
 export const NIVEIS = {
   alto: { pixel: 2, sombra: 4096, sombraLonge: 2048, ao: true, bloom: true, amostras: 4, raios: 48, foco: 16, movimento: 8, ssr: 36, gi: [8, 6], vol: 32 },
   medio: { pixel: 1.5, sombra: 2048, sombraLonge: 1024, ao: true, bloom: true, amostras: 4, raios: 32, foco: 12, movimento: 6, ssr: 28, gi: [6, 5], vol: 24 },
-  baixo: { pixel: 1, sombra: 1024, sombraLonge: 1024, ao: false, bloom: true, amostras: 0, raios: 20, foco: 8, movimento: 5, ssr: 18, gi: [4, 4], vol: 14 }, // efeitos ligados também no baixo (mais leves)
+  // no baixo (o começo do celular) ficam os efeitos que mais aparecem e pesam pouco: o brilho, a cor, os raios,
+  // os reflexos e a luz volumétrica, mais leves, numa imagem um pouco menor que a tela (desde 28/12/2026: travava)
+  baixo: { pixel: 0.85, sombra: 1024, sombraLonge: 1024, ao: false, bloom: true, amostras: 0, raios: 14, foco: 0, movimento: 0, ssr: 10, gi: null, vol: 8 },
+  // o leve: para aparelho fraco (o jogo desce sozinho para ele quando trava): só o brilho, a cor e os raios
+  leve: { pixel: 0.65, sombra: 512, sombraLonge: 512, ao: false, bloom: true, amostras: 0, raios: 10, foco: 0, movimento: 0, ssr: 0, gi: null, vol: 0 },
 };
+export const ORDEM_NIVEIS = ['alto', 'medio', 'baixo', 'leve'];
 
 // direção do sol: baixo no horizonte, na frente de quem começa o jogo (para o norte, -z)
 export const DIR_SOL = new THREE.Vector3(-0.38, 0.26, -1).normalize();
@@ -290,12 +295,15 @@ export function criarGraficos(canvas, cena, camera) {
         aoPass.blendIntensity = 0.9;
         composer.addPass(aoPass);
       } else aoPass = null;
-      ssr.qualidade(n.ssr); composer.addPass(ssr.passe);
-      gi.qualidade(n.gi[0], n.gi[1]); composer.addPass(gi.passe);
-      volumetrica.qualidade(n.vol); composer.addPass(volumetrica.passe);
+      if (n.ssr) { ssr.qualidade(n.ssr); composer.addPass(ssr.passe); }
+      if (n.gi) { gi.qualidade(n.gi[0], n.gi[1]); composer.addPass(gi.passe); }
+      if (n.vol) { volumetrica.qualidade(n.vol); composer.addPass(volumetrica.passe); }
       if (n.bloom) { bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.34, 0.55, 0.92); composer.addPass(bloomPass); }
-      lente.qualidade(n.foco, n.movimento);
-      composer.addPass(lente.foco); composer.addPass(lente.movimento);
+      if (n.foco || n.movimento) {
+        lente.qualidade(n.foco || 4, n.movimento || 3);
+        if (n.foco) composer.addPass(lente.foco);
+        if (n.movimento) composer.addPass(lente.movimento);
+      }
       if (n.raios) { raios.material.defines.AMOSTRAS = n.raios; raios.material.needsUpdate = true; composer.addPass(raios); }
       composer.addPass(new OutputPass());
       composer.addPass(filme);

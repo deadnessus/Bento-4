@@ -75,3 +75,15 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
 - Física de fratura (src/fratura.js): as coisas soltas da cidade quebram em pedaços com 2 tiros de pistola (1 de revólver
   ou sniper) ou com o fogo de uma explosão; os pedaços voam, giram, quicam e somem depois de uns segundos. A bala que bate
   numa parede arranca lascas dela. Quando o jogo recomeça, tudo volta inteiro.
+
+## O jogo mais suave (28/12/2026)
+- As paredes das casas vizinhas (cada quadrado de 64 m) viram uma peça só por material, com a cor de cada casa guardada
+  nos vértices: o jogo desenha bem menos coisas por quadro (de umas 3.660 para umas 2.150 chamadas na praça).
+- As peças paradas de cada carro também se juntam por material (40 para 28 por carro).
+- De longe não se desenham: as casas (no baixo, depois de 270 m), os móveis e as coisas soltas (no baixo, depois de
+  65 m e 100 m) e os carros (no baixo, depois de 170 m). Na névoa quase não se nota.
+- Baixo mais leve: imagem um pouco menor que a tela (0,85), sem a iluminação global, sem o foco e sem o desfoque de
+  movimento (ficam o brilho, a cor, os raios, os reflexos e a luz volumétrica, mais leves).
+- Nível novo "Leve" (aparelho fraco): só o brilho, a cor e os raios, imagem menor, sombras menores e sem o reflexo do mar.
+- O jogo confere a velocidade o tempo todo: se ficar abaixo de uns 32 quadros por segundo por 3 segundos, desce um nível
+  sozinho (até o Leve) e guarda no aparelho.

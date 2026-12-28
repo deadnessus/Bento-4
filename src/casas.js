@@ -272,6 +272,8 @@ export function criarCasa(cena, solidos, malhasSolidas, op) {
   }
 
   // ---- móveis e coisas soltas, cada casa com os seus
+  // os móveis ficam num grupo só deles, para o jogo esconder de longe (src/main.js, esconderCasasLonge)
+  const detalhes = new THREE.Group(); detalhes.name = 'moveis'; grupo.add(detalhes);
   function carregar() {
     return carregarModelos().then(({ modelos, leves }) => {
       const JEITOS = Object.keys(TOMBO);
@@ -292,7 +294,7 @@ export function criarCasa(cena, solidos, malhasSolidas, op) {
         const z = fora ? (rnd() < 0.5 ? Z0 - 1.5 : Z1 + 1.5) : Z0 + PAREDE + sz / 2 + 0.2 + rnd() * Math.max(0, fundo - 2 * PAREDE - sz - 0.4);
         o.position.set(x - (b.min.x + b.max.x) / 2, 0.07 - b.min.y, z - (b.min.z + b.max.z) / 2);
         o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
-        grupo.add(o);
+        (solida ? detalhes : grupo).add(o);
         if (solida) { o.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(o); solidos.push({ min: bb.min.clone(), max: bb.max.clone() }); }
         else pegaveis.push({ nome: NOMES[nome], obj: o, onde: 'mundo', inicio: { pos: o.position.clone(), rot: o.rotation.clone() } });
       }
@@ -300,5 +302,5 @@ export function criarCasa(cena, solidos, malhasSolidas, op) {
   }
 
   // o retângulo que a casa ocupa (para o capim não nascer dentro dela)
-  return { malhas, pegaveis, carregar, retangulo: { x0: X0 - 3, x1: X1 + 3, z0: Z0 - 3, z1: Z1 + 3 } };
+  return { grupo, detalhes, malhas, pegaveis, carregar, retangulo: { x0: X0 - 3, x1: X1 + 3, z0: Z0 - 3, z1: Z1 + 3 } };
 }

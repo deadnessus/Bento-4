@@ -7,7 +7,7 @@
 //   Group, licença CC-BY 4.0). O motorista senta no meio, como nos carros de corrida.
 import * as THREE from 'three';
 import { materialPBR } from './pbr.js';
-import { GLTFLoader } from '../vendor/three-extras.min.js';
+import { GLTFLoader, mergeGeometries } from '../vendor/three-extras.min.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const TIPOS = {
@@ -453,6 +453,29 @@ function carregarCarroReal(C, grupo, rodas, janelas, pronto) {
 // com o centro no eixo. A tinta vira a do jogo (com verniz, ou desbotada no carro velho); as rodas vão para os
 // grupos do jogo que giram e viram.
 const cacheCarros = {};
+// junta as peças paradas do carro (sem as rodas, que já saíram daqui) numa peça por material: o carro do artista
+// vem com umas 40 peças, e o jogo desenha cada uma separada (desde 28/12/2026: travava)
+function juntarPecas(m) {
+  m.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(m.matrixWorld).invert();
+  const porMat = new Map(), velhas = [];
+  m.traverse((o) => {
+    if (!o.isMesh || Array.isArray(o.material) || o.isSkinnedMesh) return;
+    if (!porMat.has(o.material)) porMat.set(o.material, []);
+    porMat.get(o.material).push(o); velhas.push(o);
+  });
+  for (const [mat, lista] of porMat) {
+    if (lista.length < 2) continue;
+    const geos = lista.map((o) => { const g = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); return g.index ? g.toNonIndexed() : g; });
+    const comuns = Object.keys(geos[0].attributes).filter((k) => geos.every((g) => g.attributes[k]));
+    for (const g of geos) { for (const k of Object.keys(g.attributes)) if (!comuns.includes(k)) g.deleteAttribute(k); g.morphAttributes = {}; }
+    const junto = mergeGeometries(geos);
+    if (!junto) continue;
+    const peca = new THREE.Mesh(junto, mat); peca.castShadow = true; peca.receiveShadow = true;
+    for (const o of lista) o.parent.remove(o);
+    m.add(peca);
+  }
+}
 function carregarCarroArtista(C, grupo, rodas, pintura, pronto) {
   if (!cacheCarros[C.arquivo3d]) cacheCarros[C.arquivo3d] = new Promise((ok, erro) => new GLTFLoader().load(C.arquivo3d, ok, undefined, erro));
   cacheCarros[C.arquivo3d].then((gltf) => {
@@ -487,6 +510,7 @@ function carregarCarroArtista(C, grupo, rodas, pintura, pronto) {
       w.vira.position.set(r.position.x, r.position.y, r.position.z);
       r.position.set(0, 0, 0); w.gira.add(r);
     }
+    juntarPecas(m);
     pronto();
   }).catch(() => { /* sem o arquivo, o carro fica invisível: não acontece no jogo publicado */ });
 }
