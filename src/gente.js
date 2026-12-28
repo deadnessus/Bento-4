@@ -88,7 +88,7 @@ function novaPessoa(B) {
  * Põe as pessoas: camas (lugar e ângulo de cada cama, com a altura do colchão), caminhos (listas de pontos, cada
  * pessoa anda pelo seu) e o médico (lugar e ângulo). Devolve { atualizar, medico }.
  */
-export function criarGente(cena, { camas = [], caminhos = [], medico = null, altura, acertaveis = null, atirarNoJogador = () => {}, aoEmpurrar = () => {}, paredes = [] }) {
+export function criarGente(cena, { camas = [], caminhos = [], medico = null, contadores = [], altura, acertaveis = null, atirarNoJogador = () => {}, aoEmpurrar = () => {}, paredes = [] }) {
   const pessoas = [];
   const med = { pos: medico ? new THREE.Vector3(medico.x, 0, medico.z) : null, pronto: false, falando: 0 };
   carregarSoldados().then((B) => {
@@ -121,7 +121,14 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, alt
       const p = novaPessoa(B);
       p.tocar('Idle', 0);
       p.raiz.position.set(medico.x, altura(medico.x, medico.z), medico.z); p.raiz.rotation.y = medico.ang;
-      cena.add(p.raiz); pessoas.push({ ...p, tipo: 'medico', x: medico.x, z: medico.z, angBase: medico.ang, casa: { x: medico.x, z: medico.z } });
+      cena.add(p.raiz); pessoas.push({ ...p, tipo: 'medico', fala: med, x: medico.x, z: medico.z, angBase: medico.ang, casa: { x: medico.x, z: medico.z } });
+    }
+    // as pessoas paradas que contam segredos (como o médico: viram para você e conversam)
+    for (const c of contadores) {
+      const p = novaPessoa(B);
+      p.tocar('Idle', 0);
+      p.raiz.position.set(c.x, altura(c.x, c.z), c.z); p.raiz.rotation.y = c.ang;
+      cena.add(p.raiz); pessoas.push({ ...p, tipo: 'medico', fala: c.fala, x: c.x, z: c.z, angBase: c.ang, casa: { x: c.x, z: c.z } });
     }
     for (const P of pessoas) {
       P.vida = VIDA; P.estado = 'normal'; P.tipoInicial = P.tipo; P.dx = 0; P.dz = 0;
@@ -341,9 +348,9 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, alt
         P.raiz.visible = dCam < 260;
       } else if (P.tipo === 'medico') {
         const dx = jogador.x - P.x, dz = jogador.z - P.z, d = Math.hypot(dx, dz);
-        const conversa = med.falando > 0 || d < 4;
-        med.falando = Math.max(0, med.falando - dt);
-        P.tocar(med.falando > 0 ? 'Conversar' : 'Idle');
+        const conversa = P.fala.falando > 0 || d < 4;
+        P.fala.falando = Math.max(0, P.fala.falando - dt);
+        P.tocar(P.fala.falando > 0 ? 'Conversar' : 'Idle');
         // vira para você quando você chega perto
         const alvo = conversa ? Math.atan2(dx, dz) : P.angBase;
         let da = alvo - P.raiz.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); P.raiz.rotation.y += da * Math.min(1, dt * 3);

@@ -45,6 +45,11 @@ export const ARMAS = {
   escopeta: { pente: 6, cadencia: 0.8, recarga: 2.6, dano: 0.7, espalha: 1, automatica: false, chumbos: 8, abertoChumbos: 0.07, alcance: 30 },
   laser: { pente: 10, cadencia: 0.5, recarga: 2.2, dano: 2.5, espalha: 0.1, automatica: false, perfura: 3, raio: 0x40e8ff },
   lanca: { pente: 4, cadencia: 1.0, recarga: 2.8, dano: 1, espalha: 0.6, automatica: false, explosivo: true },
+  // as duas armas muito boas das casas secretas (quem conta onde elas estão são duas pessoas da praça):
+  // o Fuzil Relâmpago atira seguido e o raio amarelo atravessa até 3 pessoas; o Canhão de Plasma solta uma bola
+  // verde que explode onde bate (6 m), sem tirar tanta vida de quem atira.
+  relampago: { pente: 36, cadencia: 0.1, recarga: 1.8, dano: 1.6, espalha: 0.5, automatica: true, perfura: 3, raio: 0xffe040 },
+  plasma: { pente: 8, cadencia: 0.6, recarga: 2.4, dano: 3, espalha: 0.3, automatica: false, explosivo: true, raio: 0x60ff90, raioExplosao: 6, danoExplosao: 25, nomeExplosao: 'canhão de plasma' },
 };
 
 // a Re Gun: o fuzil futurista; a origem é o punho, o cano para +z
@@ -84,7 +89,9 @@ export const criarModeloLaser = () => criarModeloFuturo('modelos/futuro/sniper.g
 export const criarModeloLanca = () => criarModeloFuturo('modelos/futuro/fuzil.glb', 0.95, 0.752, 0.07, true, 0x7a8a50);
 export const criarModeloRevolver = () => criarModeloFuturo('modelos/futuro/revolver.glb', 0.5, 0.452, 0.07, false);
 export const criarModeloSniper = () => criarModeloFuturo('modelos/futuro/sniper.glb', 0.65, 1.277, 0.06, true);
-export const MODELO_DA_ARMA = { revolver: criarModeloRevolver, sniper: criarModeloSniper, regun: () => criarModeloReGun(), smg: criarModeloSmg, escopeta: criarModeloEscopeta, laser: criarModeloLaser, lanca: criarModeloLanca };
+export const criarModeloRelampago = () => criarModeloFuturo('modelos/futuro/fuzil.glb', 0.9, 0.752, 0.07, true, 0xffd060, 0x6a4a00);
+export const criarModeloPlasma = () => criarModeloFuturo('modelos/futuro/sniper.glb', 0.68, 1.277, 0.06, true, 0x90ffb0, 0x0a5a20);
+export const MODELO_DA_ARMA = { relampago: criarModeloRelampago, plasma: criarModeloPlasma, revolver: criarModeloRevolver, sniper: criarModeloSniper, regun: () => criarModeloReGun(), smg: criarModeloSmg, escopeta: criarModeloEscopeta, laser: criarModeloLaser, lanca: criarModeloLanca };
 
 export function criarModeloPistola() {
   const g = new THREE.Group();     // a origem é o punho; o cano aponta para +z
@@ -134,7 +141,7 @@ function texturaClarao() {
 }
 
 export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar, aoExplodir = () => {} }) {
-  const modelos = { pistola: criarModeloPistola(), regun: criarModeloReGun(), revolver: criarModeloRevolver(), sniper: criarModeloSniper(), smg: criarModeloSmg(), escopeta: criarModeloEscopeta(), laser: criarModeloLaser(), lanca: criarModeloLanca() };
+  const modelos = { pistola: criarModeloPistola(), regun: criarModeloReGun(), revolver: criarModeloRevolver(), sniper: criarModeloSniper(), smg: criarModeloSmg(), escopeta: criarModeloEscopeta(), laser: criarModeloLaser(), lanca: criarModeloLanca(), relampago: criarModeloRelampago(), plasma: criarModeloPlasma() };
   modelos.pistola.g.scale.setScalar(1.35); // as luvas do personagem são grandes
   for (const m of Object.values(modelos)) cena.add(m.g);
   let tipo = 'pistola', modelo = modelos.pistola, A = ARMAS.pistola;
@@ -177,7 +184,7 @@ export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar, a
       const geo = new THREE.BufferGeometry().setFromPoints([boca, ponto]);
       const mat = matRastro.clone(); if (A.raio) { mat.color.set(A.raio).multiplyScalar(3); mat.opacity = 1; }
       const linha = new THREE.Line(geo, mat); cena.add(linha); rastros.push({ linha, t: A.raio ? 0.25 : 0.07 });
-      if (A.explosivo) aoExplodir(ponto.clone().addScaledVector(dir, -0.4)); // o lança-granadas: explode onde bateu
+      if (A.explosivo) aoExplodir(ponto.clone().addScaledVector(dir, -0.4), A); // o lança-granadas e o plasma: explode onde bateu
     }
     // clarão saindo da ponta do cano
     clarao.position.copy(boca); clarao.material.rotation = Math.random() * 6; clarao.visible = true; clarao.userData.t = 0.05;
@@ -203,6 +210,7 @@ export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar, a
     for (const hit of raycaster.intersectObjects(acertaveis, false)) {
       if (hit.distance >= tChao) break;
       if (vistos.has(hit.object)) continue; vistos.add(hit.object);
+      const pg = hit.object.userData.pegavel; if (pg && pg.onde !== 'mundo') continue; // a coisa na mão ou já quebrada não para a bala
       const res = acertar(hit, dir, A.dano);
       if (res) { aoAcertar(res); som('acerto'); } else som('madeira');
       poeira(hit.point, 0x8a6a4a, 3);

@@ -67,7 +67,7 @@ function alturaBruta(x, z) {
   return colinas + montanhas + praia + fundo;
 }
 
-// ---- as casas secretas na montanha (28/12/2026): 3 platôs escondidos no meio das montanhas, entre 18 m e 120 m
+// ---- as casas secretas na montanha (28/12/2026): 4 platôs escondidos no meio das montanhas, entre 18 m e 120 m
 // de altura. Cada lugar é escolhido para dar para chegar andando: descendo em linha reta até o vale, o chão
 // nunca fica íngreme demais (até 55%).
 export const CASAS_SECRETAS = (() => {
@@ -78,7 +78,7 @@ export const CASAS_SECRETAS = (() => {
     const a = k / 72 * Math.PI * 2;
     for (let r = MONTANHAS + 20; r < MAR.descida - 30; r += 8) {
       const x = Math.cos(a) * r, z = Math.sin(a) * r, y = alturaBruta(x, z);
-      if (y < 18 || y > 120 || subida(x, z) > 0.4) continue;
+      if (y < 14 || y > 120 || subida(x, z) > 0.45) continue;
       // o caminho até o vale, descendo em linha reta para o meio
       let ok = true;
       for (let q = r - 6; q > PLANO && ok; q -= 6) {
@@ -91,8 +91,8 @@ export const CASAS_SECRETAS = (() => {
   // os mais altos primeiro, bem separados um do outro
   candidatos.sort((p, q) => q.y - p.y);
   for (const c of candidatos) {
-    if (lista.length >= 3) break;
-    if (lista.every((o) => Math.abs(Math.atan2(Math.sin(o.a - c.a), Math.cos(o.a - c.a))) > 1.1)) lista.push(c);
+    if (lista.length >= 4) break;
+    if (lista.every((o) => Math.abs(Math.atan2(Math.sin(o.a - c.a), Math.cos(o.a - c.a))) > 0.8)) lista.push(c);
   }
   return lista;
 })();

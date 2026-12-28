@@ -63,3 +63,15 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
 - A explosão (da granada e do lança-granadas) agora atinge também as pessoas da cidade.
 - Dirigindo, a arma grande (fuzil, sniper, escopeta...) fica guardada e só aparece para mirar ou atirar pela janela:
   antes ela atravessava o carro.
+
+## 4 casas secretas, as duas pessoas que contam os segredos e a física de fratura (28/12/2026)
+- 4 casas secretas nas montanhas (cabanas num platô escondido, a uns 17 a 29 m de altura), cada uma com um baú e uma arma.
+- Duas casas guardam armas muito boas: o Fuzil Relâmpago (36 balas seguidas, raio amarelo que atravessa até 3 pessoas,
+  dano x1,6) e o Canhão de Plasma (8 tiros, bola verde que explode onde bate, até 6 m; tira só 25 de quem atira de perto).
+  As outras duas têm o Rifle Laser e o Sniper.
+- Duas pessoas paradas na rua em volta da praça contam onde ficam: o Sargento Brasa (o Fuzil Relâmpago) e a Batedora Lia
+  (o Canhão de Plasma). Elas dizem o rumo (norte, leste...), a distância e a altura; depois da conversa, o baú daquela
+  casa aparece na bússola.
+- Física de fratura (src/fratura.js): as coisas soltas da cidade quebram em pedaços com 2 tiros de pistola (1 de revólver
+  ou sniper) ou com o fogo de uma explosão; os pedaços voam, giram, quicam e somem depois de uns segundos. A bala que bate
+  numa parede arranca lascas dela. Quando o jogo recomeça, tudo volta inteiro.
