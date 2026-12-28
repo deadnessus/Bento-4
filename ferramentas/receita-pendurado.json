@@ -1,0 +1,155 @@
+[
+ {
+  "op": "poses",
+  "nome": "Pendurado",
+  "base": "Idle",
+  "duracao": 3.0,
+  "repetir": true,
+  "chaves": [
+   {
+    "t": 0,
+    "giros": {
+     "upperarm_r": {
+      "z": -148,
+      "x": -8
+     },
+     "lowerarm_r": {
+      "z": -18
+     },
+     "upperarm_l": {
+      "z": 148,
+      "x": -8
+     },
+     "lowerarm_l": {
+      "z": 18
+     },
+     "cabeca": {
+      "x": 8
+     },
+     "tronco": {
+      "z": 2
+     },
+     "foot_r": {
+      "x": 35
+     },
+     "foot_l": {
+      "x": 35
+     }
+    },
+    "alvos": {
+     "foot_r": [
+      -0.09,
+      0.07,
+      0.1
+     ],
+     "foot_l": [
+      0.09,
+      0.05,
+      0.06
+     ]
+    },
+    "quadril": [
+     0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "t": 1.5,
+    "giros": {
+     "upperarm_r": {
+      "z": -145,
+      "x": -10
+     },
+     "lowerarm_r": {
+      "z": -22
+     },
+     "upperarm_l": {
+      "z": 150,
+      "x": -6
+     },
+     "lowerarm_l": {
+      "z": 15
+     },
+     "cabeca": {
+      "x": 6
+     },
+     "tronco": {
+      "z": -2
+     },
+     "foot_r": {
+      "x": 35
+     },
+     "foot_l": {
+      "x": 35
+     }
+    },
+    "alvos": {
+     "foot_r": [
+      -0.09,
+      0.05,
+      0.06
+     ],
+     "foot_l": [
+      0.09,
+      0.07,
+      0.11
+     ]
+    },
+    "quadril": [
+     0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "t": 3.0,
+    "giros": {
+     "upperarm_r": {
+      "z": -148,
+      "x": -8
+     },
+     "lowerarm_r": {
+      "z": -18
+     },
+     "upperarm_l": {
+      "z": 148,
+      "x": -8
+     },
+     "lowerarm_l": {
+      "z": 18
+     },
+     "cabeca": {
+      "x": 8
+     },
+     "tronco": {
+      "z": 2
+     },
+     "foot_r": {
+      "x": 35
+     },
+     "foot_l": {
+      "x": 35
+     }
+    },
+    "alvos": {
+     "foot_r": [
+      -0.09,
+      0.07,
+      0.1
+     ],
+     "foot_l": [
+      0.09,
+      0.05,
+      0.06
+     ]
+    },
+    "quadril": [
+     0,
+     0.0,
+     0.0
+    ]
+   }
+  ]
+ }
+]

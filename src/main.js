@@ -215,15 +215,13 @@ const blocosCasas = [];
 }
 // o baú com o aparelho de choque, numa casa sorteada (depois de aberto, aparece outro em outra casa)
 // Desde a cidade maior: 6 baús ao mesmo tempo, cada um numa casa diferente (mais os das casas secretas)
-const baus = Array.from({ length: 6 }, () => criarBau(cena, solidos));
+// Desde 28/12/2026 (pedido do dono): os baús ficam só nas casas e prédios normais da cidade, um em cada 4, na
+// mesma casa da arma do chão; não mudam de lugar (aberto, o baú some, e volta quando o jogo recomeça).
+// As cabanas secretas não têm baú.
+const baus = [];
+CASAS.forEach((c, i) => { if (i % 4 === 1 && (!c.andares || c.largura)) { const b = criarBau(cena, solidos); b.casaFixa = c; baus.push(b); } });
 const bau = baus[0];
-function sortearCasaDoBau(b = null) {
-  for (const x of b ? [b] : baus.filter((o) => !o.secreto)) {
-    const ocupadas = new Set(baus.map((o) => o.casa));
-    const boas = CASAS.filter((c) => !c.andares && !ocupadas.has(c));
-    x.colocar(boas[Math.floor(Math.random() * boas.length)] || CASAS[0]);
-  }
-}
+function sortearCasaDoBau() { for (const b of baus) b.colocar(b.casaFixa); }
 sortearCasaDoBau();
 // ---- armas nas casas: em 1 de cada 4 construções da cidade tem uma arma no chão (o revólver, o sniper ou a Re Gun)
 // As armas que se acham pela cidade: cada uma com um jeito diferente (os números ficam em src/arma.js, ARMAS).
@@ -261,14 +259,13 @@ const armasNoChao = [];
 // ---- as casas secretas na montanha: uma cabana em cada platô escondido, com um baú (que não muda de lugar) e uma arma
 const cabanas = CASAS_SECRETAS.map((c, i) => {
   const cab = (i >= 4 ? criarCabanaReal : criarCabana)(cena, solidos, malhasSolidas, { x: c.x, y: c.y, z: c.z, ang: Math.atan2(-c.x, -c.z) });
-  const b = criarBau(cena, solidos); b.secreto = true; b.colocarEm(cab.bau, cab.ang + Math.PI); baus.push(b);
   // as duas primeiras guardam as armas muito boas (duas pessoas da praça contam onde elas estão)
   const nome = ['Fuzil Relâmpago', 'Canhão de Plasma', 'Rifle Laser', 'Sniper', 'Lança-granadas', 'Revólver'][i % 6];
   const m = modeloDaArma(nome); m.g.userData.semSombra = true;
   m.g.position.copy(cab.arma); m.g.rotation.set(0, cab.ang + 0.4, Math.PI / 2, 'YXZ'); if (nome === 'Revólver') m.g.scale.setScalar(1.35);
   cena.add(m.g);
   armasNoChao.push({ nome, g: m.g, pos: cab.arma.clone().setY(cab.arma.y + 0.2), pega: false });
-  return { ...cab, bauSecreto: b, arma: nome, centro: new THREE.Vector3(c.x, c.y, c.z) };
+  return { ...cab, arma: nome, centro: new THREE.Vector3(c.x, c.y, c.z), revelada: false };
 });
 const modelosPredio = Promise.all(cargas);
 modelosPredio.then(() => registrarPegaveis());
@@ -435,26 +432,18 @@ function quebrarPegavel(g, ponto, forca) {
   fratura.quebrar(g.obj, ponto, forca); g.onde = 'quebrado';
   return true;
 }
-function tiroNaCoisa(h, f) {
-  const g = h.object.userData.pegavel;
-  if (!g) return null;
-  if (g.onde !== 'mundo') return null;
-  g.resist = (g.resist ?? 2) - f; // 2 tiros de pistola, 1 de revólver ou sniper
-  if (g.resist > 0) { fratura.lascas(h.point, new THREE.Vector3(0, 1, 0), [].concat(h.object.material)[0], 3); return { texto: 'Rachou' }; }
-  quebrarPegavel(g, h.point, 1.2);
-  return { texto: 'Quebrou ' + g.nome.toLowerCase() };
-}
+// (28/12/2026, pedido do dono: as coisas só quebram com a explosão de uma bomba; o tiro nelas só levanta umas lascas)
 function lascasNaParede(h) {
   if (!h.face || !h.object.material || Array.isArray(h.object.material)) return null;
   const n = h.face.normal.clone().transformDirection(h.object.matrixWorld);
   fratura.lascas(h.point, n, h.object.material, 4);
   return null;
 }
-const arma = criarArma(cena, camera, { acertaveis, acertar: (h, d, f) => tiroNaCoisa(h, f) || gente.acertar(h, f) || inimigo.acertar(h) || soldado.acertar(h) || canhao.acertar(h) || carros.reduce((r, c) => r || c.acertar(h), null) || alvos.acertar(h, d) || lascasNaParede(h), som: (...a) => som(...a), aoAcertar: (r) => mostrarAcerto(r), aoExplodir: (p, A) => explodir(p, { raio: A.raioExplosao || 4.5, dano: A.danoExplosao ?? 45, nome: A.nomeExplosao || 'lança-granadas' }) });
+const arma = criarArma(cena, camera, { acertaveis, acertar: (h, d, f) => gente.acertar(h, f) || inimigo.acertar(h) || soldado.acertar(h) || canhao.acertar(h) || carros.reduce((r, c) => r || c.acertar(h), null) || alvos.acertar(h, d) || lascasNaParede(h), som: (...a) => som(...a), aoAcertar: (r) => mostrarAcerto(r), aoExplodir: (p, A) => explodir(p, { raio: A.raioExplosao || 4.5, dano: A.danoExplosao ?? 45, nome: A.nomeExplosao || 'lança-granadas' }) });
 const interativos = [];    // caixas, placas
 for (const p of portas.portas) interativos.push({ tipo: 'porta', get pos() { return p.centro; }, texto: () => (p.aberta ? 'Fechar a porta' : 'Abrir a porta'), agir: () => mexerPorta(p) });
 for (const a of armasNoChao) interativos.push({ tipo: 'arma', get aberta() { return a.pega; }, get pos() { return a.pos; }, texto: () => 'Pegar ' + SOBRE_A_ARMA[a.nome].split(':')[0], agir: () => pegarArma(a) });
-for (const b of baus) interativos.push({ tipo: 'bau', secreto: !!b.secreto, bau: b, get aberta() { return !b.grupo.visible || b.aberto; }, get pos() { return b.pos.clone().setY(b.pos.y + 0.5); }, texto: () => 'Abrir o baú', agir: () => abrirBau(b) });
+for (const b of baus) interativos.push({ tipo: 'bau', bau: b, get aberta() { return !b.grupo.visible || b.aberto; }, get pos() { return b.pos.clone().setY(b.pos.y + 0.5); }, texto: () => 'Abrir o baú', agir: () => abrirBau(b) });
 for (const c of carros) interativos.push({ tipo: 'carro', get pos() { return c.porta(); }, texto: () => 'Entrar no ' + c.nome, agir: () => entrarNoCarro(c) });
 // o médico da enfermaria: falar com ele (E) e ganhar a Re Gun
 interativos.push({ tipo: 'medico', pos: new THREE.Vector3(acamp.medico.x, 1.4, acamp.medico.z), texto: () => 'Falar com o médico', agir: () => falarComMedico() });
@@ -468,8 +457,8 @@ function mostrarFala(quemNome, texto, pos, segundos) {
 function falarComContador(c) {
   mostrarFala(c.nome, c.texto, { x: c.x, z: c.z }, 14);
   c.fala.falando = 10;
-  const b = cabanas[c.cabana].bauSecreto;
-  if (!b.revelado) { b.revelado = true; montarBussola(); setTimeout(() => mensagem('A casa secreta apareceu na bússola (◆ dourado).', 3500), 3000); }
+  const b = cabanas[c.cabana];
+  if (!b.revelada) { b.revelada = true; montarBussola(); setTimeout(() => mensagem('A casa secreta apareceu na bússola (◆ dourado).', 3500), 3000); }
 }
 const FALA_MEDICO = 'Olá, guerreiro real! Pegue essa arma, vai te ajudar na sua luta e nas guerras. Tome cuidado... vingue-se deles por mim.';
 const fala = { el: null, t: 0 };
@@ -861,9 +850,8 @@ function abrirBau(b = bau) {
   if (b.aberto) return;
   b.aberto = true; b.sumir = 6; som('clique');
   mochila['Choque'] = (mochila['Choque'] || 0) + CHOQUE.usosPorBau;
-  mensagem('Achou um aparelho de choque! +' + CHOQUE.usosPorBau + ' usos (agora: ' + mochila['Choque'] + '). Outro baú apareceu numa casa.', 3500);
+  mensagem('Achou um aparelho de choque! +' + CHOQUE.usosPorBau + ' usos (agora: ' + mochila['Choque'] + ').', 3500);
   setTimeout(() => { const i = itensDaMao().indexOf('Choque'); if (i >= 0) mao.sel = i; }, 600);
-  if (!b.secreto) setTimeout(() => { if (estado === 'jogando') sortearCasaDoBau(b); }, 6500); // o baú da casa secreta não muda de lugar
 }
 // o choque: os dois dardos saem da frente do aparelho; quem estiver até 4,5 m na frente cai tremendo.
 // Cada disparo gasta um uso; sem usos, o aparelho some da mão.
@@ -1695,7 +1683,7 @@ function reiniciarJogo() {
   for (const it of interativos) if (it.tipo === 'caixa') { it.aberta = false; it.abrir = 0; it.dobra.rotation.x = 0; }
   inimigo.reiniciar(); gente.reiniciar(); sortearCasaDoBau();
   for (const a of armasNoChao) { a.pega = false; a.g.visible = true; }
-  for (const c of cabanas) c.bauSecreto.colocarEm(c.bau, c.ang + Math.PI);
+
   soldado.reiniciar();
   portas.reiniciar(); jog.porta = null;
   jog.pegar = null; jog.tacar = null; voando.length = 0; pegos.mao.length = 0; pegos.mochila.length = 0;
@@ -2217,7 +2205,8 @@ const faixa = $('bussola-faixa');
 function montarBussola() {
   faixa.innerHTML = '';
   for (let i = 0; i < 8; i++) { const sp = document.createElement('span'); sp.textContent = pontos[i]; sp.dataset.ang = i * 45; if (i % 2) sp.className = 'peq'; faixa.appendChild(sp); }
-  for (const it of interativos) if (it.tipo === 'caixa' || (it.tipo === 'bau' && (!it.secreto || it.bau.revelado))) { const sp = document.createElement('span'); sp.className = it.tipo === 'bau' ? 'alvo bau' : 'alvo'; sp.textContent = '◆'; sp.itRef = it; faixa.appendChild(sp); } // o baú aparece na bússola (dourado)
+  for (const it of interativos) if (it.tipo === 'caixa' || it.tipo === 'bau') { const sp = document.createElement('span'); sp.className = it.tipo === 'bau' ? 'alvo bau' : 'alvo'; sp.textContent = '◆'; sp.itRef = it; faixa.appendChild(sp); } // o baú aparece na bússola (dourado; só os 3 mais perto)
+  for (const c of cabanas) if (c.revelada) { const sp = document.createElement('span'); sp.className = 'alvo bau'; sp.textContent = '◆'; sp.itRef = { aberta: false, pos: c.centro }; faixa.appendChild(sp); } // a casa secreta que contaram
 }
 // barrinha da mão: refaz os quadradinhos quando muda o que tem neles ou o escolhido
 const NOMES_CURTOS = { 'Fuzil Relâmpago': 'Relâmpago', 'Canhão de Plasma': 'Plasma', Submetralhadora: 'SMG', 'Rifle Laser': 'Laser', 'Lança-granadas': 'Lança', 'Garrafa de água': 'Garrafa', 'Lata de feijão': 'Feijão', 'Bússola velha': 'Bússola', 'Fita adesiva': 'Fita' };
@@ -2255,13 +2244,22 @@ function atualizarMao() {
   const bm = $('btn-toque-mortal'), tm = camb ? 'Cambalhota' : 'Mortal';
   if (bm.textContent !== tm) bm.textContent = tm;
 }
+// os 3 baús fechados mais perto (só eles aparecem na bússola; a lista é refeita a cada meio segundo)
+let bausPerto = new Set(), bausPertoT = 0;
 function atualizarHUD() {
+  if (performance.now() - bausPertoT > 500) {
+    bausPertoT = performance.now();
+    const p = jog.pos, fechados = interativos.filter((it) => it.tipo === 'bau' && !it.aberta);
+    fechados.sort((a, b) => Math.hypot(a.bau.pos.x - p.x, a.bau.pos.z - p.z) - Math.hypot(b.bau.pos.x - p.x, b.bau.pos.z - p.z));
+    bausPerto = new Set(fechados.slice(0, 3));
+    for (const b of baus) b.perto(camera.position.x, camera.position.z);
+  }
   const larg = $('bussola').clientWidth;
   const rumo = ((-cam.yaw * 180 / Math.PI) % 360 + 540) % 360; // 0 = norte (-z)
   for (const sp of faixa.children) {
     let ang;
     if (sp.itRef) {
-      if (sp.itRef.aberta) { sp.style.display = 'none'; continue; }
+      if (sp.itRef.aberta || (sp.itRef.tipo === 'bau' && !bausPerto.has(sp.itRef))) { sp.style.display = 'none'; continue; }
       const d = sp.itRef.pos.clone().sub(jog.pos); ang = (Math.atan2(d.x, -d.z) * 180 / Math.PI + 360) % 360;
     } else ang = +sp.dataset.ang;
     let dif = ((ang - rumo + 540) % 360) - 180;

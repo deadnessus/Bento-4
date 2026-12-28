@@ -4,13 +4,18 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/three-extras.min.js';
 
+// o modelo é carregado uma vez só; cada baú usa uma cópia (as malhas e as texturas são as mesmas)
+let modeloBau = null;
 export function criarBau(cena, solidos) {
   const grupo = new THREE.Group(); grupo.name = 'bau'; grupo.visible = false; cena.add(grupo);
+  const dentro = new THREE.Group(); grupo.add(dentro); // some de longe (são muitos baús na cidade)
   let tampa = null;
-  new GLTFLoader().loadAsync('modelos/bau.glb').then((g) => {
-    g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-    tampa = g.scene.getObjectByName('treasure_chest_lid');
-    grupo.add(g.scene);
+  if (!modeloBau) modeloBau = new GLTFLoader().loadAsync('modelos/bau.glb').then((g) => { g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return g.scene; });
+  modeloBau.then((cena0) => {
+    const m = cena0.clone(true);
+    tampa = m.getObjectByName('treasure_chest_lid');
+    if (tampa && b.aberto) tampa.rotation.x = -1.9 * (1 - (1 - b.abrir) ** 3);
+    dentro.add(m);
   }).catch(() => {});
   const solido = { min: new THREE.Vector3(), max: new THREE.Vector3() };
   const b = { grupo, pos: new THREE.Vector3(), aberto: false, abrir: 0, casa: null, sumir: -1 };
@@ -34,6 +39,7 @@ export function criarBau(cena, solidos) {
     solido.min.set(pos.x - 0.5, pos.y, pos.z - 0.5); solido.max.set(pos.x + 0.5, pos.y + 0.6, pos.z + 0.5);
     if (!solidos.includes(solido)) solidos.push(solido);
   };
+  b.perto = (x, z, lim = 70) => { dentro.visible = Math.hypot(b.pos.x - x, b.pos.z - z) < lim; };
   b.esconder = () => { grupo.visible = false; const i = solidos.indexOf(solido); if (i >= 0) solidos.splice(i, 1); };
   b.atualizar = (dt) => {
     if (b.aberto && b.abrir < 1) { b.abrir = Math.min(1, b.abrir + dt * 1.6); if (tampa) tampa.rotation.x = -1.9 * (1 - (1 - b.abrir) ** 3); }

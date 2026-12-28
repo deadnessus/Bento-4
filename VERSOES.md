@@ -125,3 +125,14 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
   (mesa, cama, fogão) e os esteios da varanda das cabanas novas. As paredes e as estruturas já eram sólidas.
 - Continuam passáveis só o capim, as plantinhas rasteiras e as pedrinhas miúdas do chão.
 - Para isso não pesar (são uns 27 mil caixas de batida no mundo), o jogador só confere as caixas a até 14 m dele.
+
+## Paraquedas normal, só bomba quebra as coisas, baús nas casas (28/12/2026)
+- O jeito de ficar no paraquedas: o movimento "Glide" do Mesh2Motion deixava o corpo deitado para a frente, como se
+  voasse. Agora é o "Pendurado", criado com poses-chave pela skill movimentos-humanos (ferramentas/receita-pendurado.json):
+  o corpo em pé, as mãos nas cordas, as pernas juntas com os pés para baixo, balançando de leve.
+- As coisas soltas (sacos, caixas, pneus, televisões, cadeiras) só quebram na explosão de uma bomba (a granada e as
+  armas que explodem). O tiro nelas só levanta umas lascas.
+- Os baús agora ficam só nas casas e prédios normais da cidade: um em cada 4, na mesma casa da arma do chão (98 baús).
+  Não mudam de lugar; aberto, o baú some e volta quando o jogo recomeça. As cabanas secretas não têm mais baú (a
+  arma continua lá). A bússola mostra os 3 baús fechados mais perto e a casa secreta que alguém contou. O modelo do baú
+  é carregado uma vez só e o baú some de longe (70 m).

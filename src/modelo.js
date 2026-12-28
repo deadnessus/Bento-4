@@ -124,7 +124,7 @@ export function carregarModelo(url, urlMovimentos, opcoes = {}) {
 // (um "st" para cada personagem: o jogador e o inimigo)
 const novoEstado = () => ({ fase: 0, faseAg: 0, ar: 0, incl: 0, costas: 0, quadril: 0, noChao: true, tAr: 0, pouso: 9, forcaPouso: 0, queda: 0, faseEsc: 0, mexendoEsc: 0, planar: 0, pq: 0, sair: 0, pesoArma: 0, pesoUmaMao: 0 });
 // estes movimentos recebem o peso na hora (os outros chegam ao peso aos poucos)
-const DIRETOS = /^(Pulo|Escada|Queda|Aterrissagem|Dano|Desequilibrio|Planar|Paraquedas|Morte|Deslizar|Mortal|Dirigir|AbrirPorta|FecharPorta|Nadar|JogarBola|Rolar|Pegar|Levantar)/; // EscadaSair também começa com Escada
+const DIRETOS = /^(Pulo|Escada|Queda|Aterrissagem|Dano|Desequilibrio|Planar|Paraquedas|Pendurado|Morte|Deslizar|Mortal|Dirigir|AbrirPorta|FecharPorta|Nadar|JogarBola|Rolar|Pegar|Levantar)/; // EscadaSair também começa com Escada
 // quantos segundos do movimento de subir escada correspondem a 1 metro subido (3 passos de ~0,76 m no arquivo)
 const ESCADA_S_POR_M = 1.57;
 const chegar = (atual, alvo, rapidez, dt) => atual + (alvo - atual) * (1 - Math.exp(-rapidez * dt));
@@ -219,11 +219,15 @@ function atualizar(dt, s, mixer, acoes, ossos, st) {
   }
   // ---- paraquedas aberto: pendurado, segurando as cordas com os braços para cima
   st.pq = chegar(st.pq, s.paraquedas || 0, 6, dt);
-  if (A.Paraquedas && st.pq > 0.001) {
-    A.Paraquedas.time = (A.Paraquedas.time + dt * 0.6) % A.Paraquedas.getClip().duration;
+  // (desde 28/12/2026: "Pendurado", feito com poses-chave pela skill movimentos-humanos, ferramentas/receita-pendurado.json:
+  // o corpo em pé, as mãos nas cordas e as pernas juntas balançando de leve, como um paraquedista de verdade;
+  // o "Glide" de antes deixava o corpo deitado para a frente, como se voasse)
+  const PQ = A.Pendurado ? 'Pendurado' : 'Paraquedas';
+  if (A[PQ] && st.pq > 0.001) {
+    A[PQ].time = (A[PQ].time + dt) % A[PQ].getClip().duration;
     const w = st.pq;
     for (const k of Object.keys(alvo)) alvo[k] *= 1 - w;
-    alvo.Paraquedas = w;
+    alvo[PQ] = w;
   }
   // ---- aterrissagem forte (cair de mais de 3 m): agacha com a mão no chão e levanta
   if (A.AterrissagemForte && s.pousoForte >= 0) {
