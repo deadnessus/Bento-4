@@ -27,7 +27,7 @@ export function criarPraia(cena, { altura, raioMin = 600, raioMax = 1000, quanti
     }
   }
   // o pé de cada coqueiro é sólido: não dá para atravessar o tronco (28/12/2026)
-  if (solidos) for (const l of lugares) solidos.push({ min: new THREE.Vector3(l.x - 0.2, l.y - 0.3, l.z - 0.2), max: new THREE.Vector3(l.x + 0.2, l.y + 3.2, l.z + 0.2) });
+
   const grupo = new THREE.Group(); grupo.name = 'coqueiros'; cena.add(grupo);
   const carregador = new GLTFLoader();
   Promise.all([1, 2, 3, 4].map((i) => carregador.loadAsync('modelos/praia/coqueiro-' + i + '.glb'))).then((modelos) => {
@@ -51,6 +51,17 @@ export function criarPraia(cena, { altura, raioMin = 600, raioMax = 1000, quanti
           q.setFromEuler(e);
           m.compose(new THREE.Vector3(l.x, l.y - 0.15, l.z), q, new THREE.Vector3(l.esc, l.esc, l.esc));
           inst.setMatrixAt(k, m.multiply(o.matrixWorld));
+          // o tronco é sólido (não dá para atravessar): caixas de 1 m de altura que seguem o tronco torto
+          if (solidos && o.name === 'Wood') {
+            const pos = o.geometry.attributes.position, v = new THREE.Vector3(), faixas = [];
+            for (let i = 0; i < pos.count; i += 3) {
+              v.fromBufferAttribute(pos, i).applyMatrix4(m);
+              const f = Math.floor(v.y - l.y); if (f < 0 || f > 2) continue;
+              const b = faixas[f] || (faixas[f] = { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 });
+              b.x0 = Math.min(b.x0, v.x); b.x1 = Math.max(b.x1, v.x); b.z0 = Math.min(b.z0, v.z); b.z1 = Math.max(b.z1, v.z);
+            }
+            faixas.forEach((b, f) => { if (b && b.x1 - b.x0 < 2.5 && b.z1 - b.z0 < 2.5) solidos.push({ min: new THREE.Vector3(b.x0, l.y + f - (f ? 0 : 0.4), b.z0), max: new THREE.Vector3(b.x1, l.y + f + 1, b.z1) }); });
+          }
         });
         inst.computeBoundingSphere();
         grupo.add(inst);

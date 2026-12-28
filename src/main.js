@@ -1749,7 +1749,7 @@ function sairDoCarro() {
   if (!jog.carro) return;
   carro.acertavel(true);
   const r = FIS.raio;
-  const livre = (p) => !pertoDoJogador().some((s) => s !== carro.estado.solido && s.max.y > p.y + FIS.degrau && s.min.y < p.y + FIS.altura &&
+  const livre = (p) => !pertoDoJogador().some((s) => s.dono !== carro.estado && s.max.y > p.y + FIS.degrau && s.min.y < p.y + FIS.altura &&
     p.x + r > s.min.x && p.x - r < s.max.x && p.z + r > s.min.z && p.z - r < s.max.z);
   const p = carro.lugarDeSaida(livre);
   jog.carro = false; carro.estado.motorista = false;

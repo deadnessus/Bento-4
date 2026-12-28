@@ -183,6 +183,12 @@ export function criarCasa(cena, solidos, malhasSolidas, op) {
     // o pedaço que caiu, inclinado do buraco até o piso de baixo
     const cx = bx < 0 ? xi0 + hx / 2 : xi1 - hx / 2, cz = bz < 0 ? zi0 + hz / 2 : zi1 - hz / 2;
     bloco(M.teto, hx * 0.95, L, Math.hypot(hz, ANDAR) * 0.9, V(cx, y - ANDAR / 2, cz), [Math.atan2(ANDAR, hz) * -bz, rnd() * 0.2 - 0.1, 0]);
+    // é sólido: uma rampa de degraus baixos (dá para subir por ele até o andar de cima, e não dá para atravessar)
+    const nD = Math.ceil(ANDAR / 0.3);
+    for (let k = 0; k < nD; k++) {
+      const t0 = k / nD, t1 = (k + 1) / nD, z0 = cz - bz * hz * 0.45 + bz * t0 * hz * 0.9, z1 = cz - bz * hz * 0.45 + bz * t1 * hz * 0.9;
+      solidos.push({ min: V(cx - hx * 0.47, y - ANDAR, Math.min(z0, z1)), max: V(cx + hx * 0.47, y - ANDAR + ANDAR * t1, Math.max(z0, z1)) });
+    }
     if (y - ANDAR < 0.5) monte(cx, cz, hx * 0.5, hz * 0.5, 0.9);
   }
   for (let k = 1; k < andares; k++) piso(k * ANDAR, k === andarCaido, false);
@@ -230,6 +236,7 @@ export function criarCasa(cena, solidos, malhasSolidas, op) {
     const dl = buracoLado * meio * 0.45;
     const pos = cumeEmX ? V(op.x + buracoMeio, 0.9, op.z + dl) : V(op.x + dl, 0.9, op.z + buracoMeio);
     bloco(laje ? M.teto : M.telhado, 2.2, laje ? 0.22 : 0.09, 2.6, pos, [0.55 * (rnd() < 0.5 ? 1 : -1), rnd() * 3, 0.3]);
+    solidos.push({ min: V(pos.x - 1.1, 0, pos.z - 1.1), max: V(pos.x + 1.1, 1.6, pos.z + 1.1) }); // o pedaço caído do telhado é sólido
   }
 
   // ---- montes de entulho (em camadas de 35 cm: dá para subir andando) e tijolos soltos

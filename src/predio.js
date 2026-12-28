@@ -608,6 +608,7 @@ export function criarPredio(cena, solidos, malhasSolidas, op = {}) {
     const t = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.2, 0.03), madeira);
     t.position.set(P.x + 4.5, 1.0 + i * 0.45, Z0 - E / 2 - 0.03); t.rotation.z = (rnd() - 0.5) * 0.25; junto(t);
   }
+  solidos.push({ min: V(P.x + 2.6, 0, Z0 - E / 2 - 0.08), max: V(P.x + 6.4, 2.7, Z0 + E / 2) }); // a vitrine tapada com tábuas não deixa passar
   for (let i = 0; i < 6; i++) {
     const t = new THREE.Mesh(new THREE.BoxGeometry(1.8 + rnd(), 0.025, 0.18), madeira);
     t.position.set(P.x + 1 + rnd() * 5, 0.04 + i * 0.03, P.z - 4.5 + rnd() * 3); t.rotation.y = rnd() * 3; junto(t);
@@ -662,6 +663,7 @@ export function criarPredio(cena, solidos, malhasSolidas, op = {}) {
   // escada de mão pendurada embaixo do primeiro patamar
   for (const dx of [0.3, 0.75]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.03, 2.2, 0.03), metal); r.position.set(fx0 + dx, H - 1.1, fz1 - 0.3); junto(r); }
   for (let i = 0; i < 7; i++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.025, 0.025), metal); r.position.set(fx0 + 0.525, H - 0.2 - i * 0.3, fz1 - 0.3); junto(r); }
+  solidos.push({ min: V(fx0 + 0.25, H - 2.2, fz1 - 0.36), max: V(fx0 + 0.8, H, fz1 - 0.24) }); // a escada de mão pendurada é sólida
 
   // ---------------------------------------------------------------- caixa-d'água de madeira no telhado
   const madeiraVelha = materialPBR('tabuas', { metros: 1.5, cor: 0xb0a090 });

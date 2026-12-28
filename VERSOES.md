@@ -147,3 +147,10 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
 - Na água: o porta-aviões e um navio grande de aço (modelos prontos, licença MIT, ver modelos/LEIA.txt) e uma barcaça
   de desembarque com a rampa na areia. Na areia: dunas pequenas, ouriços tchecos, sacos de areia, blocos de concreto,
   tábuas e chapas de metal (todos sólidos, menos as tábuas).
+
+## Mais coisas que não se atravessam (28/12/2026)
+- Conferido com um teste que sorteia pedaços de tudo o que aparece na altura do corpo e vê se tem caixa de batida.
+  Passaram a ser sólidos: o pedaço do andar que caiu dentro das casas (virou uma rampa de degraus baixos: dá para
+  subir por ele), o pedaço do telhado caído, a frente e a traseira dos carros (a caixa do meio encolhia com o carro
+  na diagonal), o tronco dos coqueiros (agora segue o tronco torto), a vitrine tapada com tábuas e a escada de mão
+  pendurada do prédio do Bento.

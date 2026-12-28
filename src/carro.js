@@ -134,7 +134,11 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
     // o carro também é uma caixa sólida para quem anda (o jogador e o inimigo esbarram nele)
     solido: { min: new THREE.Vector3(), max: new THREE.Vector3() },
   };
-  solidos.push(c.solido);
+  // mais duas caixas, na frente e atrás (a caixa do meio encolhe com o carro na diagonal; com estas, o jogador
+  // não atravessa a frente nem a traseira do carro). As três são "do carro" (o próprio carro não bate nelas).
+  c.solido.dono = c;
+  c.pontas = [0, 1].map(() => ({ min: new THREE.Vector3(), max: new THREE.Vector3(), dono: c }));
+  solidos.push(c.solido, ...c.pontas);
   const frente = () => new THREE.Vector3(Math.sin(c.ang), 0, Math.cos(c.ang));
   const esquerda = () => new THREE.Vector3(Math.cos(c.ang), 0, -Math.sin(c.ang));
   // as caixas de batida perto do carro (a cidade tem milhares: conferir todas a cada quadro travava o jogo).
@@ -145,13 +149,13 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
     if (Math.hypot(c.pos.x - pertoX, c.pos.z - pertoZ) < 12 && agora - pertoT < 500) return;
     pertoX = c.pos.x; pertoZ = c.pos.z; pertoT = agora;
     const R = 30;
-    pertos = solidos.filter((s) => s !== c.solido && s.max.x > c.pos.x - R && s.min.x < c.pos.x + R && s.max.z > c.pos.z - R && s.min.z < c.pos.z + R);
+    pertos = solidos.filter((s) => s.dono !== c && s.max.x > c.pos.x - R && s.min.x < c.pos.x + R && s.max.z > c.pos.z - R && s.min.z < c.pos.z + R);
   }
   // chão embaixo de um ponto (o terreno e as caixas baixas o suficiente para subir)
   const chaoEm = (x, z, y) => {
     let h = chao(x, z);
     for (const s of pertos) {
-      if (s === c.solido) continue;
+      if (s.dono === c) continue;
       if (x < s.min.x || x > s.max.x || z < s.min.z || z > s.max.z) continue;
       if (s.max.y <= y + 0.5 && s.max.y > h) h = s.max.y;
     }
@@ -165,7 +169,7 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
       // parede do terreno (o lado do escorregador): o chão sobe de uma vez; ladeira sobe aos poucos e passa
       if (chao(cx, cz) - chao(antes.x + f.x * k, antes.z + f.z * k) > 0.45) return true;
       for (const s of pertos) {
-        if (s === c.solido || s.max.y <= y + 0.5 || s.min.y >= y + C.alto - 0.1) continue;
+        if (s.dono === c || s.max.y <= y + 0.5 || s.min.y >= y + C.alto - 0.1) continue;
         const dentro = (x, z) => {
           const qx = Math.max(s.min.x, Math.min(x, s.max.x)), qz = Math.max(s.min.z, Math.min(z, s.max.z));
           return (x - qx) ** 2 + (z - qz) ** 2 < RAIO * RAIO;
@@ -184,6 +188,11 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
     const k = Math.min(1, 0.55 + 0.45 * Math.abs(Math.cos(2 * c.ang))); // na diagonal, encolhe a caixa
     c.solido.min.set(c.pos.x - hx * k, c.pos.y, c.pos.z - hz * k);
     c.solido.max.set(c.pos.x + hx * k, c.pos.y + C.alto, c.pos.z + hz * k);
+    const lado = C.larg * 0.5, dist = C.comp / 2 - lado;
+    c.pontas.forEach((s, i) => {
+      const sx = c.pos.x + f.x * dist * (i ? -1 : 1), sz = c.pos.z + f.z * dist * (i ? -1 : 1);
+      s.min.set(sx - lado * 0.85, c.pos.y, sz - lado * 0.85); s.max.set(sx + lado * 0.85, c.pos.y + C.alto * 0.8, sz + lado * 0.85);
+    });
   }
 
   // controle = { acel: -1..1 (frente / ré e freio), virar: -1..1 (esquerda +), freioMao }
