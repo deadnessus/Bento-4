@@ -52,3 +52,14 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
 - Os efeitos visuais nas coisas novas: o mar com reflexo planar, 34 poças d'água nas ruas (reflexos em espaço de tela),
   111 postes de luz que acendem de noite (material emissivo com brilho; uns tortos e uns queimados) e o tronco dos
   coqueiros com textura PBR.
+
+## A cidade enche o vale todo, 7 armas diferentes e a arma grande guardada no carro (28/12/2026)
+- O vale plano vai até uns 300 m e a cidade enche ele todo: 6 anéis de ruas, 12 ruas que saem do meio e 393 casas e prédios.
+- Uma arma em 1 de cada 4 construções, em rodízio (cada grupo de 4 tem uma arma diferente do anterior): 7 tipos.
+  Revólver (6 balas, dano x2), Escopeta (8 chumbos, forte de perto, até 30 m), Sniper (5 balas, dano x4, certeiro),
+  Submetralhadora (40 balas muito rápidas, dano x0,5), Rifle Laser (raio azul que atravessa até 3 pessoas, dano x2,5),
+  Re Gun (30 balas seguidas, dano x0,8) e Lança-granadas (4 granadas que explodem onde batem, até 4,5 m; tira 45 de
+  quem estiver perto, você também). As armas novas usam os modelos do pacote de Quaternius com outra cor e tamanho.
+- A explosão (da granada e do lança-granadas) agora atinge também as pessoas da cidade.
+- Dirigindo, a arma grande (fuzil, sniper, escopeta...) fica guardada e só aparece para mirar ou atirar pela janela:
+  antes ela atravessava o carro.

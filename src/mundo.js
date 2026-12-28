@@ -16,7 +16,7 @@ export const malhasSolidas = [];  // para a câmera não entrar nas paredes
 export const lugaresCaixas = [];  // onde ficariam caixas de itens (nenhuma por enquanto)
 
 const TAM = 3000, CEL = 10, N = TAM / CEL; // 300 x 300 quadradinhos
-const PLANO = 232, COLINAS_FIM = 360, MONTANHAS = 382; // a cidade fica no plano do meio (maior desde 28/12/2026)
+const PLANO = 300, COLINAS_FIM = 400, MONTANHAS = 420; // a cidade enche o plano do meio (o vale todo, desde 28/12/2026)
 // além das montanhas: elas descem, vem a praia de areia e o mar (28/12/2026). A borda da praia muda com o ângulo.
 export const MAR = { descida: 600, praia: 760, agua: 860 };
 // uma passagem entre as montanhas, para o leste (+x), por onde dá para chegar à praia
@@ -57,7 +57,7 @@ function alturaBruta(x, z) {
   const grandeza = 0.55 + 0.45 * fbm(Math.cos(ang) * 2.2 + 5, Math.sin(ang) * 2.2 + 5, 2) * 1.6;
   // a passagem: um vale baixo entre as montanhas, para o leste
   let dA = ang - PASSAGEM; dA = Math.atan2(Math.sin(dA), Math.cos(dA));
-  const vale = 1 - 0.92 * Math.exp(-((dA / 0.075) ** 2)) * suave(360, 440, r);
+  const vale = 1 - 0.92 * Math.exp(-((dA / 0.075) ** 2)) * suave(400, 470, r);
   // depois das montanhas: elas descem até a praia, e a praia desce até o fundo do mar
   const rr = r + (fbm(Math.cos(ang) * 3 + 2, Math.sin(ang) * 3 - 4, 3) - 0.5) * 90; // a costa não é um círculo
   const desce = 1 - suave(MAR.descida, MAR.praia + 30, rr);
@@ -76,7 +76,7 @@ export const CASAS_SECRETAS = (() => {
   const candidatos = [];
   for (let k = 0; k < 72; k++) {
     const a = k / 72 * Math.PI * 2;
-    for (let r = MONTANHAS + 30; r < MAR.descida - 40; r += 8) {
+    for (let r = MONTANHAS + 20; r < MAR.descida - 30; r += 8) {
       const x = Math.cos(a) * r, z = Math.sin(a) * r, y = alturaBruta(x, z);
       if (y < 18 || y > 120 || subida(x, z) > 0.4) continue;
       // o caminho até o vale, descendo em linha reta para o meio
@@ -205,7 +205,7 @@ export function criarMundo(cena) {
   // ---- o relevo da cidade (28/12/2026): o chão do meio deixa de ser plano. Uma grade fina (a cada 1,25 m), com
   // o mesmo material, entra no lugar da grade grande do meio, com a altura que a função "relevo" der em cada ponto
   // (os montes de areia e de entulho). A altura do jogo lê a mesma grade, então os pés pisam onde a gente vê.
-  const RC = 1.25;
+  const RC = 1.6; // (1,6 m desde que a cidade enche o vale: a grade fina cobre bem mais chão)
   let relevo = null; // { n, meia, h }
   function alturaRelevo(x, z) {
     const gx = (x + relevo.meia) / RC, gz = (z + relevo.meia) / RC;

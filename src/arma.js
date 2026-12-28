@@ -38,6 +38,13 @@ export const ARMAS = {
   // as armas que ficam nas casas (desde 28/12/2026): o revólver (forte e devagar) e o sniper (muito forte e certeiro)
   revolver: { pente: 6, cadencia: 0.45, recarga: 1.8, dano: 2, espalha: 0.8, automatica: false },
   sniper: { pente: 5, cadencia: 1.1, recarga: 2.4, dano: 4, espalha: 0.25, automatica: false },
+  // mais armas das casas (desde 28/12/2026, a cidade que enche o vale), cada uma com um jeito diferente:
+  // a submetralhadora atira muito rápido e fraco; a escopeta solta 8 chumbos de perto (até 30 m); o rifle laser
+  // atravessa até 3 pessoas em linha reta; o lança-granadas solta uma granada que explode onde bate.
+  smg: { pente: 40, cadencia: 0.06, recarga: 1.6, dano: 0.5, espalha: 1.8, automatica: true },
+  escopeta: { pente: 6, cadencia: 0.8, recarga: 2.6, dano: 0.7, espalha: 1, automatica: false, chumbos: 8, abertoChumbos: 0.07, alcance: 30 },
+  laser: { pente: 10, cadencia: 0.5, recarga: 2.2, dano: 2.5, espalha: 0.1, automatica: false, perfura: 3, raio: 0x40e8ff },
+  lanca: { pente: 4, cadencia: 1.0, recarga: 2.8, dano: 1, espalha: 0.6, automatica: false, explosivo: true },
 };
 
 // a Re Gun: o fuzil futurista; a origem é o punho, o cano para +z
@@ -57,20 +64,27 @@ export function criarModeloReGun() {
 }
 
 // as outras armas futuristas do mesmo pacote: no arquivo o cano aponta para -x e a origem é o punho
-function criarModeloFuturo(arquivo, escala, bocaX, bocaY, comprida) {
+function criarModeloFuturo(arquivo, escala, bocaX, bocaY, comprida, cor = null, brilho = null) {
   const g = new THREE.Group();
   const boca = new THREE.Object3D(); boca.position.set(0, bocaY * escala, bocaX * escala); g.add(boca);
   const ejetor = new THREE.Object3D(); ejetor.position.set(0.03, 0.08, 0.05); g.add(ejetor);
   let real = null;
   carregarGLB(arquivo).then((gltf) => {
     real = gltf.scene.clone(true); sombras(real);
+    if (cor || brilho) real.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); if (cor) o.material.color.multiply(new THREE.Color(cor)); if (brilho) { o.material.emissive = new THREE.Color(brilho); o.material.emissiveIntensity = 0.6; } } });
     real.rotation.y = Math.PI / 2; real.scale.setScalar(escala); g.add(real);
   }).catch(() => {});
   function coice(v) { if (real) real.position.z = -v * 0.025; }
   return { g, boca, ejetor, coice, comprida };
 }
+// as armas novas usam os mesmos modelos do pacote, com outra cor e outro tamanho
+export const criarModeloSmg = () => criarModeloFuturo('modelos/futuro/pistola.glb', 0.62, 0.34, 0.1, false, 0x9a7ad8);
+export const criarModeloEscopeta = () => criarModeloFuturo('modelos/futuro/fuzil.glb', 0.72, 0.752, 0.07, true, 0xb08a5a);
+export const criarModeloLaser = () => criarModeloFuturo('modelos/futuro/sniper.glb', 0.6, 1.277, 0.06, true, 0xa8d8e6, 0x05404c);
+export const criarModeloLanca = () => criarModeloFuturo('modelos/futuro/fuzil.glb', 0.95, 0.752, 0.07, true, 0x7a8a50);
 export const criarModeloRevolver = () => criarModeloFuturo('modelos/futuro/revolver.glb', 0.5, 0.452, 0.07, false);
 export const criarModeloSniper = () => criarModeloFuturo('modelos/futuro/sniper.glb', 0.65, 1.277, 0.06, true);
+export const MODELO_DA_ARMA = { revolver: criarModeloRevolver, sniper: criarModeloSniper, regun: () => criarModeloReGun(), smg: criarModeloSmg, escopeta: criarModeloEscopeta, laser: criarModeloLaser, lanca: criarModeloLanca };
 
 export function criarModeloPistola() {
   const g = new THREE.Group();     // a origem é o punho; o cano aponta para +z
@@ -119,8 +133,8 @@ function texturaClarao() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
-export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar }) {
-  const modelos = { pistola: criarModeloPistola(), regun: criarModeloReGun(), revolver: criarModeloRevolver(), sniper: criarModeloSniper() };
+export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar, aoExplodir = () => {} }) {
+  const modelos = { pistola: criarModeloPistola(), regun: criarModeloReGun(), revolver: criarModeloRevolver(), sniper: criarModeloSniper(), smg: criarModeloSmg(), escopeta: criarModeloEscopeta(), laser: criarModeloLaser(), lanca: criarModeloLanca() };
   modelos.pistola.g.scale.setScalar(1.35); // as luvas do personagem são grandes
   for (const m of Object.values(modelos)) cena.add(m.g);
   let tipo = 'pistola', modelo = modelos.pistola, A = ARMAS.pistola;
@@ -148,31 +162,26 @@ export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar })
     estado.balas--; estado.espera = A.cadencia; estado.coice = 1; estado.pronta = 1.2;
     const espalha = ((ctx.mirando ? 0.004 : 0.022) + ctx.velocidade * 0.006 + estado.abertura * 0.02) * A.espalha;
     estado.abertura = Math.min(1, estado.abertura + (A.automatica ? 0.18 : 0.35));
-    const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
-    const lado = new THREE.Vector3().crossVectors(dir, camera.up).normalize(), cima = new THREE.Vector3().crossVectors(lado, dir).normalize();
+    const base = new THREE.Vector3(); camera.getWorldDirection(base);
+    const lado = new THREE.Vector3().crossVectors(base, camera.up).normalize(), cima = new THREE.Vector3().crossVectors(lado, base).normalize();
     const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * espalha;
-    dir.addScaledVector(lado, Math.cos(a) * r).addScaledVector(cima, Math.sin(a) * r).normalize();
-
-    raycaster.set(camera.position, dir); raycaster.far = 300;
-    let ponto = null, hit = raycaster.intersectObjects(acertaveis, false)[0];
-    // o chão (plano y = 0)
-    let tChao = dir.y < -1e-4 ? -camera.position.y / dir.y : Infinity;
-    if (hit && hit.distance < tChao) {
-      ponto = hit.point;
-      const res = acertar(hit, dir, A.dano);
-      if (res) { aoAcertar(res); som('acerto'); } else som('madeira');
-      poeira(ponto, 0x8a6a4a, 3);
-    } else if (tChao < 300) {
-      ponto = camera.position.clone().addScaledVector(dir, tChao);
-      poeira(ponto, 0x9a8670, 6);
-    } else ponto = camera.position.clone().addScaledVector(dir, 300);
-
-    // clarão e rastro da bala saindo da ponta do cano
+    base.addScaledVector(lado, Math.cos(a) * r).addScaledVector(cima, Math.sin(a) * r).normalize();
     const boca = modelo.boca.getWorldPosition(new THREE.Vector3());
+    // a escopeta solta vários chumbos, cada um num ângulo um pouco diferente
+    const n = A.chumbos || 1;
+    for (let k = 0; k < n; k++) {
+      const dir = base.clone();
+      if (n > 1) { const a2 = Math.random() * Math.PI * 2, r2 = Math.sqrt(Math.random()) * A.abertoChumbos; dir.addScaledVector(lado, Math.cos(a2) * r2).addScaledVector(cima, Math.sin(a2) * r2).normalize(); }
+      const ponto = umRaio(dir);
+      // rastro saindo da ponta do cano (o laser é um raio azul que brilha e demora mais)
+      const geo = new THREE.BufferGeometry().setFromPoints([boca, ponto]);
+      const mat = matRastro.clone(); if (A.raio) { mat.color.set(A.raio).multiplyScalar(3); mat.opacity = 1; }
+      const linha = new THREE.Line(geo, mat); cena.add(linha); rastros.push({ linha, t: A.raio ? 0.25 : 0.07 });
+      if (A.explosivo) aoExplodir(ponto.clone().addScaledVector(dir, -0.4)); // o lança-granadas: explode onde bateu
+    }
+    // clarão saindo da ponta do cano
     clarao.position.copy(boca); clarao.material.rotation = Math.random() * 6; clarao.visible = true; clarao.userData.t = 0.05;
-    luzClarao.position.copy(boca); luzClarao.intensity = 8;
-    const geo = new THREE.BufferGeometry().setFromPoints([boca, ponto]);
-    const linha = new THREE.Line(geo, matRastro.clone()); cena.add(linha); rastros.push({ linha, t: 0.07 });
+    luzClarao.position.copy(boca); luzClarao.intensity = 8; luzClarao.color.set(A.raio || 0xffb060);
     // cápsula voando para a direita
     const ej = modelo.ejetor.getWorldPosition(new THREE.Vector3());
     const q = modelo.g.getWorldQuaternion(new THREE.Quaternion());
@@ -182,6 +191,26 @@ export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar })
     if (capsulas.length > 30) { const v = capsulas.shift(); cena.remove(v.c); }
     som('tiro');
     return true;
+  }
+
+  // um raio de bala: acerta a primeira coisa no caminho (o laser atravessa pessoas, até A.perfura delas)
+  function umRaio(dir) {
+    const alcance = A.alcance || 300;
+    raycaster.set(camera.position, dir); raycaster.far = alcance;
+    const tChao = dir.y < -1e-4 ? -camera.position.y / dir.y : Infinity;
+    let atravessou = 0;
+    const vistos = new Set();
+    for (const hit of raycaster.intersectObjects(acertaveis, false)) {
+      if (hit.distance >= tChao) break;
+      if (vistos.has(hit.object)) continue; vistos.add(hit.object);
+      const res = acertar(hit, dir, A.dano);
+      if (res) { aoAcertar(res); som('acerto'); } else som('madeira');
+      poeira(hit.point, 0x8a6a4a, 3);
+      if (res && A.perfura && ++atravessou < A.perfura) continue; // o laser segue em frente
+      return hit.point;
+    }
+    if (tChao < alcance) { const p = camera.position.clone().addScaledVector(dir, tChao); poeira(p, 0x9a8670, 6); return p; }
+    return camera.position.clone().addScaledVector(dir, alcance);
   }
 
   function recarregar() {
@@ -274,6 +303,7 @@ export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar })
     encher() { for (const k in ARMAS) balasDe[k] = ARMAS[k].pente; estado.balas = A.pente; estado.recarregando = 0; },
     encherTipo(t) { if (!ARMAS[t]) return; balasDe[t] = ARMAS[t].pente; if (t === tipo) estado.balas = A.pente; },
     get visivel() { return visivel; },
+    get comprida() { return !!modelo.comprida; },
     set visivel(v) { visivel = !!v; },
   };
 }

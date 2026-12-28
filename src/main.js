@@ -7,7 +7,7 @@ import { criarGraficos, NIVEIS } from './graficos.js';
 import { criarMundo, solidos, malhasSolidas, lugaresCaixas } from './mundo.js';
 import { criarPersonagem } from './personagem.js';
 import { carregarModelo } from './modelo.js';
-import { criarArma, PENTE, criarModeloGranada, criarModeloRevolver, criarModeloSniper, criarModeloReGun } from './arma.js';
+import { criarArma, PENTE, criarModeloGranada, MODELO_DA_ARMA } from './arma.js';
 import { criarParaquedas, desenharParaquedas } from './paraquedas.js';
 import { criarParticulas } from './particulas.js';
 import { criarAmbiente } from './ambiente.js';
@@ -126,7 +126,7 @@ const PREDIOS = [
 ];
 const retPredio = (op) => ({ x0: op.x - 19, x1: op.x + 19, z0: op.z - 9, z1: op.z + 12 });
 // a planta da cidade: as ruas tortas e os lotes das casas e dos prédios pequenos (src/cidade.js)
-const planta = planejarCidade(PREDIOS.map(retPredio), 115);
+const planta = planejarCidade(PREDIOS.map(retPredio), 600);
 const CASAS = planta.lotes;
 const chaoCidade = desenharCidade(cena, planta, mundo.altura);
 const predio = { pegaveis: [], malhas: [], retangulos: [] }; // tudo da cidade junto: as coisas para pegar e as paredes
@@ -158,13 +158,28 @@ function sortearCasaDoBau(b = null) {
 }
 sortearCasaDoBau();
 // ---- armas nas casas: em 1 de cada 4 construções da cidade tem uma arma no chão (o revólver, o sniper ou a Re Gun)
+// As armas que se acham pela cidade: cada uma com um jeito diferente (os números ficam em src/arma.js, ARMAS).
+// Em 1 de cada 4 construções tem uma; elas vão em rodízio, então cada grupo de 4 tem uma arma diferente do anterior.
+const ARMAS_DA_CIDADE = ['Revólver', 'Escopeta', 'Sniper', 'Submetralhadora', 'Rifle Laser', 'Re Gun', 'Lança-granadas'];
+const ARMA_DE = { Pistola: 'pistola', 'Re Gun': 'regun', 'Revólver': 'revolver', Sniper: 'sniper', Submetralhadora: 'smg', Escopeta: 'escopeta', 'Rifle Laser': 'laser', 'Lança-granadas': 'lanca' };
+const SOBRE_A_ARMA = {
+  'Revólver': 'o revólver: 6 balas, cada tiro vale por dois',
+  Sniper: 'o sniper: 5 balas, tiro 4 vezes mais forte e bem certeiro',
+  'Re Gun': 'a Re Gun: atira seguido, 30 balas',
+  Submetralhadora: 'a submetralhadora: 40 balas bem rápidas e mais fracas',
+  Escopeta: 'a escopeta: 8 chumbos de uma vez, forte de perto (até 30 m)',
+  'Rifle Laser': 'o rifle laser: o raio atravessa até 3 pessoas',
+  'Lança-granadas': 'o lança-granadas: a granada explode onde bate (cuidado de perto!)',
+};
+const modeloDaArma = (nome) => MODELO_DA_ARMA[ARMA_DE[nome]]();
 const armasNoChao = [];
 {
   let s = 77; const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  let k = 0;
   CASAS.forEach((c, i) => {
     if (i % 4 !== 1) return;
-    const sorte = rnd(), nome = sorte < 0.45 ? 'Revólver' : sorte < 0.75 ? 'Sniper' : 'Re Gun';
-    const m = nome === 'Revólver' ? criarModeloRevolver() : nome === 'Sniper' ? criarModeloSniper() : criarModeloReGun();
+    const nome = ARMAS_DA_CIDADE[k++ % ARMAS_DA_CIDADE.length];
+    const m = modeloDaArma(nome);
     // deitada no chão, no meio da casa (um pouco para o lado, longe do entulho do canto)
     const x = c.x + (rnd() - 0.5) * 1.6, z = c.z + (rnd() - 0.5) * 1.6;
     m.g.position.set(x, 0.12, z); m.g.rotation.set(0, rnd() * Math.PI * 2, Math.PI / 2, 'YXZ');
@@ -177,8 +192,8 @@ const armasNoChao = [];
 const cabanas = CASAS_SECRETAS.map((c, i) => {
   const cab = criarCabana(cena, solidos, malhasSolidas, { x: c.x, y: c.y, z: c.z, ang: Math.atan2(-c.x, -c.z) });
   const b = criarBau(cena, solidos); b.secreto = true; b.colocarEm(cab.bau, cab.ang + Math.PI); baus.push(b);
-  const nome = ['Sniper', 'Revólver', 'Re Gun'][i % 3];
-  const m = nome === 'Revólver' ? criarModeloRevolver() : nome === 'Sniper' ? criarModeloSniper() : criarModeloReGun();
+  const nome = ['Rifle Laser', 'Lança-granadas', 'Sniper'][i % 3];
+  const m = modeloDaArma(nome);
   m.g.position.copy(cab.arma); m.g.rotation.set(0, cab.ang + 0.4, Math.PI / 2, 'YXZ'); if (nome === 'Revólver') m.g.scale.setScalar(1.35);
   cena.add(m.g);
   armasNoChao.push({ nome, g: m.g, pos: cab.arma.clone().setY(cab.arma.y + 0.2), pega: false });
@@ -247,7 +262,7 @@ const relevoCidade = (() => {
   const suave = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   // os montes de entulho: um em cada quadrado de 11 m, em 40% deles
   const Q = 11;
-  for (let i = -20; i <= 20; i++) for (let j = -20; j <= 20; j++) {
+  for (let i = -26; i <= 26; i++) for (let j = -26; j <= 26; j++) {
     if (hash(i + 99, j - 7) > 0.4) continue;
     montes.push({ x: (i + hash(i, j + 3)) * Q, z: (j + hash(i + 5, j)) * Q, R: 2 + hash(i - 3, j + 9) * 3.2, h: 0.6 + hash(i + 8, j - 2) * 1.4 });
   }
@@ -258,7 +273,7 @@ const relevoCidade = (() => {
   };
   return (x, z) => {
     const r = Math.hypot(x, z);
-    const k = suave(0.4, 4, planta.folgaDaRua(x, z)) * suave(0.5, 4, distRet(x, z)) * suave(PRACA + 2, PRACA + 9, r) * (1 - suave(196, 213, r));
+    const k = suave(0.4, 4, planta.folgaDaRua(x, z)) * suave(0.5, 4, distRet(x, z)) * suave(PRACA + 2, PRACA + 9, r) * (1 - suave(270, 289, r));
     if (k <= 0) return 0;
     // areia: dunas baixas e ondinhas que o vento faz (cristas de uns 60 cm de uma para outra)
     const dunas = Math.max(0, fbm(x / 13, z / 13) - 0.3) * 2.6 + fbm(x / 40 + 9, z / 40) * 0.5;
@@ -272,7 +287,7 @@ const relevoCidade = (() => {
     return k * (dunas + ondas + entulho);
   };
 })();
-acertaveis.push(mundo.definirRelevo(relevoCidade, 216));
+acertaveis.push(mundo.definirRelevo(relevoCidade, 292));
 // pedaços de concreto, tijolos e lixo também em cima dos montes de entulho (o mesmo espalhado das ruas)
 const pontoNaRuaOuMonte = (rnd) => {
   if (rnd() < 0.3) {
@@ -311,10 +326,10 @@ const espalhados = (() => {
   const celular = matchMedia('(pointer: coarse)').matches;
   return criarEspalhados(cena, { so: ['capim', 'rua'], ruas: pontoNaRuaOuMonte, livre, altura: terreno, solidos, malhasSolidas, acertaveis, predio: null, modelosPredio: carregarModelos().then((m) => m.modelos), materiaisPredio: materiaisCidade, densidade: celular ? 0.6 : 1 });
 })();
-const arma = criarArma(cena, camera, { acertaveis, acertar: (h, d, f) => gente.acertar(h, f) || inimigo.acertar(h) || soldado.acertar(h) || canhao.acertar(h) || carros.reduce((r, c) => r || c.acertar(h), null) || alvos.acertar(h, d), som: (...a) => som(...a), aoAcertar: (r) => mostrarAcerto(r) });
+const arma = criarArma(cena, camera, { acertaveis, acertar: (h, d, f) => gente.acertar(h, f) || inimigo.acertar(h) || soldado.acertar(h) || canhao.acertar(h) || carros.reduce((r, c) => r || c.acertar(h), null) || alvos.acertar(h, d), som: (...a) => som(...a), aoAcertar: (r) => mostrarAcerto(r), aoExplodir: (p) => explodir(p, { raio: 4.5, dano: 45, nome: 'lança-granadas' }) });
 const interativos = [];    // caixas, placas
 for (const p of portas.portas) interativos.push({ tipo: 'porta', get pos() { return p.centro; }, texto: () => (p.aberta ? 'Fechar a porta' : 'Abrir a porta'), agir: () => mexerPorta(p) });
-for (const a of armasNoChao) interativos.push({ tipo: 'arma', get aberta() { return a.pega; }, get pos() { return a.pos; }, texto: () => 'Pegar ' + (a.nome === 'Sniper' ? 'o sniper' : a.nome === 'Revólver' ? 'o revólver' : 'a Re Gun'), agir: () => pegarArma(a) });
+for (const a of armasNoChao) interativos.push({ tipo: 'arma', get aberta() { return a.pega; }, get pos() { return a.pos; }, texto: () => 'Pegar ' + SOBRE_A_ARMA[a.nome].split(':')[0], agir: () => pegarArma(a) });
 for (const b of baus) interativos.push({ tipo: 'bau', secreto: !!b.secreto, get aberta() { return !b.grupo.visible || b.aberto; }, get pos() { return b.pos.clone().setY(b.pos.y + 0.5); }, texto: () => 'Abrir o baú', agir: () => abrirBau(b) });
 for (const c of carros) interativos.push({ tipo: 'carro', get pos() { return c.porta(); }, texto: () => 'Entrar no ' + c.nome, agir: () => entrarNoCarro(c) });
 // o médico da enfermaria: falar com ele (E) e ganhar a Re Gun
@@ -364,8 +379,7 @@ function itensDaMao() {
 const naMao = () => itensDaMao()[mao.sel];
 // o objeto do prédio que está no quadradinho escolhido (ou null)
 const objNaMao = () => { const i = mao.sel - 2; return i >= 0 && i < pegos.mao.length ? pegos.mao[i] : null; };
-// as armas: a pistola (sempre), a Re Gun (do médico) e as que ficam nas casas (o revólver e o sniper)
-const ARMA_DE = { Pistola: 'pistola', 'Re Gun': 'regun', 'Revólver': 'revolver', Sniper: 'sniper' };
+// as armas: a pistola (sempre), a Re Gun (do médico) e as que ficam nas casas (ARMA_DE, lá em cima)
 const armaNaMao = () => !!ARMA_DE[naMao()];
 // o que o personagem está vestindo (as roupas clássicas de guerreiro) e o que vai nas costas
 const EQUIP = [
@@ -702,7 +716,7 @@ function pegarArma(a) {
   a.pega = true; a.g.visible = false; som('recarga');
   if (mochila[a.nome]) { arma.encherTipo(ARMA_DE[a.nome]); mensagem('Já tinha: munição cheia de ' + a.nome + '.', 2000); return; }
   mochila[a.nome] = 1;
-  mensagem({ 'Revólver': 'Pegou o revólver: 6 balas, cada tiro vale por dois.', Sniper: 'Pegou o sniper: 5 balas, muito forte e certeiro.', 'Re Gun': 'Pegou uma Re Gun: atira seguido.' }[a.nome], 2600);
+  mensagem('Pegou ' + SOBRE_A_ARMA[a.nome] + '.', 3000);
   setTimeout(() => { const i = itensDaMao().indexOf(a.nome); if (i >= 0) { mao.sel = i; arma.estado.pronta = 0; } }, 300);
 }
 function abrirBau(b = bau) {
@@ -1084,7 +1098,7 @@ const geoExplosao = new THREE.SphereGeometry(1, 20, 14);
 const geoOnda = new THREE.RingGeometry(0.92, 1, 48); geoOnda.rotateX(-Math.PI / 2);
 const geoFumacaExp = new THREE.SphereGeometry(1, 10, 8);
 const CRESCER = 0.3;
-function explodir(p) {
+function explodir(p, { raio = GRANADA.raio, dano = null, nome = 'granada' } = {}) {
   const fogo = new THREE.Mesh(geoExplosao, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffb347).multiplyScalar(3), transparent: true, opacity: 0.85, depthWrite: false })); // brilha
   const miolo = new THREE.Mesh(geoExplosao, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfff2b0).multiplyScalar(6), transparent: true, opacity: 0.95, depthWrite: false }));
   const onda = new THREE.Mesh(geoOnda, new THREE.MeshBasicMaterial({ color: 0xffd08a, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
@@ -1106,10 +1120,12 @@ function explodir(p) {
     { nome: 'soldado' },
     ...carros.map((c) => ({ nome: 'carro', c, onde: () => c.centro() })),
   ];
-  explosoes.push({ p: p.clone(), fogo, miolo, onda, luz, fumacas, t: 0, alvos, avisou: false });
+  // as pessoas da cidade também (cada uma uma vez)
+  for (const P of gente.pessoas) alvos.push({ nome: 'pessoa', P, onde: () => P.raiz.position.clone().setY(P.raiz.position.y + 1) });
+  explosoes.push({ p: p.clone(), fogo, miolo, onda, luz, fumacas, t: 0, alvos, avisou: false, raio, dano, nome });
   somRuido(1.2, 300, 0.9, 0.4); somRuido(0.3, 2500, 0.5, 0.7);
 }
-function raioDoFogo(t) { const k = Math.min(1, t / CRESCER); return GRANADA.raio * (1 - (1 - k) * (1 - k)); }
+function raioDoFogo(t, raio = GRANADA.raio) { const k = Math.min(1, t / CRESCER); return raio * (1 - (1 - k) * (1 - k)); }
 function atingir(e, r) {
   for (let i = e.alvos.length - 1; i >= 0; i--) {
     const a = e.alvos[i];
@@ -1124,14 +1140,15 @@ function atingir(e, r) {
     const dist = a.onde().distanceTo(e.p);
     if (dist >= r) continue;
     e.alvos.splice(i, 1);
-    if (a.nome === 'voce' && jog.morto < 0) tomarDano(jog.vida, 'explosao', 'O fogo da granada te pegou a ' + dist.toFixed(1).replace('.', ',') + ' m');
+    if (a.nome === 'voce' && jog.morto < 0) tomarDano(e.dano ?? jog.vida, 'explosao', 'O fogo ' + (e.nome === 'granada' ? 'da granada' : 'do ' + e.nome) + ' te pegou a ' + dist.toFixed(1).replace('.', ',') + ' m');
+    if (a.nome === 'pessoa' && a.P.vida > 0) gente.acertar({ object: a.P.alvo, point: a.onde() }, 5);
     if (a.nome === 'carro') a.c.levarTiro(1000);
   }
 }
 function atualizarExplosoes(dt) {
   for (let i = explosoes.length - 1; i >= 0; i--) {
     const e = explosoes[i]; e.t += dt;
-    const r = raioDoFogo(e.t);
+    const r = raioDoFogo(e.t, e.raio);
     if (e.t <= CRESCER + dt) atingir(e, r); // o impacto vai junto com o fogo, até 7 m
     e.fogo.scale.setScalar(r);
     e.miolo.scale.setScalar(r * 0.55);
@@ -1149,7 +1166,7 @@ function atualizarExplosoes(dt) {
     if (!e.avisou && e.t > CRESCER + dt && e.alvos.some((a) => a.nome === 'voce') && jog.morto < 0) {
       e.avisou = true;
       const dist = (jog.carro ? carro.centro() : jog.pos.clone().setY(jog.pos.y + 0.9)).distanceTo(e.p);
-      if (dist < 14) mensagem('A granada explodiu a ' + dist.toFixed(1).replace('.', ',') + ' m: o fogo não te pegou (ele vai até 7 m)', 2200);
+      if (dist < 14 && e.nome === 'granada') mensagem('A granada explodiu a ' + dist.toFixed(1).replace('.', ',') + ' m: o fogo não te pegou (ele vai até 7 m)', 2200);
     }
     if (e.t > CRESCER + 2.4) {
       for (const o of [e.fogo, e.miolo, e.onda, ...e.fumacas.map((f) => f.m)]) { cena.remove(o); o.material.dispose(); }
@@ -2014,7 +2031,7 @@ function montarBussola() {
   for (const it of interativos) if (it.tipo === 'caixa' || (it.tipo === 'bau' && !it.secreto)) { const sp = document.createElement('span'); sp.className = it.tipo === 'bau' ? 'alvo bau' : 'alvo'; sp.textContent = '◆'; sp.itRef = it; faixa.appendChild(sp); } // o baú aparece na bússola (dourado)
 }
 // barrinha da mão: refaz os quadradinhos quando muda o que tem neles ou o escolhido
-const NOMES_CURTOS = { 'Garrafa de água': 'Garrafa', 'Lata de feijão': 'Feijão', 'Bússola velha': 'Bússola', 'Fita adesiva': 'Fita' };
+const NOMES_CURTOS = { Submetralhadora: 'SMG', 'Rifle Laser': 'Laser', 'Lança-granadas': 'Lança', 'Garrafa de água': 'Garrafa', 'Lata de feijão': 'Feijão', 'Bússola velha': 'Bússola', 'Fita adesiva': 'Fita' };
 function atualizarMao() {
   const l = itensDaMao(), chave = mao.sel + '|' + l.map((n) => (n ? n + mochila[n] : '')).join(',');
   if (chave !== mao.chave) {
@@ -2350,8 +2367,11 @@ function quadro(agora) {
   const miraArma = (jog.mirando || arma.pronta) ? 1 : 0;
   cam.miraArma = (cam.miraArma || 0) + (miraArma - (cam.miraArma || 0)) * (1 - Math.exp(-12 * dt));
   arma.visivel = armaNaMao();
+  // dirigindo, a arma grande (fuzil, sniper, escopeta...) ficaria atravessando o carro: ela fica guardada e só
+  // aparece na hora de mirar ou atirar pela janela (depois de uns segundos sem atirar, some de novo)
+  if (jog.carro && arma.comprida && !jog.mirando && arma.estado.pronta <= 0) arma.visivel = false;
   arma.tipo = ARMA_DE[naMao()] || 'pistola';
-  if ((ent.gatilho || ent.gatilhoPad) && naMao() === 'Re Gun' && arma.automatica) atirar(); // a Re Gun atira seguido enquanto o gatilho está apertado
+  if ((ent.gatilho || ent.gatilhoPad) && armaNaMao() && arma.automatica) atirar(); // as automáticas (Re Gun, submetralhadora) atiram seguido enquanto o gatilho está apertado
   gente.atualizar(dt, { jogador: jog.pos, camera, velJogador: jog.carro ? 0 : Math.hypot(jog.vel.x, jog.vel.z), jogadorVivo: jog.morto < 0 && estado === 'jogando' });
   atualizarFala(dt);
   for (const b of baus) b.atualizar(dt);
@@ -2405,4 +2425,4 @@ function quadro(agora) {
 requestAnimationFrame(quadro);
 
 // para testes automáticos
-window.__ermo = { gfx, postes, cabanas, praia, bau, baus, armasNoChao, pegarArma, abrirBau, usarChoque, gente, acamp, planta, falarComMedico, cena, particulas, pocas, ambiente, portas, espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, tomarDano, mundo, terreno, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };
+window.__ermo = { gfx, itensDaMao, postes, cabanas, praia, bau, baus, armasNoChao, pegarArma, abrirBau, usarChoque, gente, acamp, planta, falarComMedico, cena, particulas, pocas, ambiente, portas, espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, tomarDano, mundo, terreno, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };
