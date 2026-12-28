@@ -107,3 +107,13 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
 - O capim de perto, quando o jogador muda de quadradinho, conferia as centenas de casas para cada tufo: agora usa uma
   grade de 32 m.
 - Resultado medido aqui: de uns 58 ms para uns 19 ms de JavaScript por quadro.
+
+## Duas cabanas realistas nas montanhas (28/12/2026)
+- Pedido do dono: "a mais realista possível, umas duas dessas". Mais duas casas secretas (agora são 6), feitas como
+  as cabanas de montanha de verdade: base de pedra, paredes de tábuas escuras com esteios nos cantos, telhado de duas
+  águas de zinco ondulado com cumeeira e oitões, varanda com degrau e telhadinho, porta entreaberta, janelas com
+  batente e venezianas abertas, chaminé de pedra; dentro, cama com cobertor, mesa com lampião, prateleira e fogão a
+  lenha com brasa acesa. Texturas escaneadas do Poly Haven (CC0): Dark Planks, Corrugated Iron, Old Wood Floor e
+  Old Stone Wall. As 4 casas de antes ficaram iguais e nos mesmos lugares.
+- Cabana 5 (sudeste, uns 520 m, 26 m de altura): Lança-granadas e um baú. Cabana 6 (sul, uns 535 m, 24 m): Revólver
+  e um baú. Ninguém conta onde elas ficam.

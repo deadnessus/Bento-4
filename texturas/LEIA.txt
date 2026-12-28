@@ -14,3 +14,7 @@ Cada coisa usa a foto com um tom por cima (a cor dela no código).
 Luz baseada em imagem (src/graficos.js, lida por src/hdr.js):
 - ceu-deserto.hdr: "Aarfontein Pan" (HDRI 1k), de Poly Haven (https://polyhaven.com/a/aarfontein_pan), licença CC0.
   É a foto de 360 graus de um deserto seco com o sol baixo; dá a luz ambiente e os reflexos do jogo.
+
+Cabanas realistas das montanhas (src/cabana.js, criarCabanaReal; 28/12/2026), do Poly Haven, CC0, reduzidas para 512:
+- tabuas-cabana: "Dark Planks" (tábuas escuras sobrepostas de cabana)   - zinco: "Corrugated Iron" (zinco ondulado)
+- assoalho: "Old Wood Floor" (assoalho velho)                          - pedra-base: "Old Stone Wall" (base e chaminé)

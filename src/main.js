@@ -20,7 +20,7 @@ import { criarGente } from './gente.js';
 import { criarCarro } from './carro.js';
 import { criarPraia } from './praia.js';
 import { criarBau } from './bau.js';
-import { criarCabana } from './cabana.js';
+import { criarCabana, criarCabanaReal } from './cabana.js';
 import { CASAS_SECRETAS, MAR } from './mundo.js';
 import { criarPostes } from './postes.js';
 import { criarFratura } from './fratura.js';
@@ -260,10 +260,10 @@ const armasNoChao = [];
 }
 // ---- as casas secretas na montanha: uma cabana em cada platô escondido, com um baú (que não muda de lugar) e uma arma
 const cabanas = CASAS_SECRETAS.map((c, i) => {
-  const cab = criarCabana(cena, solidos, malhasSolidas, { x: c.x, y: c.y, z: c.z, ang: Math.atan2(-c.x, -c.z) });
+  const cab = (i >= 4 ? criarCabanaReal : criarCabana)(cena, solidos, malhasSolidas, { x: c.x, y: c.y, z: c.z, ang: Math.atan2(-c.x, -c.z) });
   const b = criarBau(cena, solidos); b.secreto = true; b.colocarEm(cab.bau, cab.ang + Math.PI); baus.push(b);
   // as duas primeiras guardam as armas muito boas (duas pessoas da praça contam onde elas estão)
-  const nome = ['Fuzil Relâmpago', 'Canhão de Plasma', 'Rifle Laser', 'Sniper'][i % 4];
+  const nome = ['Fuzil Relâmpago', 'Canhão de Plasma', 'Rifle Laser', 'Sniper', 'Lança-granadas', 'Revólver'][i % 6];
   const m = modeloDaArma(nome); m.g.userData.semSombra = true;
   m.g.position.copy(cab.arma); m.g.rotation.set(0, cab.ang + 0.4, Math.PI / 2, 'YXZ'); if (nome === 'Revólver') m.g.scale.setScalar(1.35);
   cena.add(m.g);

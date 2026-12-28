@@ -90,10 +90,10 @@ export const CASAS_SECRETAS = (() => {
   }
   // os mais altos primeiro, bem separados um do outro
   candidatos.sort((p, q) => q.y - p.y);
-  for (const c of candidatos) {
-    if (lista.length >= 4) break;
-    if (lista.every((o) => Math.abs(Math.atan2(Math.sin(o.a - c.a), Math.cos(o.a - c.a))) > 0.8)) lista.push(c);
-  }
+  const longeDe = (c, sep) => lista.every((o) => Math.abs(Math.atan2(Math.sin(o.a - c.a), Math.cos(o.a - c.a))) > sep);
+  for (const c of candidatos) { if (lista.length >= 4) break; if (longeDe(c, 0.8)) lista.push(c); }
+  // mais duas (28/12/2026): as cabanas realistas (src/cabana.js criarCabanaReal), nos vãos que sobraram
+  for (const c of candidatos) { if (lista.length >= 6) break; if (longeDe(c, 0.5)) lista.push(c); }
   return lista;
 })();
 
