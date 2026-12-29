@@ -21,6 +21,7 @@ import { criarCarro } from './carro.js';
 import { criarPraia } from './praia.js';
 import { criarBau } from './bau.js';
 import { criarCabana, criarCabanaReal } from './cabana.js';
+import { criarGuia } from './guia.js';
 import { criarResgate } from './resgate.js';
 import { criarPraiaGuerra } from './praia-guerra.js';
 import { CASAS_SECRETAS, MAR } from './mundo.js';
@@ -403,6 +404,12 @@ const praiaGuerra = criarPraiaGuerra(cena, { altura: mundo.altura, solidos, malh
 // mais 5 guardas de azul)
 const resgate = criarResgate(cena, { altura: mundo.altura, solidos, malhasSolidas, acertaveis, acamp: praiaGuerra.acampamentos[0],
   lar: { x: cabanas[0].centro.x, y: cabanas[0].centro.y, z: cabanas[0].centro.z, ang: cabanas[0].ang } });
+// o guia até a missão secreta: um pin gigante em cima da cabana do pai e uma trilha de setas do começo até a porta
+// (somem quando você chega lá)
+const guia = (() => {
+  const c = cabanas[0], F = [Math.sin(c.ang), Math.cos(c.ang)];
+  return criarGuia(cena, { altura: mundo.altura, de: { x: 0, z: 10 }, ate: { x: c.centro.x + F[0] * 4.5, z: c.centro.z + F[1] * 4.5 }, alvoY: c.centro.y, solidos });
+})();
 for (const g of resgate.guardas) praiaGuerra.guardas.push(g);
 foraDaAgua = resgate.sobreEstrutura;
 const missao = { etapa: 'nada', luto: 0 };
@@ -2571,6 +2578,7 @@ function cenaChegada() {
 }
 function atualizarMissao(dt) {
   const R = resgate;
+  guia.atualizar(dt, jog.pos);
   R.atualizar(dt, { jogador: jog.pos, escondido: !!(jog.carro || jog.nadando), camera });
   if (estado !== 'jogando') return;
   if (missao.etapa === 'volta') {
@@ -2639,7 +2647,7 @@ function salvarJogo(sozinho = false) {
     carros: carros.map((c) => { const e = c.estado; return [r3(e.pos.x), r3(e.pos.z), r3(e.ang), Math.round(e.vida), e.quebrado ? 1 : 0]; }),
     noCarro: jog.carro && carro ? carros.indexOf(carro) : -1,
     pessoas: gente.pessoas.map((P) => [r3(P.raiz.position.x), r3(P.raiz.position.z), r3(P.raiz.rotation.y), P.estado === 'morto' ? 1 : 0, P.s != null ? r3(P.s) : null]),
-    missao: { etapa: missao.etapa, luto: Math.round(missao.luto) },
+    missao: { etapa: missao.etapa, luto: Math.round(missao.luto) }, guia: guia.ativo ? 1 : 0,
     hora: CICLO.t, quando: Date.now(),
   };
   const texto = JSON.stringify(d);
@@ -2700,6 +2708,7 @@ function carregarJogo() {
   if (d.agachado) jog.agachado = true;
   if (d.balas) arma.porBalas(d.balas);
   arrumarMissao(d.missao?.etapa || 'nada', d.missao?.luto || 0);
+  if (d.guia === 0 || (d.missao && d.missao.etapa !== 'nada')) guia.desligar();
   montarBussola(); mao.sel = d.maoSel || 0; mao.chave = '';
   if (d.noCarro >= 0 && carros[d.noCarro]) entrarNoCarro(carros[d.noCarro]);
   mensagem('Jogo carregado!', 2500);
@@ -2961,4 +2970,4 @@ function quadro(agora) {
 requestAnimationFrame(quadro);
 
 // para testes automáticos
-window.__ermo = { salvarJogo, carregarJogo, guardarPego, perguntarOnde, quebrarPegavel, resgate, missao, falarComPai, abrirCelaDaMissao, continuarCena, get cenaR() { return cenaR; }, praiaGuerra, solidos, gfx, fratura, CONTADORES, falarComContador, itensDaMao, postes, cabanas, praia, bau, baus, armasNoChao, pegarArma, abrirBau, usarChoque, gente, acamp, planta, falarComMedico, cena, particulas, pocas, ambiente, portas, espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, tomarDano, mundo, terreno, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };
+window.__ermo = { guia, salvarJogo, carregarJogo, guardarPego, perguntarOnde, quebrarPegavel, resgate, missao, falarComPai, abrirCelaDaMissao, continuarCena, get cenaR() { return cenaR; }, praiaGuerra, solidos, gfx, fratura, CONTADORES, falarComContador, itensDaMao, postes, cabanas, praia, bau, baus, armasNoChao, pegarArma, abrirBau, usarChoque, gente, acamp, planta, falarComMedico, cena, particulas, pocas, ambiente, portas, espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, tomarDano, mundo, terreno, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };

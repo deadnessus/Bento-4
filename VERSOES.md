@@ -201,3 +201,9 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
   agora também usa um outro lugar para guardar, quando a página oferece um (`window.__guardaSalvo`): na página do
   Claude é o banco da página, numa parte só do dono. Vale o jogo salvo mais novo dos dois. No queres.games continua
   só o localStorage.
+
+## Pin e trilha até a missão secreta (29/12/2026)
+- Um pin vermelho gigante (uns 90 m de altura, girando) em cima da casa secreta do leste, onde o pai pede ajuda,
+  e uma trilha de setas amarelas acesas no chão, do começo do jogo até a porta da cabana (as setas que cairiam
+  dentro de uma casa não aparecem). Quando o jogador chega na porta, o pin e a trilha somem e não voltam (fica no
+  jogo salvo). `src/guia.js`.
