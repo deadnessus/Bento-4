@@ -2620,7 +2620,8 @@ async function procurarSalvo() {
   try { const t = await g.ler(); const j = t ? valido(JSON.parse(t)) : null; if (j) { salvoGuardado = j; $('btn-carregar').hidden = false; } }
   catch (e) { /* sem o outro lugar: fica só o do aparelho */ }
 }
-function salvarJogo() {
+let salvandoAgora = false;
+function salvarJogo(sozinho = false) {
   const coisas = predio.pegaveis.map((g) => {
     const o = g.obj; if (!o) return null;
     return { o: g.onde, p: [r3(o.position.x), r3(o.position.y), r3(o.position.z)], r: [r3(o.rotation.x), r3(o.rotation.y), r3(o.rotation.z)] };
@@ -2646,13 +2647,14 @@ function salvarJogo() {
   try { localStorage.setItem(SALVO, texto); ok = true; } catch (e) { ok = false; }
   const g = window.__guardaSalvo;
   if (g) {
-    mensagem('Salvando...', 1500);
-    g.gravar(texto).then(() => { salvoGuardado = d; mensagem('Jogo salvo! Tudo foi guardado.', 2500); som('clique'); $('btn-carregar').hidden = false; })
-      .catch((e) => mensagem((ok ? 'Jogo salvo só neste aparelho: não deu para guardar na página (' : 'Não deu para salvar (') + ((e && e.message) || 'erro') + ').', 6000));
+    if (salvandoAgora) return; salvandoAgora = true;
+    if (!sozinho) mensagem('Salvando...', 1500);
+    g.gravar(texto).finally(() => { salvandoAgora = false; }).then(() => { salvoGuardado = d; if (!sozinho) { mensagem('Jogo salvo! Tudo foi guardado.', 2500); som('clique'); } $('btn-carregar').hidden = false; })
+      .catch((e) => !sozinho && mensagem((ok ? 'Jogo salvo só neste aparelho: não deu para guardar na página (' : 'Não deu para salvar (') + ((e && e.message) || 'erro') + ').', 6000));
     return;
   }
-  if (ok) { mensagem('Jogo salvo! Tudo foi guardado.', 2500); som('clique'); $('btn-carregar').hidden = false; }
-  else mensagem('Não deu para salvar neste aparelho.', 3000);
+  if (ok) { if (!sozinho) { mensagem('Jogo salvo! Tudo foi guardado.', 2500); som('clique'); } $('btn-carregar').hidden = false; }
+  else if (!sozinho) mensagem('Não deu para salvar neste aparelho.', 3000);
 }
 function carregarJogo() {
   const d = lerSalvo(); if (!d) { comecar(); return; }
@@ -2824,6 +2826,13 @@ $('btn-carregar').onclick = () => carregarJogo();
 $('btn-salvar').onclick = () => salvarJogo();
 $('btn-carregar').hidden = !lerSalvo();
 procurarSalvo();
+// o jogo também salva sozinho: a cada minuto jogando e quando você sai da página (para o "Continuar" sempre levar
+// para onde você estava, mesmo sem apertar Salvar)
+let ultimoSalvo = performance.now();
+const podeSalvarSozinho = () => estado === 'jogando' || estado === 'pausa';
+setInterval(() => { if (podeSalvarSozinho() && performance.now() - ultimoSalvo > 60000) { ultimoSalvo = performance.now(); salvarJogo(true); } }, 5000);
+document.addEventListener('visibilitychange', () => { if (document.hidden && podeSalvarSozinho()) { ultimoSalvo = performance.now(); salvarJogo(true); } });
+addEventListener('pagehide', () => { if (podeSalvarSozinho()) salvarJogo(true); });
 $('btn-continuar').onclick = continuar;
 $('btn-sair').onclick = sair;
 $('btn-pausar').onclick = pausar;
