@@ -398,11 +398,11 @@ const CONTADORES = [
 });
 // a praia em guerra: navios de metal, destroços e os guardas de roupa azul (src/praia-guerra.js)
 const praiaGuerra = criarPraiaGuerra(cena, { altura: mundo.altura, solidos, malhasSolidas, acertaveis });
-// a missão do resgate (src/resgate.js): o pai mora numa casa perto da praça; a família está presa no navio-prisão,
-// num cais da praia do leste (o navio tem mais 5 guardas de azul)
-const casaDoPai = CASAS.map((c, i) => ({ c, i })).filter(({ c, i }) => !c.andares && i % 4 !== 1 && Math.hypot(c.x, c.z) > 32)
-  .sort((a, b) => Math.abs(Math.hypot(a.c.x, a.c.z) - 45) - Math.abs(Math.hypot(b.c.x, b.c.z) - 45))[0].c;
-const resgate = criarResgate(cena, { altura: mundo.altura, solidos, malhasSolidas, acertaveis, acamp: praiaGuerra.acampamentos[0], casa: casaDoPai });
+// a missão do resgate (src/resgate.js): o pai mora na 1ª casa secreta das montanhas (a do leste, a do Fuzil
+// Relâmpago, a mais perto do navio); a família está presa no navio-prisão, num cais da praia do leste (o navio tem
+// mais 5 guardas de azul)
+const resgate = criarResgate(cena, { altura: mundo.altura, solidos, malhasSolidas, acertaveis, acamp: praiaGuerra.acampamentos[0],
+  lar: { x: cabanas[0].centro.x, y: cabanas[0].centro.y, z: cabanas[0].centro.z, ang: cabanas[0].ang } });
 for (const g of resgate.guardas) praiaGuerra.guardas.push(g);
 foraDaAgua = resgate.sobreEstrutura;
 const missao = { etapa: 'nada', luto: 0 };
@@ -2425,7 +2425,7 @@ function falarComPai() {
   const P = resgate.pai.raiz.position;
   if (missao.etapa === 'nada') { comecarCena(cenaConvite()); return; }
   if (missao.etapa === 'fim') { mostrarFala('Pai', 'Você fez tudo o que pôde. Eu o respeito.', P, 6); return; }
-  mostrarFala('Pai', 'Por favor... traga a minha família. Eles estão no navio de carga, no cais da praia do leste, depois das montanhas.', P, 7);
+  mostrarFala('Pai', 'Por favor... traga a minha família. Eles estão no navio de carga, no cais lá embaixo, na praia do leste.', P, 7);
 }
 function abrirCelaDaMissao() {
   resgate.abrirCela(); som('engatilha');
@@ -2493,15 +2493,21 @@ function camLado(a, b, lado = 1, dist = 3.4, alt = 1.6) {
   let dx = b.x - a.x, dz = b.z - a.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
   return [new THREE.Vector3(mx - dz * dist * lado, my + alt, mz + dx * dist * lado), new THREE.Vector3(mx, my + 1.35, mz)];
 }
+// a câmera dentro da cabana (ela é pequena: de fora, a parede tapava): num canto perto da porta, olhando para a e b
+function camDentro(a, b, lado = 1) {
+  const C = resgate.casaPai, M = C.meio, F = C.frente, L = C.lado;
+  const pos = new THREE.Vector3(M.x + F[0] * 2.0 + L[0] * 2.4 * lado, C.y + 1.85, M.z + F[1] * 2.0 + L[1] * 2.4 * lado);
+  return [pos, new THREE.Vector3((a.x + b.x) / 2, C.y + 1.25, (a.z + b.z) / 2)];
+}
 const jogadorOlhaPara = (x, z) => { jog.angCorpo = Math.atan2(x - jog.pos.x, z - jog.pos.z); };
 // a conversa do começo: o pai pede ajuda e pergunta se você aceita
 function cenaConvite() {
   const R = resgate, P = R.pai, C = R.casaPai, F = C.frente;
   const lugar = () => {
-    jog.pos.set(C.x + F[0] * 1.7, mundo.altura(C.x + F[0] * 1.7, C.z + F[1] * 1.7), C.z + F[1] * 1.7);
+    jog.pos.set(C.x + F[0] * 1.5, C.y, C.z + F[1] * 1.5);
     jogadorOlhaPara(C.x, C.z); P.olharPara(jog.pos.x, jog.pos.z);
   };
-  const cam = () => camLado(P.raiz.position, jog.pos, 1);
+  const cam = () => camDentro(P.raiz.position, jog.pos);
   return [
     { inicio: () => { lugar(); P.tocar('Conversar'); }, cam, quem: 'Pai', texto: 'Olá, soldado real... por favor, me ajude. A minha família... eles... eles foram pegos pelos soldados.', dur: 7 },
     { cam, quem: 'Pai', texto: 'Estão no navio deles, lá na praia. Vá lá e salve a minha família: o meu filho, a minha esposa e o meu outro filho... por favor. Eles estão dentro do barco.', dur: 9 },
@@ -2509,7 +2515,7 @@ function cenaConvite() {
       fimSim: () => aceitouMissao(),
       sim: () => Object.assign([
         { inicio: () => P.tocar('Idle'), cam, quem: 'Você', texto: 'Eu aceito. Vou trazer a sua família de volta.', dur: 4 },
-        { inicio: () => P.tocar('Conversar'), cam, quem: 'Pai', texto: 'Obrigado! O navio de carga fica num cais da praia do leste, depois das montanhas. Cuidado com os guardas de azul.', dur: 7 },
+        { inicio: () => P.tocar('Conversar'), cam, quem: 'Pai', texto: 'Obrigado! Daqui de cima dá para ver: o navio de carga fica num cais lá embaixo, na praia do leste. Cuidado com os guardas de azul.', dur: 7 },
       ], {}),
       nao: () => [
         { inicio: () => P.tocar('Idle'), cam, quem: 'Você', texto: 'Agora eu não posso.', dur: 3 },
@@ -2526,16 +2532,16 @@ function aceitouMissao() {
 function cenaChegada() {
   const R = resgate, P = R.pai, M = R.mae, Fi = R.filho, C = R.casaPai, F = C.frente;
   const lx = -F[1], lz = F[0]; // o lado
-  const y0 = mundo.altura(C.x, C.z);
+  const y0 = C.y;
   const naCasa = (fr, la) => new THREE.Vector3(C.x + F[0] * fr + lx * la, y0, C.z + F[1] * fr + lz * la);
-  const camPai = () => camLado(P.raiz.position, jog.pos, 1);
-  const camFamilia = () => camLado(P.raiz.position, M.raiz.position.clone().lerp(Fi.raiz.position, 0.5), -1, 3.6, 1.4);
+  const camPai = () => camDentro(P.raiz.position, jog.pos);
+  const camFamilia = () => camDentro(P.raiz.position, M.raiz.position.clone().lerp(Fi.raiz.position, 0.5), -1);
   return [
     { inicio: () => {
       M.modo = Fi.modo = 'cena';
       R.colocar(P, C.x, C.z, R.ang0, y0);
-      const pj = naCasa(2.6, 0); jog.pos.copy(pj); jogadorOlhaPara(C.x, C.z);
-      const pm = naCasa(1.4, 0.8), pf = naCasa(1.4, -0.8);
+      const pj = naCasa(1.9, -0.9); jog.pos.copy(pj); jogadorOlhaPara(C.x, C.z);
+      const pm = naCasa(1.2, 0.2), pf = naCasa(1.2, -0.7);
       R.colocar(M, pm.x, pm.z, 0, y0); R.colocar(Fi, pf.x, pf.z, 0, y0);
       M.olharPara(C.x, C.z); Fi.olharPara(C.x, C.z); M.tocar('Idle'); Fi.tocar('Idle');
       P.olharPara(jog.pos.x, jog.pos.z); P.tocar('Conversar');
@@ -2550,7 +2556,7 @@ function cenaChegada() {
       // o abraço: o pai vira para a esposa e o filho, e eles chegam perto dele
       const meio = M.raiz.position.clone().lerp(Fi.raiz.position, 0.5);
       P.olharPara(meio.x, meio.z); P.tocar('Abracar');
-      const pm = naCasa(0.75, 0.3), pf = naCasa(0.75, -0.3);
+      const pm = naCasa(0.7, 0.3), pf = naCasa(0.7, -0.3);
       R.colocar(M, pm.x, pm.z, 0, y0); R.colocar(Fi, pf.x, pf.z, 0, y0);
       M.olharPara(C.x, C.z); Fi.olharPara(C.x, C.z); M.tocar('Abracar'); Fi.tocar('Idle');
     }, cam: camFamilia, quem: '', texto: '', dur: 4 },
@@ -2583,7 +2589,7 @@ function atualizarMissao(dt) {
     missao.luto -= dt;
     if (missao.luto <= 0) { // passou um dia: ele levanta
       missao.etapa = 'fim';
-      R.colocar(R.pai, R.casaPai.x, R.casaPai.z, R.ang0, mundo.altura(R.casaPai.x, R.casaPai.z)); R.pai.tocar('Idle', 0.6);
+      R.colocar(R.pai, R.casaPai.x, R.casaPai.z, R.ang0, R.casaPai.y); R.pai.tocar('Idle', 0.6);
     }
   }
 }
@@ -2688,9 +2694,9 @@ function arrumarMissao(etapa, luto) {
   if (etapa === 'luto' || etapa === 'fim') {
     // a mãe e o filho já estão em casa, perto do pai
     R.abrirCela(); R.mae.modo = R.filho.modo = 'casa';
-    const C = R.casaPai, F = C.frente, lx = -F[1], lz = F[0], y0 = mundo.altura(C.x, C.z);
-    R.colocar(R.mae, C.x + F[0] * 1.4 + lx * 0.9, C.z + F[1] * 1.4 + lz * 0.9, 0, y0); R.mae.olharPara(C.x, C.z); R.mae.tocar('Idle');
-    R.colocar(R.filho, C.x + F[0] * 1.4 - lx * 0.9, C.z + F[1] * 1.4 - lz * 0.9, 0, y0); R.filho.olharPara(C.x, C.z); R.filho.tocar('Idle');
+    const C = R.casaPai, F = C.frente, lx = -F[1], lz = F[0], y0 = C.y;
+    R.colocar(R.mae, C.x + F[0] * 1.2 + lx * 0.3, C.z + F[1] * 1.2 + lz * 0.3, 0, y0); R.mae.olharPara(C.x, C.z); R.mae.tocar('Idle');
+    R.colocar(R.filho, C.x + F[0] * 1.2 - lx * 0.6, C.z + F[1] * 1.2 - lz * 0.6, 0, y0); R.filho.olharPara(C.x, C.z); R.filho.tocar('Idle');
     if (etapa === 'luto') { const b = R.posBanco; R.colocar(R.pai, b.x + F[0] * 0.22, b.z + F[1] * 0.22, R.ang0, y0); R.pai.tocar('Chorar', 0); }
   }
   montarBussola();

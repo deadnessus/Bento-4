@@ -50,10 +50,11 @@ function pessoa(cena, arquivo, movimentos) {
 }
 
 /**
- * O navio-prisão e a família. acamp: o acampamento da praia (o 1º, ao leste), casa: o lote da casa do pai.
+ * O navio-prisão e a família. acamp: o acampamento da praia (o 1º, ao leste), lar: a casa do pai, uma das casas
+ * secretas das montanhas ({ x, y, z, ang }: o meio da cabana, a altura do chão dela e para onde a porta olha).
  * Devolve { pai, mae, filho, alturaExt, sobreEstrutura, guardas, cela, ... }.
  */
-export function criarResgate(cena, { altura, solidos, malhasSolidas, acertaveis, acamp, casa }) {
+export function criarResgate(cena, { altura, solidos, malhasSolidas, acertaveis, acamp, lar }) {
   const grupo = new THREE.Group(); grupo.name = 'navio-prisao'; cena.add(grupo);
   const madeira = materialPBR('madeira', { metros: 1.2, cor: 0x8a7056 });
   const casco = materialPBR('ferrugem', { metros: 3, cor: 0x5a4a44, metal: true });
@@ -180,18 +181,19 @@ export function criarResgate(cena, { altura, solidos, malhasSolidas, acertaveis,
 
   // ---- a família
   const pai = pessoa(cena, 'pai', 'movimentos-pai'), mae = pessoa(cena, 'mae', 'movimentos-mae'), filho = pessoa(cena, 'filho', 'movimentos-filho');
-  // a casa do pai: ele fica no meio da casa, olhando para a porta; atrás dele, um caixote para sentar
-  const PORTA = { '-x': [-1, 0], '+x': [1, 0], '-z': [0, -1], '+z': [0, 1] }[casa.porta || '+z'];
-  const casaPai = { x: casa.x + PORTA[0] * casa.largura * 0.12, z: casa.z + PORTA[1] * casa.fundo * 0.12, frente: PORTA };
-  const ang0 = Math.atan2(PORTA[0], PORTA[1]);
+  // a casa do pai: a cabana escondida nas montanhas. Ele fica no meio dela (um pouco para o lado da porta e longe
+  // da mesa), olhando para a porta; atrás dele, um caixote para sentar
+  const PORTA = [Math.sin(lar.ang), Math.cos(lar.ang)], LADO = [Math.cos(lar.ang), -Math.sin(lar.ang)];
+  const casaPai = { x: lar.x + PORTA[0] * 0.5 + LADO[0] * 0.7, y: lar.y, z: lar.z + PORTA[1] * 0.5 + LADO[1] * 0.7, frente: PORTA, lado: LADO, meio: V(lar.x, lar.y, lar.z) };
+  const ang0 = lar.ang;
   const banco = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.45, 0.5), madeira);
-  banco.position.set(casaPai.x - PORTA[0] * 0.75, altura(casaPai.x, casaPai.z) + 0.225, casaPai.z - PORTA[1] * 0.75); banco.rotation.y = ang0; banco.castShadow = banco.receiveShadow = true; cena.add(banco);
+  banco.position.set(casaPai.x - PORTA[0] * 0.75, casaPai.y + 0.225, casaPai.z - PORTA[1] * 0.75); banco.rotation.y = ang0; banco.castShadow = banco.receiveShadow = true; cena.add(banco);
   const posBanco = banco.position.clone();
   const cela = { aberta: false, abre: 0, pos: V(gx - 0.5, DY + 1.1, (celaPortaZ0 + celaPortaZ1) / 2), dentro: V((gx + bancoX) / 2, DY, (gz0 + gz1) / 2) };
 
   function colocar(P, x, z, ang, y = null) { P.raiz.position.set(x, y ?? alturaExt(x, z), z); P.raiz.rotation.y = ang; P.raiz.visible = true; P.ultimo.copy(P.raiz.position); P.preso = 0; }
   function reiniciar() {
-    colocar(pai, casaPai.x, casaPai.z, ang0, altura(casaPai.x, casaPai.z)); pai.tocar('Idle', 0);
+    colocar(pai, casaPai.x, casaPai.z, ang0, casaPai.y); pai.tocar('Idle', 0);
     // a mãe e o filho sentados no banco da cela, olhando para as grades
     colocar(mae, bancoX - 0.15, (gz0 + gz1) / 2 - 0.7, -Math.PI / 2, DY + 0.0); mae.tocar('Sentado', 0);
     colocar(filho, bancoX - 0.15, (gz0 + gz1) / 2 + 0.7, -Math.PI / 2, DY + 0.0); filho.tocar('Sentado', 0);

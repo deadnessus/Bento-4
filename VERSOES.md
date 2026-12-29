@@ -190,3 +190,8 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
   quadradinho escolhido, as balas de cada arma, onde está cada coisa solta (as pegas e as quebradas também), os baús,
   as armas pegas, as casas secretas, os carros (lugar, direção, estragos e se você está dentro), as pessoas
   derrubadas e onde cada uma está, a missão (com a família seguindo você) e a hora do dia.
+
+## A casa do pai é uma das casas secretas (29/12/2026)
+- O pai da missão do resgate mora na 1ª casa secreta das montanhas: a do leste (a do Fuzil Relâmpago, a uns 535 m
+  da praça e 29 m de altura), a mais perto do navio-prisão. A missão começa e termina lá; as cenas usam uma câmera
+  dentro da cabana.
