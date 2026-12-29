@@ -181,3 +181,12 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
 - Menu de pausa: botão "Salvar". Guarda o jogo só neste aparelho (localStorage; nada vai para a internet): o lugar,
   a vida, a mochila, o que está vestindo, os baús abertos, as armas pegas, as casas secretas contadas, a missão e a
   hora do dia. Na tela do começo aparece "Continuar" quando há jogo salvo ("Começar" faz um jogo novo).
+
+## Trocar com a mão cheia e salvar tudo (29/12/2026)
+- Com a mão cheia (5 coisas pegas), o botão "Segurar na mão" vira "Trocar com o da mão": o que está escolhido na
+  barrinha (ou o último que entrou) vai para o chão e o novo fica no lugar dele. Na mochila, "Pôr na mão" também troca:
+  o da mão vai para a mochila.
+- O jogo salvo guarda tudo o que muda: lugar e câmera, vida e fôlego, mochila, roupas, o que está na mão e o
+  quadradinho escolhido, as balas de cada arma, onde está cada coisa solta (as pegas e as quebradas também), os baús,
+  as armas pegas, as casas secretas, os carros (lugar, direção, estragos e se você está dentro), as pessoas
+  derrubadas e onde cada uma está, a missão (com a família seguindo você) e a hora do dia.

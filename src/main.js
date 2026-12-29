@@ -1213,13 +1213,21 @@ function perguntarOnde(g) {
   pegando = g; estado = 'pegar'; teclas.clear();
   $('pegar-nome').textContent = g.nome;
   const cheia = pegos.mao.length >= MAO_LIVRES, b = $('btn-pegar-mao');
-  b.disabled = cheia; b.firstChild.textContent = cheia ? 'A mão está cheia ' : 'Segurar na mão ';
+  // mão cheia: o que você pegou troca de lugar com o que está na mão (o da mão vai para o chão)
+  b.disabled = false; b.firstChild.textContent = cheia ? 'Trocar com o da mão (' + qualSaiDaMao().nome + ') ' : 'Segurar na mão ';
   mostrar('tela-pegar'); if (document.pointerLockElement) { soltouMouse = true; document.exitPointerLock(); }
 }
+// com a mão cheia, sai o que está escolhido na barrinha (se for uma das coisas pegas) ou o último que entrou
+function qualSaiDaMao() { return objNaMao() || pegos.mao[pegos.mao.length - 1]; }
 function guardarPego(onde) {
   if (estado !== 'pegar' || !pegando) return;
   const g = pegando; pegando = null;
-  if (onde === 'mao' && pegos.mao.length < MAO_LIVRES) {
+  if (onde === 'mao' && pegos.mao.length >= MAO_LIVRES) {
+    const sai = qualSaiDaMao(), i = pegos.mao.indexOf(sai);
+    largar(sai, false);
+    g.onde = 'mao'; pegos.mao.splice(i, 0, g); mao.sel = 2 + i; arma.estado.pronta = 0;
+    mensagem('Trocou: ' + sai.nome + ' foi para o chão e ' + g.nome + ' está na mão.', 3000);
+  } else if (onde === 'mao') {
     g.onde = 'mao'; pegos.mao.push(g); mao.sel = 2 + pegos.mao.length - 1; arma.estado.pronta = 0;
     mensagem('Na mão: ' + g.nome + '. Clique para tacar longe; Z larga no chão.', 2600);
   } else {
@@ -2580,22 +2588,38 @@ function atualizarMissao(dt) {
   }
 }
 // ---------------------------------------------------------------- Salvar o jogo (29/12/2026)
-// O botão "Salvar" (no menu de pausa) guarda o jogo só neste aparelho (localStorage; nada vai para a internet):
-// onde você está, a vida, a mochila, o que está vestindo, os baús abertos, as armas pegas, as casas secretas que
-// contaram, a missão do resgate e a hora do dia. Na tela do começo, "Continuar" volta para o jogo salvo.
+// O botão "Salvar" (no menu de pausa) guarda o jogo só neste aparelho (localStorage; nada vai para a internet).
+// Guarda tudo o que muda no jogo: onde você está e para onde olha, a câmera, a vida e o fôlego, a mochila, o que
+// está vestindo, o que está na mão (e qual quadradinho), as balas de cada arma, as coisas soltas da cidade (onde
+// cada uma está, as que você pegou, as que quebraram), os baús abertos, as armas pegas, as casas secretas contadas,
+// os carros (lugar, direção, estragos; e se você está dentro de um), as pessoas derrubadas e onde cada uma está,
+// a missão do resgate (com a família seguindo você, se for o caso) e a hora do dia.
+// Na tela do começo, "Continuar" volta para o jogo salvo.
 const SALVO = 'dead-sector-0-salvo';
-function lerSalvo() { try { const j = JSON.parse(localStorage.getItem(SALVO) || 'null'); return j && j.v === 1 ? j : null; } catch (e) { return null; } }
+const r3 = (v) => Math.round(v * 1000) / 1000;
+function lerSalvo() { try { const j = JSON.parse(localStorage.getItem(SALVO) || 'null'); return j && (j.v === 1 || j.v === 2) ? j : null; } catch (e) { return null; } }
 function salvarJogo() {
+  const coisas = predio.pegaveis.map((g) => {
+    const o = g.obj; if (!o) return null;
+    return { o: g.onde, p: [r3(o.position.x), r3(o.position.y), r3(o.position.z)], r: [r3(o.rotation.x), r3(o.rotation.y), r3(o.rotation.z)] };
+  });
+  const idx = (g) => predio.pegaveis.indexOf(g);
   const d = {
-    v: 1, pos: [jog.pos.x, jog.pos.y, jog.pos.z], yaw: cam.yaw, vida: Math.max(1, Math.round(jog.vida)),
-    mochila: { ...mochila }, costas: equip.costas || null,
+    v: 2,
+    pos: [jog.pos.x, jog.pos.y, jog.pos.z], yaw: cam.yaw, pitch: cam.pitch, primeira: !!cam.primeira, angCorpo: jog.angCorpo,
+    vida: Math.max(1, Math.round(jog.vida)), folego: jog.folego, agachado: !!jog.agachado,
+    mochila: { ...mochila }, equip: { ...equip }, costas: equip.costas || null, maoSel: mao.sel, balas: arma.balas(),
+    coisas, naMao: pegos.mao.map(idx), naMochila: pegos.mochila.map(idx),
     baus: baus.map((b) => (b.aberto || !b.grupo.visible ? 1 : 0)),
     armas: armasNoChao.map((a) => (a.pega ? 1 : 0)),
     cabanas: cabanas.map((c) => (c.revelada ? 1 : 0)),
-    missao: { etapa: missao.etapa === 'volta' ? 'aceitou' : missao.etapa, luto: Math.round(missao.luto) },
+    carros: carros.map((c) => { const e = c.estado; return [r3(e.pos.x), r3(e.pos.z), r3(e.ang), Math.round(e.vida), e.quebrado ? 1 : 0]; }),
+    noCarro: jog.carro && carro ? carros.indexOf(carro) : -1,
+    pessoas: gente.pessoas.map((P) => [r3(P.raiz.position.x), r3(P.raiz.position.z), r3(P.raiz.rotation.y), P.estado === 'morto' ? 1 : 0, P.s != null ? r3(P.s) : null]),
+    missao: { etapa: missao.etapa, luto: Math.round(missao.luto) },
     hora: CICLO.t,
   };
-  try { localStorage.setItem(SALVO, JSON.stringify(d)); mensagem('Jogo salvo!', 2500); som('clique'); $('btn-carregar').hidden = false; }
+  try { localStorage.setItem(SALVO, JSON.stringify(d)); mensagem('Jogo salvo! Tudo foi guardado.', 2500); som('clique'); $('btn-carregar').hidden = false; }
   catch (e) { mensagem('Não deu para salvar neste aparelho.', 3000); }
 }
 function carregarJogo() {
@@ -2603,15 +2627,47 @@ function carregarJogo() {
   comecar(); terminarAbertura();
   for (const k of Object.keys(mochila)) delete mochila[k];
   Object.assign(mochila, d.mochila || { Paraquedas: 1 });
-  equip.costas = d.costas || null;
+  if (d.equip) Object.assign(equip, d.equip); else equip.costas = d.costas || null;
   (d.baus || []).forEach((v, i) => { const b = baus[i]; if (v && b) { b.aberto = true; b.grupo.visible = false; } });
   (d.armas || []).forEach((v, i) => { const a = armasNoChao[i]; if (v && a) { a.pega = true; a.g.visible = false; } });
   (d.cabanas || []).forEach((v, i) => { if (v && cabanas[i]) cabanas[i].revelada = true; });
   if (typeof d.hora === 'number') CICLO.t = d.hora;
+  // as coisas soltas: cada uma no lugar onde estava (as pegas na mão e na mochila, as quebradas somem)
+  if (d.coisas) {
+    pegos.mao.length = 0; pegos.mochila.length = 0;
+    d.coisas.forEach((c, i) => {
+      const g = predio.pegaveis[i]; if (!c || !g || !g.obj) return;
+      g.obj.position.set(c.p[0], c.p[1], c.p[2]); g.obj.rotation.set(c.r[0], c.r[1], c.r[2]);
+      g.onde = c.o === 'quebrado' ? 'quebrado' : c.o === 'mundo' ? 'mundo' : 'mundo';
+      g.obj.visible = g.onde === 'mundo';
+      if (g.onde === 'mundo' && g.local) centroDoPegavel(g);
+    });
+    for (const i of d.naMao || []) { const g = predio.pegaveis[i]; if (g) { g.onde = 'mao'; g.obj.visible = false; pegos.mao.push(g); } }
+    for (const i of d.naMochila || []) { const g = predio.pegaveis[i]; if (g) { g.onde = 'mochila'; g.obj.visible = false; pegos.mochila.push(g); } }
+  }
+  // os carros
+  (d.carros || []).forEach((v, i) => {
+    const c = carros[i]; if (!c || !v) return;
+    c.reiniciar({ x: v[0], z: v[1], ang: v[2] });
+    c.estado.vida = v[3]; c.estado.quebrado = !!v[4];
+  });
+  // as pessoas: no lugar onde estavam; as derrubadas continuam no chão
+  (d.pessoas || []).forEach((v, i) => {
+    const P = gente.pessoas[i]; if (!P || !v) return;
+    if (v[4] != null && P.s != null) P.s = v[4];
+    P.raiz.position.set(v[0], resgate.alturaExt(v[0], v[1]), v[1]); P.raiz.rotation.y = v[2];
+    if (P.x != null) { P.x = v[0]; P.z = v[1]; }
+    if (v[3]) gente.derrubar(P);
+  });
   jog.pos.set(d.pos[0], d.pos[1], d.pos[2]); jog.vel.set(0, 0, 0); jog.topoQueda = jog.pos.y;
-  cam.yaw = d.yaw || 0; jog.angCorpo = cam.yaw; jog.vida = Math.min(FIS.vidaMax, d.vida || FIS.vidaMax);
+  cam.yaw = d.yaw || 0; cam.pitch = d.pitch ?? cam.pitch; cam.primeira = !!d.primeira;
+  jog.angCorpo = d.angCorpo ?? cam.yaw; jog.vida = Math.min(FIS.vidaMax, d.vida || FIS.vidaMax);
+  if (typeof d.folego === 'number') jog.folego = d.folego;
+  if (d.agachado) jog.agachado = true;
+  if (d.balas) arma.porBalas(d.balas);
   arrumarMissao(d.missao?.etapa || 'nada', d.missao?.luto || 0);
-  montarBussola(); mao.sel = 0; mao.chave = '';
+  montarBussola(); mao.sel = d.maoSel || 0; mao.chave = '';
+  if (d.noCarro >= 0 && carros[d.noCarro]) entrarNoCarro(carros[d.noCarro]);
   mensagem('Jogo carregado!', 2500);
 }
 // põe a missão do resgate numa etapa (ao carregar o jogo salvo ou ao voltar depois de morrer)
@@ -2621,6 +2677,14 @@ function arrumarMissao(etapa, luto) {
   missao.etapa = etapa; missao.luto = luto || 0;
   $('nome-jogador').textContent = NOME_DO_JOGADOR;
   $('nome-jogador').hidden = !(etapa === 'luto' || etapa === 'fim');
+  if (etapa === 'volta') {
+    // a família estava seguindo você: aparece logo atrás de você
+    R.abrirCela(); R.cela.abre = 1;
+    for (const [Q, d] of [[R.mae, 1.8], [R.filho, 2.7]]) {
+      Q.modo = 'segue'; const a = jog.angCorpo + Math.PI;
+      R.colocar(Q, jog.pos.x + Math.sin(a) * d, jog.pos.z + Math.cos(a) * d, jog.angCorpo, jog.pos.y);
+    }
+  }
   if (etapa === 'luto' || etapa === 'fim') {
     // a mãe e o filho já estão em casa, perto do pai
     R.abrirCela(); R.mae.modo = R.filho.modo = 'casa';
@@ -2681,9 +2745,15 @@ function montarMochila() {
   };
   for (const g of pegos.mochila) {
     const li = document.createElement('li'); li.innerHTML = '<span></span>'; li.firstChild.textContent = g.nome;
-    botao(li, 'por-na-mao', pegos.mao.length >= MAO_LIVRES ? 'Mão cheia' : 'Pôr na mão', () => {
-      pegos.mochila.splice(pegos.mochila.indexOf(g), 1); g.onde = 'mao'; pegos.mao.push(g); mao.sel = 2 + pegos.mao.length - 1; som('clique');
-    }, pegos.mao.length >= MAO_LIVRES);
+    botao(li, 'por-na-mao', pegos.mao.length >= MAO_LIVRES ? 'Trocar com a mão' : 'Pôr na mão', () => {
+      pegos.mochila.splice(pegos.mochila.indexOf(g), 1);
+      if (pegos.mao.length >= MAO_LIVRES) { // mão cheia: o da mão vai para a mochila no lugar deste
+        const sai = qualSaiDaMao(), i = pegos.mao.indexOf(sai);
+        pegos.mao.splice(i, 1, g); sai.onde = 'mochila'; pegos.mochila.push(sai); g.onde = 'mao'; mao.sel = 2 + i;
+        mensagem('Trocou: ' + sai.nome + ' foi para a mochila.', 2200);
+      } else { g.onde = 'mao'; pegos.mao.push(g); mao.sel = 2 + pegos.mao.length - 1; }
+      som('clique'); montarMochila();
+    }, false);
     botao(li, 'largar', 'Largar', () => largar(g));
     ul.appendChild(li);
   }
@@ -2849,4 +2919,4 @@ function quadro(agora) {
 requestAnimationFrame(quadro);
 
 // para testes automáticos
-window.__ermo = { resgate, missao, falarComPai, abrirCelaDaMissao, continuarCena, get cenaR() { return cenaR; }, praiaGuerra, solidos, gfx, fratura, CONTADORES, falarComContador, itensDaMao, postes, cabanas, praia, bau, baus, armasNoChao, pegarArma, abrirBau, usarChoque, gente, acamp, planta, falarComMedico, cena, particulas, pocas, ambiente, portas, espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, tomarDano, mundo, terreno, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };
+window.__ermo = { salvarJogo, carregarJogo, guardarPego, perguntarOnde, quebrarPegavel, resgate, missao, falarComPai, abrirCelaDaMissao, continuarCena, get cenaR() { return cenaR; }, praiaGuerra, solidos, gfx, fratura, CONTADORES, falarComContador, itensDaMao, postes, cabanas, praia, bau, baus, armasNoChao, pegarArma, abrirBau, usarChoque, gente, acamp, planta, falarComMedico, cena, particulas, pocas, ambiente, portas, espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, tomarDano, mundo, terreno, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };

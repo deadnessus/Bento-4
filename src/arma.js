@@ -314,6 +314,9 @@ export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar, a
     },
     get automatica() { return A.automatica; },
     encher() { for (const k in ARMAS) balasDe[k] = ARMAS[k].pente; estado.balas = A.pente; estado.recarregando = 0; },
+    // as balas de cada arma (para salvar o jogo e voltar com elas)
+    balas() { balasDe[tipo] = estado.balas; return { ...balasDe }; },
+    porBalas(b) { for (const k in b) if (ARMAS[k]) balasDe[k] = Math.max(0, Math.min(ARMAS[k].pente, b[k] | 0)); estado.balas = balasDe[tipo]; estado.recarregando = 0; },
     encherTipo(t) { if (!ARMAS[t]) return; balasDe[t] = ARMAS[t].pente; if (t === tipo) estado.balas = A.pente; },
     get visivel() { return visivel; },
     get comprida() { return !!modelo.comprida; },

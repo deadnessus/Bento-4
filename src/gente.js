@@ -491,5 +491,12 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
       } else if (dCam < 30) P.mixer.update(dt); // dormindo: só respira de perto
     }
   }
-  return { atualizar, medico: med, pessoas, acertar, chocar, raioDe, reiniciar, entrarEmCombate };
+  // (para o jogo salvo) deixa a pessoa caída, como quem foi derrubado
+  function derrubar(P) {
+    if (!P || P.estado === 'morto') return;
+    P.vida = 0; P.estado = 'morto'; P.tocar('Morte', 0); P.mixer.update(5);
+    P.alvo.removeFromParent(); if (acertaveis) { const i = acertaveis.indexOf(P.alvo); if (i >= 0) acertaveis.splice(i, 1); }
+    if (P.arma) P.arma.g.visible = false;
+  }
+  return { atualizar, medico: med, pessoas, acertar, chocar, raioDe, reiniciar, entrarEmCombate, derrubar };
 }
