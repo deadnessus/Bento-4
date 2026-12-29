@@ -195,3 +195,9 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
 - O pai da missão do resgate mora na 1ª casa secreta das montanhas: a do leste (a do Fuzil Relâmpago, a uns 535 m
   da praça e 29 m de altura), a mais perto do navio-prisão. A missão começa e termina lá; as cenas usam uma câmera
   dentro da cabana.
+
+## O "Continuar" some na página do Claude (29/12/2026)
+- A página de teste do Claude não guarda o localStorage entre uma visita e outra, então o jogo salvo sumia. O jogo
+  agora também usa um outro lugar para guardar, quando a página oferece um (`window.__guardaSalvo`): na página do
+  Claude é o banco da página, numa parte só do dono. Vale o jogo salvo mais novo dos dois. No queres.games continua
+  só o localStorage.

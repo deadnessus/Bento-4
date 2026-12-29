@@ -2603,7 +2603,23 @@ function atualizarMissao(dt) {
 // Na tela do começo, "Continuar" volta para o jogo salvo.
 const SALVO = 'dead-sector-0-salvo';
 const r3 = (v) => Math.round(v * 1000) / 1000;
-function lerSalvo() { try { const j = JSON.parse(localStorage.getItem(SALVO) || 'null'); return j && (j.v === 1 || j.v === 2) ? j : null; } catch (e) { return null; } }
+// Onde o jogo fica guardado: no aparelho (localStorage). A página de teste do Claude não guarda o localStorage
+// entre uma visita e outra; lá ela oferece outro lugar (window.__guardaSalvo, só da página do Claude), e o jogo usa
+// os dois (o mais novo vale).
+let salvoGuardado = null; // o jogo salvo que veio do outro lugar (já lido)
+const valido = (j) => (j && (j.v === 1 || j.v === 2) ? j : null);
+function lerSalvo() {
+  let local = null; try { local = valido(JSON.parse(localStorage.getItem(SALVO) || 'null')); } catch (e) { local = null; }
+  if (local && salvoGuardado) return (local.quando || 0) >= (salvoGuardado.quando || 0) ? local : salvoGuardado;
+  return local || salvoGuardado;
+}
+// ao abrir o jogo: procura o jogo salvo no outro lugar (pode demorar uns segundos) e mostra o "Continuar"
+async function procurarSalvo() {
+  for (let i = 0; i < 40 && !window.__guardaSalvo; i++) await new Promise((r) => setTimeout(r, 250));
+  const g = window.__guardaSalvo; if (!g) return;
+  try { const t = await g.ler(); const j = t ? valido(JSON.parse(t)) : null; if (j) { salvoGuardado = j; $('btn-carregar').hidden = false; } }
+  catch (e) { /* sem o outro lugar: fica só o do aparelho */ }
+}
 function salvarJogo() {
   const coisas = predio.pegaveis.map((g) => {
     const o = g.obj; if (!o) return null;
@@ -2623,10 +2639,20 @@ function salvarJogo() {
     noCarro: jog.carro && carro ? carros.indexOf(carro) : -1,
     pessoas: gente.pessoas.map((P) => [r3(P.raiz.position.x), r3(P.raiz.position.z), r3(P.raiz.rotation.y), P.estado === 'morto' ? 1 : 0, P.s != null ? r3(P.s) : null]),
     missao: { etapa: missao.etapa, luto: Math.round(missao.luto) },
-    hora: CICLO.t,
+    hora: CICLO.t, quando: Date.now(),
   };
-  try { localStorage.setItem(SALVO, JSON.stringify(d)); mensagem('Jogo salvo! Tudo foi guardado.', 2500); som('clique'); $('btn-carregar').hidden = false; }
-  catch (e) { mensagem('Não deu para salvar neste aparelho.', 3000); }
+  const texto = JSON.stringify(d);
+  let ok = false;
+  try { localStorage.setItem(SALVO, texto); ok = true; } catch (e) { ok = false; }
+  const g = window.__guardaSalvo;
+  if (g) {
+    mensagem('Salvando...', 1500);
+    g.gravar(texto).then(() => { salvoGuardado = d; mensagem('Jogo salvo! Tudo foi guardado.', 2500); som('clique'); $('btn-carregar').hidden = false; })
+      .catch(() => mensagem(ok ? 'Jogo salvo só neste aparelho (não deu para guardar na página).' : 'Não deu para salvar. Tente de novo.', 3500));
+    return;
+  }
+  if (ok) { mensagem('Jogo salvo! Tudo foi guardado.', 2500); som('clique'); $('btn-carregar').hidden = false; }
+  else mensagem('Não deu para salvar neste aparelho.', 3000);
 }
 function carregarJogo() {
   const d = lerSalvo(); if (!d) { comecar(); return; }
@@ -2797,6 +2823,7 @@ $('btn-jogar').onclick = comecar; // jogo novo (o jogo salvo continua guardado a
 $('btn-carregar').onclick = () => carregarJogo();
 $('btn-salvar').onclick = () => salvarJogo();
 $('btn-carregar').hidden = !lerSalvo();
+procurarSalvo();
 $('btn-continuar').onclick = continuar;
 $('btn-sair').onclick = sair;
 $('btn-pausar').onclick = pausar;
