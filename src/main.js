@@ -2648,7 +2648,7 @@ function salvarJogo() {
   if (g) {
     mensagem('Salvando...', 1500);
     g.gravar(texto).then(() => { salvoGuardado = d; mensagem('Jogo salvo! Tudo foi guardado.', 2500); som('clique'); $('btn-carregar').hidden = false; })
-      .catch(() => mensagem(ok ? 'Jogo salvo só neste aparelho (não deu para guardar na página).' : 'Não deu para salvar. Tente de novo.', 3500));
+      .catch((e) => mensagem((ok ? 'Jogo salvo só neste aparelho: não deu para guardar na página (' : 'Não deu para salvar (') + ((e && e.message) || 'erro') + ').', 6000));
     return;
   }
   if (ok) { mensagem('Jogo salvo! Tudo foi guardado.', 2500); som('clique'); $('btn-carregar').hidden = false; }
