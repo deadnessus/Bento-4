@@ -41,24 +41,54 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
   // ---- os navios prontos: carregados uma vez, uma cópia em cada acampamento; a caixa de batida é uma fileira de
   // caixas ao longo do casco (uma caixa só, girada, viraria uma parede invisível enorme)
   const modelos = {};
+  const escadasNavio = [];       // as escadas de subir no navio (o jogo as liga quando o navio carrega: aoTerEscada)
+  let aoTerEscada = () => {};
+  const cascoFundo = new THREE.MeshStandardMaterial({ color: 0x2e3338, roughness: 0.65, metalness: 0.5 });
+  const metalEscada = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.4, metalness: 0.8 });
   function modelo(nome, { x, z, ang, escala }) {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ang; g.scale.setScalar(escala); grupo.add(g);
     if (!modelos[nome]) modelos[nome] = new GLTFLoader().loadAsync('modelos/navios/' + nome + '.glb').then((gl) => {
-      gl.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; for (const m of [].concat(o.material)) { m.envMapIntensity = 1; if (!/lamp|lit|glass/i.test(m.name)) { m.metalness = Math.max(m.metalness, 0.35); m.roughness = Math.min(Math.max(m.roughness, 0.45), 0.7); } } } });
+      gl.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; for (const m of [].concat(o.material)) {
+        m.envMapIntensity = 1; m.side = THREE.DoubleSide; // (os dois lados: de dentro ou de baixo não fica um buraco vazio)
+        if (!/lamp|lit|glass/i.test(m.name)) { m.metalness = Math.max(m.metalness, 0.35); m.roughness = Math.min(Math.max(m.roughness, 0.45), 0.7); } } } });
       return gl.scene;
     });
     modelos[nome].then((cena0) => {
       const m = cena0.clone(true); g.add(m);
-      // o tamanho no próprio navio (sem girar), e as caixas ao longo do comprimento dele, levadas para o mundo
       const b = new THREE.Box3().setFromObject(cena0), comp = b.getSize(new THREE.Vector3());
       g.updateMatrixWorld(true);
-      const eixoX = comp.x > comp.z, L = eixoX ? comp.x : comp.z, W = (eixoX ? comp.z : comp.x) * escala, n = Math.ceil(L * escala / W);
+      const eixoX = comp.x > comp.z, L = eixoX ? comp.x : comp.z, larg = eixoX ? comp.z : comp.x, W = larg * escala, n = Math.ceil(L * escala / W);
+      // a parte de baixo do casco: um bloco escuro e fechado do fundo do navio até 2 m embaixo da água (antes, por
+      // baixo, dava para ver o vazio dentro do casco)
+      const fundo = new THREE.Mesh(new THREE.BoxGeometry(eixoX ? comp.x * 0.96 : larg * 0.8, 1, eixoX ? larg * 0.8 : comp.z * 0.96), cascoFundo);
+      const yFundo = -2 / escala, yTopo = Math.max(b.min.y + comp.y * 0.08, yFundo + 0.5);
+      fundo.scale.y = yTopo - yFundo; fundo.position.set((b.min.x + b.max.x) / 2, (yTopo + yFundo) / 2, (b.min.z + b.max.z) / 2);
+      fundo.castShadow = false; fundo.receiveShadow = true; g.add(fundo);
+      // a altura do convés em cada parte do navio: um raio de cima para baixo no meio do casco
+      const ray = new THREE.Raycaster(), baixo = new THREE.Vector3(0, -1, 0);
+      m.updateMatrixWorld(true);
+      const partes = [];
       for (let k = 0; k < n; k++) {
         const t = (k + 0.5) / n, lx = eixoX ? b.min.x + t * comp.x : (b.min.x + b.max.x) / 2, lz = eixoX ? (b.min.z + b.max.z) / 2 : b.min.z + t * comp.z;
         const c = g.localToWorld(new THREE.Vector3(lx, 0, lz));
-        solidos.push({ min: new THREE.Vector3(c.x - W / 2, b.min.y * escala, c.z - W / 2), max: new THREE.Vector3(c.x + W / 2, b.max.y * escala * 0.4, c.z + W / 2) });
+        ray.set(new THREE.Vector3(c.x, b.max.y * escala + 5, c.z), baixo);
+        const hit = ray.intersectObject(m, true)[0];
+        const topo = hit ? Math.max(1, hit.point.y) : b.max.y * escala * 0.4;
+        solidos.push({ min: new THREE.Vector3(c.x - W / 2, Math.min(b.min.y * escala, -3), c.z - W / 2), max: new THREE.Vector3(c.x + W / 2, topo, c.z + W / 2) });
+        partes.push({ c, topo, t });
       }
       m.traverse((o) => { if (o.isMesh) acertaveis.push(o); });
+      // a escada de subir: no lado do navio virado para a praia, na parte mais baixa do convés (longe das pontas)
+      const meio = partes.filter((pp) => pp.t > 0.15 && pp.t < 0.85), alvo = (meio.length ? meio : partes).reduce((a, c) => (c.topo < a.topo ? c : a));
+      const lado = g.localToWorld(new THREE.Vector3(eixoX ? 0 : 1, 0, eixoX ? 1 : 0)).sub(g.position).normalize();
+      if (lado.x * -alvo.c.x + lado.z * -alvo.c.z < 0) lado.negate(); // o lado que olha para a praia (o centro do mundo)
+      const ex = alvo.c.x + lado.x * W / 2, ez = alvo.c.z + lado.z * W / 2, y0 = -1.35, y1 = alvo.topo;
+      const esc = new THREE.Group(); esc.position.set(ex + lado.x * 0.12, 0, ez + lado.z * 0.12); esc.rotation.y = Math.atan2(lado.x, lado.z); grupo.add(esc);
+      const alto = y1 - y0 + 1.1;
+      for (const sx of [-0.3, 0.3]) { const tr = new THREE.Mesh(new THREE.BoxGeometry(0.06, alto, 0.06), metalEscada); tr.position.set(sx, y0 + alto / 2, 0); esc.add(tr); }
+      for (let yy = y0 + 0.3; yy < y1 + 0.05; yy += 0.32) { const d = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.6, 6), metalEscada); d.rotation.z = Math.PI / 2; d.position.set(0, yy, 0); esc.add(d); }
+      const e = { x: ex, z: ez, nx: lado.x, nz: lado.z, y0, y1, navio: true };
+      escadasNavio.push(e); aoTerEscada(e);
     }).catch(() => {});
     return g;
   }
@@ -152,5 +182,5 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
     const r = Math.hypot(cam.x, cam.z);
     grupo.visible = r > 380;
   }
-  return { grupo, acampamentos, naPraia, atualizar, guardas: acampamentos.flatMap((a) => a.guardas) };
+  return { grupo, acampamentos, naPraia, atualizar, guardas: acampamentos.flatMap((a) => a.guardas), escadasNavio, set aoTerEscada(f) { aoTerEscada = f; for (const e of escadasNavio) f(e); } };
 }

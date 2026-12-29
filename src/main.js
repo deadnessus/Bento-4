@@ -578,6 +578,13 @@ for (const e of escadas) {
   interativos.push({ tipo: 'escada', pos: new THREE.Vector3(e.x + e.nx * 0.5, e.y0 + 1, e.z + e.nz * 0.5), texto: () => 'Subir escada', agir: () => pegarEscada(e, 'baixo') });
   interativos.push({ tipo: 'escada', pos: new THREE.Vector3(e.x - e.nx * 0.5, e.y1 + 1, e.z - e.nz * 0.5), texto: () => 'Descer escada', agir: () => pegarEscada(e, 'cima') });
 }
+// as escadas dos navios grandes da praia (pedido do dono, 29/12/2026: "um jeito de subir no barco"): nadando até o
+// lado do navio virado para a praia, "Subir no navio" sobe pela escada de metal até o convés
+praiaGuerra.aoTerEscada = (e) => {
+  escadas.push(e);
+  interativos.push({ tipo: 'escada', pos: new THREE.Vector3(e.x + e.nx * 0.6, e.y0 + 1, e.z + e.nz * 0.6), texto: () => 'Subir no navio', agir: () => pegarEscada(e, 'baixo') });
+  interativos.push({ tipo: 'escada', pos: new THREE.Vector3(e.x - e.nx * 0.5, e.y1 + 1, e.z - e.nz * 0.5), texto: () => 'Descer do navio', agir: () => pegarEscada(e, 'cima') });
+};
 const totalCaixas = lugaresCaixas.length;
 
 // ---------------------------------------------------------------- Personagem (em personagem.js)
@@ -1657,7 +1664,8 @@ function fisicaNado(dt) {
     if (vn > 0) { jog.vel.x -= vn * o.x; jog.vel.z -= vn * o.z; }
   }
   jog.pos.x += jog.vel.x * dt; jog.pos.z += jog.vel.z * dt;
-  jog.pos.y = Math.max(0.1, jog.pos.y + jog.vel.y * dt);
+  // (só o fundo do mar segura: antes o limite era 0,1 m, acima da água do mar, e o corpo boiava em cima dela)
+  jog.pos.y = Math.max(terreno(jog.pos.x, jog.pos.z) + 0.05, jog.pos.y + jog.vel.y * dt);
   jog.noChao = true; jog.tempoFora = 0; jog.topoQueda = jog.pos.y;
   if (!lago.naAgua(jog.pos.x, jog.pos.z)) jog.nadando = false; // (não acontece: a parede segura)
 }
@@ -1835,6 +1843,7 @@ function pegarEscada(e, de) {
   const C = new THREE.Vector3(e.x + e.nx * PERTO_ESCADA, 0, e.z + e.nz * PERTO_ESCADA);
   const y = de === 'cima' ? e.y1 - PES_NO_TOPO : Math.max(e.y0, Math.min(jog.pos.y, e.y1 - PES_NO_TOPO));
   jog.escada = { e, modo: de === 'cima' ? 'descendo' : 'entrando', t: 0, de: jog.pos.clone(), para: C.setY(y), vy: 0 };
+  jog.nadando = false; // (da água, pela escada do navio)
   jog.vel.set(0, 0, 0); jog.agachado = false; jog.pularPedido = 0;
 }
 function fisicaEscada(dt) {

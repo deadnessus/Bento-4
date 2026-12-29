@@ -207,3 +207,12 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
   e uma trilha de setas amarelas acesas no chão, do começo do jogo até a porta da cabana (as setas que cairiam
   dentro de uma casa não aparecem). Quando o jogador chega na porta, o pin e a trilha somem e não voltam (fica no
   jogo salvo). `src/guia.js`.
+
+## Subir nos navios, nadar dentro da água e o casco fechado (29/12/2026)
+- Cada navio grande da praia (o porta-aviões e o navio de aço) tem uma escada de metal no lado virado para a praia.
+  Nadando até ela, "Subir no navio" sobe até o convés; lá em cima, "Descer do navio". O convés agora é de verdade
+  (a altura dele é medida no modelo): dá para andar em cima do navio.
+- Nadar: o corpo ficava em cima da água do mar (um limite antigo de 0,1 m, do lago, segurava o corpo acima da
+  água). Agora só o fundo do mar segura, e o corpo fica com a cabeça e os ombros na linha da água.
+- O casco dos navios: os materiais têm os dois lados e há um bloco escuro e fechado do fundo do navio até 2 m
+  embaixo da água, para não ficar um vazio embaixo do navio.
