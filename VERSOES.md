@@ -174,3 +174,10 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
   pôde. Eu o respeito.", sem cena.
 - A família são pessoas do Microsoft Rocketbox (MIT), com os movimentos da UAL; o choro e o abraço foram criados
   pela skill movimentos-humanos.
+
+## Não perde as coisas ao morrer, e o botão Salvar (29/12/2026)
+- Quem morre volta para o começo com a mochila, as armas, o que está vestindo e o que pegou. Os baús abertos e as
+  armas pegas não voltam. A missão do resgate continua (se a família estava com você, ela volta para a cela).
+- Menu de pausa: botão "Salvar". Guarda o jogo só neste aparelho (localStorage; nada vai para a internet): o lugar,
+  a vida, a mochila, o que está vestindo, os baús abertos, as armas pegas, as casas secretas contadas, a missão e a
+  hora do dia. Na tela do começo aparece "Continuar" quando há jogo salvo ("Começar" faz um jogo novo).

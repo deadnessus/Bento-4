@@ -3,7 +3,7 @@
 // Three.js fica guardado em vendor/ (nada de fora). Gráficos em graficos.js, mundo em mundo.js, personagem em personagem.js, texturas em texturas.js.
 import * as THREE from 'three';
 import { materialPBR } from './pbr.js';
-import { criarGraficos, NIVEIS } from './graficos.js';
+import { criarGraficos, NIVEIS, CICLO } from './graficos.js';
 import { criarMundo, solidos, malhasSolidas, lugaresCaixas } from './mundo.js';
 import { criarPersonagem } from './personagem.js';
 import { carregarModelo } from './modelo.js';
@@ -1702,25 +1702,25 @@ function reiniciarJogo() {
   for (const b of bolas) cena.remove(b.m); bolas.length = 0; // granadas que ainda não explodiram somem
   jog.pos.set(0, 0, 10); jog.vel.set(0, 0, 0); jog.topoQueda = 0;
   cam.yaw = 0; cam.pitch = -0.12;
-  for (const k of Object.keys(mochila)) delete mochila[k];
-  mochila.Paraquedas = 1; equip.costas = null;
+  // (desde 29/12/2026) quem morre NÃO perde as coisas: a mochila, as armas, o que estava vestindo e o que tinha
+  // pegado continuam com você; os baús abertos e as armas pegas também não voltam (senão daria para pegar de novo)
   if (pq.aberto) pq.fecharPano();
   arma.tipo = 'pistola'; arma.encher(); ent.gatilho = false;
   for (const it of interativos) if (it.tipo === 'caixa') { it.aberta = false; it.abrir = 0; it.dobra.rotation.x = 0; }
-  inimigo.reiniciar(); gente.reiniciar(); sortearCasaDoBau();
-  for (const a of armasNoChao) { a.pega = false; a.g.visible = true; }
+  inimigo.reiniciar(); gente.reiniciar();
 
   soldado.reiniciar();
   portas.reiniciar(); jog.porta = null;
-  jog.pegar = null; jog.tacar = null; voando.length = 0; pegos.mao.length = 0; pegos.mochila.length = 0;
-  for (const g of predio.pegaveis) { voltarAoLugar(g); g.resist = 2; } // as coisas do prédio voltam para onde estavam (inteiras)
+  jog.pegar = null; jog.tacar = null; voando.length = 0;
+  for (const g of predio.pegaveis) { if (g.onde === 'mundo') voltarAoLugar(g); g.resist = 2; } // as coisas soltas voltam para onde estavam (inteiras); as que você pegou continuam com você
   fratura.limpar();
   if (jog.carro) sairDoCarro();
   for (const c of carros) c.reiniciar(c.inicio);
   boneco.raiz.rotation.x = 0; boneco.raiz.rotation.z = 0;
-  missao.etapa = 'nada'; missao.luto = 0; resgate.reiniciar(); $('nome-jogador').hidden = true;
+  // a missão continua de onde estava (se a família estava com você, ela volta para a cela)
+  arrumarMissao(missao.etapa === 'volta' ? 'aceitou' : missao.etapa, missao.luto);
   $('aviso-morte').hidden = true;
-  mensagem('Você voltou para o começo. O jogo recomeçou!', 3500);
+  mensagem('Você voltou para o começo, com as suas coisas.', 3500);
 }
 function aterrissou(altura) {
   // apertou a cambalhota caindo (ou já estava rolando): rola ao tocar o chão e toma só metade do dano
@@ -2579,6 +2579,58 @@ function atualizarMissao(dt) {
     }
   }
 }
+// ---------------------------------------------------------------- Salvar o jogo (29/12/2026)
+// O botão "Salvar" (no menu de pausa) guarda o jogo só neste aparelho (localStorage; nada vai para a internet):
+// onde você está, a vida, a mochila, o que está vestindo, os baús abertos, as armas pegas, as casas secretas que
+// contaram, a missão do resgate e a hora do dia. Na tela do começo, "Continuar" volta para o jogo salvo.
+const SALVO = 'dead-sector-0-salvo';
+function lerSalvo() { try { const j = JSON.parse(localStorage.getItem(SALVO) || 'null'); return j && j.v === 1 ? j : null; } catch (e) { return null; } }
+function salvarJogo() {
+  const d = {
+    v: 1, pos: [jog.pos.x, jog.pos.y, jog.pos.z], yaw: cam.yaw, vida: Math.max(1, Math.round(jog.vida)),
+    mochila: { ...mochila }, costas: equip.costas || null,
+    baus: baus.map((b) => (b.aberto || !b.grupo.visible ? 1 : 0)),
+    armas: armasNoChao.map((a) => (a.pega ? 1 : 0)),
+    cabanas: cabanas.map((c) => (c.revelada ? 1 : 0)),
+    missao: { etapa: missao.etapa === 'volta' ? 'aceitou' : missao.etapa, luto: Math.round(missao.luto) },
+    hora: CICLO.t,
+  };
+  try { localStorage.setItem(SALVO, JSON.stringify(d)); mensagem('Jogo salvo!', 2500); som('clique'); $('btn-carregar').hidden = false; }
+  catch (e) { mensagem('Não deu para salvar neste aparelho.', 3000); }
+}
+function carregarJogo() {
+  const d = lerSalvo(); if (!d) { comecar(); return; }
+  comecar(); terminarAbertura();
+  for (const k of Object.keys(mochila)) delete mochila[k];
+  Object.assign(mochila, d.mochila || { Paraquedas: 1 });
+  equip.costas = d.costas || null;
+  (d.baus || []).forEach((v, i) => { const b = baus[i]; if (v && b) { b.aberto = true; b.grupo.visible = false; } });
+  (d.armas || []).forEach((v, i) => { const a = armasNoChao[i]; if (v && a) { a.pega = true; a.g.visible = false; } });
+  (d.cabanas || []).forEach((v, i) => { if (v && cabanas[i]) cabanas[i].revelada = true; });
+  if (typeof d.hora === 'number') CICLO.t = d.hora;
+  jog.pos.set(d.pos[0], d.pos[1], d.pos[2]); jog.vel.set(0, 0, 0); jog.topoQueda = jog.pos.y;
+  cam.yaw = d.yaw || 0; jog.angCorpo = cam.yaw; jog.vida = Math.min(FIS.vidaMax, d.vida || FIS.vidaMax);
+  arrumarMissao(d.missao?.etapa || 'nada', d.missao?.luto || 0);
+  montarBussola(); mao.sel = 0; mao.chave = '';
+  mensagem('Jogo carregado!', 2500);
+}
+// põe a missão do resgate numa etapa (ao carregar o jogo salvo ou ao voltar depois de morrer)
+function arrumarMissao(etapa, luto) {
+  const R = resgate;
+  R.reiniciar();
+  missao.etapa = etapa; missao.luto = luto || 0;
+  $('nome-jogador').textContent = NOME_DO_JOGADOR;
+  $('nome-jogador').hidden = !(etapa === 'luto' || etapa === 'fim');
+  if (etapa === 'luto' || etapa === 'fim') {
+    // a mãe e o filho já estão em casa, perto do pai
+    R.abrirCela(); R.mae.modo = R.filho.modo = 'casa';
+    const C = R.casaPai, F = C.frente, lx = -F[1], lz = F[0], y0 = mundo.altura(C.x, C.z);
+    R.colocar(R.mae, C.x + F[0] * 1.4 + lx * 0.9, C.z + F[1] * 1.4 + lz * 0.9, 0, y0); R.mae.olharPara(C.x, C.z); R.mae.tocar('Idle');
+    R.colocar(R.filho, C.x + F[0] * 1.4 - lx * 0.9, C.z + F[1] * 1.4 - lz * 0.9, 0, y0); R.filho.olharPara(C.x, C.z); R.filho.tocar('Idle');
+    if (etapa === 'luto') { const b = R.posBanco; R.colocar(R.pai, b.x + F[0] * 0.22, b.z + F[1] * 0.22, R.ang0, y0); R.pai.tocar('Chorar', 0); }
+  }
+  montarBussola();
+}
 function terminarAbertura() {
   if (!jog.abertura) return;
   jog.abertura = null; $('abertura').hidden = true; $('hud').hidden = false;
@@ -2665,7 +2717,10 @@ function fecharMochila() {
 }
 function sair() { estado = 'inicio'; mostrar('tela-inicio'); }
 
-$('btn-jogar').onclick = comecar;
+$('btn-jogar').onclick = comecar; // jogo novo (o jogo salvo continua guardado até você salvar de novo)
+$('btn-carregar').onclick = () => carregarJogo();
+$('btn-salvar').onclick = () => salvarJogo();
+$('btn-carregar').hidden = !lerSalvo();
 $('btn-continuar').onclick = continuar;
 $('btn-sair').onclick = sair;
 $('btn-pausar').onclick = pausar;
