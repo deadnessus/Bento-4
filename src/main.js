@@ -405,6 +405,14 @@ const casaDoPai = CASAS.map((c, i) => ({ c, i })).filter(({ c, i }) => !c.andare
 const resgate = criarResgate(cena, { altura: mundo.altura, solidos, malhasSolidas, acertaveis, acamp: praiaGuerra.acampamentos[0], casa: casaDoPai });
 for (const g of resgate.guardas) praiaGuerra.guardas.push(g);
 foraDaAgua = resgate.sobreEstrutura;
+const missao = { etapa: 'nada', luto: 0 };
+const DIA_DO_JOGO = 11 * 60;
+const NOME_DO_JOGADOR = 'Soldado Real 1324';
+const marcaMissao = {
+  get aberta() { return missao.etapa !== 'aceitou' && missao.etapa !== 'volta'; },
+  get pos() { return missao.etapa === 'aceitou' ? resgate.navio : resgate.pai.raiz.position; },
+};
+
 const gente = criarGente(cena, {
   camas: acamp.camas, caminhos: CAMINHOS, medico: acamp.medico, contadores: CONTADORES, altura: resgate.alturaExt, acertaveis, paredes: malhasSolidas,
   guardas: praiaGuerra.guardas, solidos, aoAlertar: () => { mensagem('Os guardas da praia viram você!', 2500); som('clique'); },
@@ -2401,6 +2409,175 @@ function atualizarAbertura(dt) {
   camera.position.set(jog.pos.x + Math.sin(ang) * dist, jog.pos.y + alt, jog.pos.z + Math.cos(ang) * dist);
   camera.lookAt(jog.pos.x, jog.pos.y + 0.4 + 0.8 * s, jog.pos.z);
   if (A.t >= ABERTURA.fim) terminarAbertura();
+}
+// ---------------------------------------------------------------- A missão do resgate (28/12/2026)
+// etapas: 'nada' (o pai ainda não pediu), 'aceitou' (vá ao navio), 'volta' (a mãe e o filho seguem você até a casa),
+// 'luto' (o pai senta e chora por um dia do jogo: 11 minutos) e 'fim' (ele só diz uma frase, sem cena)
+function falarComPai() {
+  const P = resgate.pai.raiz.position;
+  if (missao.etapa === 'nada') { comecarCena(cenaConvite()); return; }
+  if (missao.etapa === 'fim') { mostrarFala('Pai', 'Você fez tudo o que pôde. Eu o respeito.', P, 6); return; }
+  mostrarFala('Pai', 'Por favor... traga a minha família. Eles estão no navio de carga, no cais da praia do leste, depois das montanhas.', P, 7);
+}
+function abrirCelaDaMissao() {
+  resgate.abrirCela(); som('engatilha');
+  missao.etapa = 'volta';
+  mostrarFala('Mãe', 'Você veio nos buscar! Vamos, filho, fica perto de mim. Vamos para casa!', resgate.cela.pos, 6);
+  setTimeout(() => mensagem('Leve a mãe e o filho até a casa do pai (★ na bússola). Eles seguem você.', 4500), 2500);
+}
+// ---- as cenas (com as faixas pretas de cinema): uma lista de passos; cada passo tem quem fala, o texto, quanto
+// tempo dura, o que acontece no começo e de onde a câmera olha. "Continuar" (ou E) pula para o próximo.
+const cenaR = { passos: [], i: -1, t: 0, camPos: new THREE.Vector3(), camAlvo: new THREE.Vector3(), primeiro: true };
+function comecarCena(passos) {
+  estado = 'cena'; teclas.clear(); ent.gatilho = false;
+  jog.vel.set(0, 0, 0); jog.mirando = false;
+  $('hud').hidden = true; $('cena-resgate').hidden = false; $('cena-papel').hidden = true;
+  cenaR.passos = passos; cenaR.i = -1; cenaR.primeiro = true;
+  proximoPasso();
+}
+function proximoPasso() {
+  cenaR.i++; cenaR.t = 0;
+  const p = cenaR.passos[cenaR.i];
+  if (!p) { terminarCena(); return; }
+  if (p.inicio) p.inicio();
+  $('cena-quem').textContent = p.quem || '';
+  $('cena-texto').textContent = p.texto || '';
+  $('cena-fala').hidden = !p.texto;
+  $('cena-botoes').hidden = !p.escolha;
+  $('btn-cena-continuar').hidden = !!p.escolha;
+  if (p.texto) som('clique');
+}
+function continuarCena() { const p = cenaR.passos[cenaR.i]; if (estado === 'cena' && p && !p.escolha && cenaR.t > 0.35) proximoPasso(); }
+function escolherNaCena(sim) {
+  const p = cenaR.passos[cenaR.i]; if (estado !== 'cena' || !p || !p.escolha) return;
+  cenaR.passos = Object.assign(cenaR.passos.slice(0, cenaR.i + 1).concat(sim ? p.sim() : p.nao()), { fim: sim ? p.fimSim : p.fimNao });
+  proximoPasso();
+}
+function terminarCena() {
+  const fim = cenaR.passos.fim; cenaR.passos = []; cenaR.i = -1;
+  $('cena-resgate').hidden = true; $('hud').hidden = false;
+  estado = 'jogando';
+  cam.yaw = jog.angCorpo; // a câmera volta para trás do personagem
+  if (fim) fim();
+}
+for (const [id, f] of [['btn-cena-continuar', () => continuarCena()], ['btn-resgate-sim', () => escolherNaCena(true)], ['btn-resgate-nao', () => escolherNaCena(false)]])
+  $(id).addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); f(); });
+function atualizarCena(dt) {
+  const p = cenaR.passos[cenaR.i]; if (!p) return;
+  cenaR.t += dt;
+  if (p.cada) p.cada(cenaR.t, dt);
+  if (p.cam) {
+    const [pos, alvo] = p.cam();
+    if (cenaR.primeiro) { cenaR.camPos.copy(pos); cenaR.camAlvo.copy(alvo); cenaR.primeiro = false; }
+    const k = 1 - Math.exp(-2.5 * dt);
+    cenaR.camPos.lerp(pos, k); cenaR.camAlvo.lerp(alvo, k);
+  }
+  camera.position.copy(cenaR.camPos); camera.lookAt(cenaR.camAlvo);
+  if (p.papel) {
+    const n = Math.min(NOME_DO_JOGADOR.length, Math.floor(Math.max(0, cenaR.t - 0.8) * 7));
+    $('cena-papel').hidden = false; $('cena-papel-nome').textContent = NOME_DO_JOGADOR.slice(0, n);
+  }
+  if (!p.escolha && p.dur && cenaR.t >= p.dur) proximoPasso();
+}
+// a câmera de lado, olhando duas coisas (a e b) ao mesmo tempo
+function camLado(a, b, lado = 1, dist = 3.4, alt = 1.6) {
+  const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, my = Math.max(a.y, b.y);
+  let dx = b.x - a.x, dz = b.z - a.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
+  return [new THREE.Vector3(mx - dz * dist * lado, my + alt, mz + dx * dist * lado), new THREE.Vector3(mx, my + 1.35, mz)];
+}
+const jogadorOlhaPara = (x, z) => { jog.angCorpo = Math.atan2(x - jog.pos.x, z - jog.pos.z); };
+// a conversa do começo: o pai pede ajuda e pergunta se você aceita
+function cenaConvite() {
+  const R = resgate, P = R.pai, C = R.casaPai, F = C.frente;
+  const lugar = () => {
+    jog.pos.set(C.x + F[0] * 1.7, mundo.altura(C.x + F[0] * 1.7, C.z + F[1] * 1.7), C.z + F[1] * 1.7);
+    jogadorOlhaPara(C.x, C.z); P.olharPara(jog.pos.x, jog.pos.z);
+  };
+  const cam = () => camLado(P.raiz.position, jog.pos, 1);
+  return [
+    { inicio: () => { lugar(); P.tocar('Conversar'); }, cam, quem: 'Pai', texto: 'Olá, soldado real... por favor, me ajude. A minha família... eles... eles foram pegos pelos soldados.', dur: 7 },
+    { cam, quem: 'Pai', texto: 'Estão no navio deles, lá na praia. Vá lá e salve a minha família: o meu filho, a minha esposa e o meu outro filho... por favor. Eles estão dentro do barco.', dur: 9 },
+    { cam, quem: 'Pai', texto: 'Você aceita?', escolha: true,
+      fimSim: () => aceitouMissao(),
+      sim: () => Object.assign([
+        { inicio: () => P.tocar('Idle'), cam, quem: 'Você', texto: 'Eu aceito. Vou trazer a sua família de volta.', dur: 4 },
+        { inicio: () => P.tocar('Conversar'), cam, quem: 'Pai', texto: 'Obrigado! O navio de carga fica num cais da praia do leste, depois das montanhas. Cuidado com os guardas de azul.', dur: 7 },
+      ], {}),
+      nao: () => [
+        { inicio: () => P.tocar('Idle'), cam, quem: 'Você', texto: 'Agora eu não posso.', dur: 3 },
+        { cam, quem: 'Pai', texto: 'Eu entendo...', dur: 3 },
+      ] },
+  ];
+}
+// quando você aceita, a missão começa no fim da cena
+function aceitouMissao() {
+  missao.etapa = 'aceitou'; montarBussola();
+  mensagem('Missão: salve a família no navio (★ na bússola). Nesta missão não dá para usar o paraquedas.', 6000);
+}
+// a cena da chegada: obrigado, a metralhadora, o nome, o abraço, a pergunta sobre o outro filho, e o pai senta e chora
+function cenaChegada() {
+  const R = resgate, P = R.pai, M = R.mae, Fi = R.filho, C = R.casaPai, F = C.frente;
+  const lx = -F[1], lz = F[0]; // o lado
+  const y0 = mundo.altura(C.x, C.z);
+  const naCasa = (fr, la) => new THREE.Vector3(C.x + F[0] * fr + lx * la, y0, C.z + F[1] * fr + lz * la);
+  const camPai = () => camLado(P.raiz.position, jog.pos, 1);
+  const camFamilia = () => camLado(P.raiz.position, M.raiz.position.clone().lerp(Fi.raiz.position, 0.5), -1, 3.6, 1.4);
+  return [
+    { inicio: () => {
+      M.modo = Fi.modo = 'cena';
+      R.colocar(P, C.x, C.z, R.ang0, y0);
+      const pj = naCasa(2.6, 0); jog.pos.copy(pj); jogadorOlhaPara(C.x, C.z);
+      const pm = naCasa(1.4, 0.8), pf = naCasa(1.4, -0.8);
+      R.colocar(M, pm.x, pm.z, 0, y0); R.colocar(Fi, pf.x, pf.z, 0, y0);
+      M.olharPara(C.x, C.z); Fi.olharPara(C.x, C.z); M.tocar('Idle'); Fi.tocar('Idle');
+      P.olharPara(jog.pos.x, jog.pos.z); P.tocar('Conversar');
+    }, cam: camPai, quem: 'Pai', texto: 'Vocês voltaram! Obrigado... vou ficar muito agradecido. Nunca vou te esquecer.', dur: 6 },
+    { inicio: () => {
+      P.tocar('Escrever'); som('engatilha');
+      mochila.Metralhadora = 1; arma.encherTipo && arma.encherTipo('metralhadora');
+      $('nome-jogador').textContent = NOME_DO_JOGADOR; $('nome-jogador').hidden = false;
+    }, cam: camPai, papel: true, quem: 'Pai', texto: 'Tome esta metralhadora: ela é sua. E deixa eu escrever o seu nome aqui, para eu nunca esquecer.', dur: 7 },
+    { inicio: () => {
+      $('cena-papel').hidden = true;
+      // o abraço: o pai vira para a esposa e o filho, e eles chegam perto dele
+      const meio = M.raiz.position.clone().lerp(Fi.raiz.position, 0.5);
+      P.olharPara(meio.x, meio.z); P.tocar('Abracar');
+      const pm = naCasa(0.75, 0.3), pf = naCasa(0.75, -0.3);
+      R.colocar(M, pm.x, pm.z, 0, y0); R.colocar(Fi, pf.x, pf.z, 0, y0);
+      M.olharPara(C.x, C.z); Fi.olharPara(C.x, C.z); M.tocar('Abracar'); Fi.tocar('Idle');
+    }, cam: camFamilia, quem: '', texto: '', dur: 4 },
+    { inicio: () => { P.tocar('Idle'); P.olharPara(jog.pos.x, jog.pos.z); M.tocar('Idle'); }, cam: camPai, quem: 'Pai', texto: 'Onde... onde está o outro?', dur: 4.5 },
+    { cam: camPai, quem: 'Você', texto: 'Não estava lá... sinto muito.', dur: 4.5 },
+    { inicio: () => {
+      // ele vira de costas para o caixote e senta; depois chora
+      const b = R.posBanco; R.colocar(P, b.x + F[0] * 0.22, b.z + F[1] * 0.22, R.ang0, y0);
+      P.tocar('Sentar', 0.4);
+    }, cada: (t) => { if (t > 1.2) P.tocar('Chorar', 0.6); }, cam: camFamilia, quem: '', texto: '', dur: 5.5 },
+  ];
+}
+function atualizarMissao(dt) {
+  const R = resgate;
+  R.atualizar(dt, { jogador: jog.pos, escondido: !!(jog.carro || jog.nadando), camera });
+  if (estado !== 'jogando') return;
+  if (missao.etapa === 'volta') {
+    const P = R.pai.raiz.position, perto = (Q) => Q.raiz.visible && Q.raiz.position.distanceTo(jog.pos) < 14;
+    if (Math.hypot(jog.pos.x - P.x, jog.pos.z - P.z) < 7 && !jog.carro && !jog.nadando && jog.morto < 0 && perto(R.mae) && perto(R.filho)) {
+      const passos = cenaChegada();
+      passos.fim = () => {
+        missao.etapa = 'luto'; missao.luto = DIA_DO_JOGO; montarBussola();
+        R.mae.tocar('Idle'); R.filho.tocar('Idle'); R.mae.modo = R.filho.modo = 'casa';
+        const i = itensDaMao().indexOf('Metralhadora'); if (i >= 0) { mao.sel = i; arma.estado.pronta = 0; }
+        mensagem('Você ganhou a Metralhadora! Segure o clique para atirar seguido.', 5000);
+      };
+      comecarCena(passos);
+    }
+  } else if (missao.etapa === 'luto') {
+    missao.luto -= dt;
+    if (missao.luto <= 0) { // passou um dia: ele levanta
+      missao.etapa = 'fim';
+      R.colocar(R.pai, R.casaPai.x, R.casaPai.z, R.ang0, mundo.altura(R.casaPai.x, R.casaPai.z)); R.pai.tocar('Idle', 0.6);
+    }
+  }
 }
 function terminarAbertura() {
   if (!jog.abertura) return;

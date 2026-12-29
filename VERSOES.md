@@ -160,3 +160,17 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
   carros, nos destroços e nos móveis. Se uma coisa está no caminho (correndo atrás de você ou voltando para o lugar),
   elas andam ao longo dela para o lado que mais leva aonde querem ir, e depois tentam de novo o caminho direto. Quem
   anda pelas ruas contorna o que estiver no caminho e volta para ele. Quem cai empurrado fica encostado na parede.
+
+## A missão do resgate (28/12/2026)
+- Um pai numa casa perto da praça (E para falar): uma cena de conversa em que ele pede para você salvar a família
+  dele, presa no navio dos soldados, e pergunta se você aceita (Sim ou Não). Não: nada acontece (dá para falar de novo).
+- Sim: a ★ na bússola leva ao navio de carga, num cais da praia do leste, com escada até o convés, contêineres e
+  mais 5 guardas de azul. No convés, a casa de metal com a cela: a mãe e o filho sentados no banco. E abre a cela,
+  e eles seguem você (andando ou correndo, sem atravessar as coisas; no carro ou nadando, eles vão junto e aparecem
+  atrás de você de novo). Durante a missão não dá para usar o paraquedas.
+- Na casa do pai: uma cena com o obrigado, a metralhadora (60 balas, atira seguido), o pai escrevendo o seu nome
+  (Soldado Real 1324, que fica embaixo do nome VIDA), o abraço, "Onde... onde está o outro?", "Não estava lá...
+  sinto muito", e ele senta e chora. Ele chora por um dia do jogo (11 minutos); depois só diz "Você fez tudo o que
+  pôde. Eu o respeito.", sem cena.
+- A família são pessoas do Microsoft Rocketbox (MIT), com os movimentos da UAL; o choro e o abraço foram criados
+  pela skill movimentos-humanos.

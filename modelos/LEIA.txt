@@ -127,3 +127,13 @@ Models Pack", de Micky (https://github.com/lsk12345/free-glb-3d-destruction-mode
 - porta-avioes.glb: "Naval_Aircraft_Carrier_Hull"
 - transatlantico.glb: "Sovereign_Dreadnought_Liner"
 As peças de cada um foram juntadas por material (gltf-transform flatten, join e weld), para pesar menos.
+
+A família da missão do resgate (desde 28/12/2026), em modelos/familia/:
+- pai.glb, mae.glb e filho.glb: "Male_Adult_02", "Female_Adult_01" e "Male_Child_01" dos Microsoft Rocketbox Avatars
+  (https://github.com/microsoft/Microsoft-Rocketbox), licença MIT, Copyright (c) 2020 Microsoft (o texto da licença
+  está em rocketbox-LICENSE.txt). Convertidos de FBX para GLB (texturas em 1024, relevo em 512, JPEG), com os ossos
+  do Biped renomeados para os do Mixamo e as coxas e os ombros presos no lugar do Mixamo (o desenho não muda).
+- movimentos-pai.json, movimentos-mae.json e movimentos-filho.json: Idle_Loop, Walk_Loop, Jog_Fwd_Loop,
+  Idle_Talking_Loop, Sitting_Enter, Sitting_Idle_Loop e Interact da Universal Animation Library 1 (Quaternius, CC0),
+  adaptados a cada um pela skill movimentos-humanos. Chorar (sentado, com as mãos no rosto) e Abracar foram criados
+  com poses-chave pela mesma skill (receitas em ferramentas/receita-familia.json).

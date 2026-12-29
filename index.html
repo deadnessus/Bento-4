@@ -36,6 +36,7 @@
       <div id="mao-quadros"></div>
     </div>
     <div class="barras">
+      <div id="nome-jogador" hidden></div>
       <div class="barra-rotulo" id="rotulo-vida">VIDA</div>
       <div class="barra"><div id="barra-vida"></div></div>
     </div>
@@ -75,6 +76,15 @@
     <div class="faixa cima"></div><div class="faixa baixo"></div>
     <p id="abertura-fala"></p>
     <button id="btn-pular-abertura" type="button">Pular</button>
+  </div>
+
+  <!-- as cenas da missão do resgate: faixas pretas, quem fala e o texto, Sim/Não e o papel com o nome -->
+  <div id="cena-resgate" hidden>
+    <div class="faixa cima"></div><div class="faixa baixo"></div>
+    <div id="cena-papel" hidden><small>O nome de quem salvou a minha família:</small><span id="cena-papel-nome"></span></div>
+    <div id="cena-fala"><b id="cena-quem"></b><p id="cena-texto"></p></div>
+    <div id="cena-botoes" hidden><button id="btn-resgate-sim" type="button">Sim</button><button id="btn-resgate-nao" type="button">Não</button></div>
+    <button id="btn-cena-continuar" type="button">Continuar ▸</button>
   </div>
 
   <section id="tela-pausa" class="tela" hidden>
