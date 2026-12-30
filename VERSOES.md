@@ -260,3 +260,10 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
 - A câmera agora confere 5 raios (o do meio e os 4 cantos da lente) contra as paredes e fica 0,35 m antes delas: não vê mais através das paredes quando encosta.
 - Os guardas do porão só aparecem e só se mexem com você no porão deles; com você num porão, os de fora não são desenhados.
 - As pessoas só animam o esqueleto mais perto (até 60 a 70 m, antes 90 a 120 m).
+
+## Caixotes de verdade, câmera no porão, vento, névoa baixa e cor mais quente (30/12/2026)
+- Os caixotes do porão agora são modelos de verdade (Poly Haven, CC0): um caixote militar e um caixote de madeira de navio, em pilhas de 2.
+- No porão, a câmera nunca sai para o casco, e o porão continua desenhado enquanto você está nele (antes, com a câmera encostada no casco, o porão sumia e aparecia o lado de fora).
+- Vento: o capim, as plantas, os galhos secos e as folhas dos coqueiros balançam, em rajadas.
+- Névoa baixa: mais névoa perto do chão (vales, mar, cidade), limpando no alto das montanhas.
+- A correção de cor ficou mais quente.

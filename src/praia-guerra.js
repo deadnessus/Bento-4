@@ -66,7 +66,7 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
   // os modelos do porão (Poly Haven, CC0): o barril de óleo e a caixa de munição
   const leitorPorao = new GLTFLoader();
   const modeloPorao = (n) => new Promise((ok) => leitorPorao.load('modelos/porao/' + n + '.glb', (g) => { g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } }); ok(g.scene); }, undefined, () => ok(null)));
-  const PORAO = { barril: modeloPorao('barril'), municao: modeloPorao('caixa-municao') };
+  const PORAO = { barril: modeloPorao('barril'), municao: modeloPorao('caixa-municao'), militar: modeloPorao('caixote-militar'), madeira: modeloPorao('caixote-madeira') };
   const salaLuz = new THREE.MeshStandardMaterial({ color: 0xfff4d8, emissive: 0xfff0d0, emissiveIntensity: 2.5 });
   const caixote = new THREE.MeshStandardMaterial({ color: 0x6b5236, roughness: 0.85 });
   const navios = [];             // { x, z, r, altura(x, z) }: cada navio grande, para achar a altura em cima dele
@@ -217,11 +217,16 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
         // a carga: pilhas de caixotes, barris de óleo em grupos e caixas de munição (os barris e as caixas são modelos de verdade)
         const pilhas = [], barris = [], municoes = [];
         caixotes.forEach((c, k) => (k % 3 === 0 ? barris : k % 3 === 1 ? pilhas : municoes).push(c));
-        const iCx = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 1.4, 1.4), caixote, pilhas.length * 2);
-        pilhas.forEach(([ix, iz], k) => { const l = loc(ix, iz);
-          iCx.setMatrixAt(k * 2, m4.compose(pp.set(l.x, chao + 0.7, l.z), qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), (ix * 13 % 5) * 0.06), um));
-          iCx.setMatrixAt(k * 2 + 1, m4.compose(pp.set(l.x + 0.08, chao + 2.1, l.z - 0.06), qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.35 + (iz % 3) * 0.1), new THREE.Vector3(0.85, 0.85, 0.85)));
-          const w = meioCel(ix, iz), r = 0.72 * giro; solidos.push({ min: new THREE.Vector3(w.x - r, chao, w.z - r), max: new THREE.Vector3(w.x + r, chao + 2.7, w.z + r) }); });
+        // as pilhas: caixotes de verdade (Poly Haven, CC0), o militar e o de madeira de navio, dois um em cima do outro
+        const pilhaDe = (lista, prom, tam) => prom.then((m0) => { if (!m0) return;
+          const b0 = new THREE.Box3().setFromObject(m0), sz = b0.getSize(new THREE.Vector3()), k0 = tam / Math.max(sz.x, sz.z), cx = (b0.min.x + b0.max.x) / 2, cz = (b0.min.z + b0.max.z) / 2;
+          const alto = sz.y * k0;
+          lista.forEach(([ix, iz]) => { const l = loc(ix, iz);
+            for (let n = 0; n < 2; n++) { const g0 = new THREE.Group(), c = m0.clone(); c.scale.setScalar(k0); c.position.set(-cx * k0, -b0.min.y * k0, -cz * k0); g0.add(c);
+              g0.position.set(l.x + (n ? 0.06 : 0), chao + n * alto, l.z - (n ? 0.05 : 0)); g0.rotation.y = (ix * 13 % 5) * 0.06 + n * (0.3 + (iz % 3) * 0.1); D.add(g0); }
+            const w = meioCel(ix, iz), r = tam * 0.55 * giro; solidos.push({ min: new THREE.Vector3(w.x - r, chao, w.z - r), max: new THREE.Vector3(w.x + r, chao + alto * 2, w.z + r) }); }); });
+        pilhaDe(pilhas.filter((_, k) => k % 2 === 0), PORAO.militar, 1.3);
+        pilhaDe(pilhas.filter((_, k) => k % 2 === 1), PORAO.madeira, 1.3);
         const pegaModelo = (onde, lista, quantos, prom) => prom.then((m0) => { if (!m0) return; const b0 = new THREE.Box3().setFromObject(m0), alto = b0.max.y - b0.min.y;
           lista.forEach(([ix, iz]) => { const l = loc(ix, iz);
             for (let n = 0; n < quantos; n++) { const c = m0.clone(); const a0 = n * 2.4 + ix; c.position.set(l.x + Math.cos(a0) * (quantos > 1 ? 0.45 : 0), chao - b0.min.y, l.z + Math.sin(a0) * (quantos > 1 ? 0.45 : 0)); c.rotation.y = ix * 1.7 + n; onde.add(c); }
@@ -246,8 +251,8 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
         const iGrade = new THREE.InstancedMesh(grade0.rotateY(eixoX ? 0 : Math.PI / 2), gaiola, luzes.length);
         luzes.forEach(([ix, iz], k) => { const l = loc(ix, iz); iLuz.setMatrixAt(k, m4.compose(pp.set(l.x, teto - 0.2, l.z), qq.identity(), um)); iGrade.setMatrixAt(k, m4.compose(pp.set(l.x, teto - 0.2, l.z), qq.identity(), um)); });
         iGrade.frustumCulled = false; D.add(iGrade);
-        for (const im of [iChao, iTeto, iPar, iCol, iCx, iLuz]) { im.receiveShadow = true; im.castShadow = im !== iLuz && im !== iTeto && im !== iChao; im.frustumCulled = false; D.add(im); }
-        for (const im of [iPar, iCol, iCx]) acertaveis.push(im);
+        for (const im of [iChao, iTeto, iPar, iCol, iLuz]) { im.receiveShadow = true; im.castShadow = im !== iLuz && im !== iTeto && im !== iChao; im.frustumCulled = false; D.add(im); }
+        for (const im of [iPar, iCol]) acertaveis.push(im);
         // a escada de dentro, no pé da entrada (até o teto)
         const lp = loc(pe[0], pe[1]), escD = new THREE.Group(); escD.position.set(lp.x, chao, lp.z); D.add(escD);
         for (const sx of [-0.3, 0.3]) { const tr = new THREE.Mesh(new THREE.BoxGeometry(0.06, H, 0.06), metalEscada); tr.position.set(sx, H / 2, 0); escD.add(tr); }
@@ -388,12 +393,15 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
     return null;
   }
   let tSeta = 0;
-  function atualizar(cam) {
+  function atualizar(cam, jog = null) {
     const r = Math.hypot(cam.x, cam.z);
     grupo.visible = r > 380;
     // o porão só é desenhado com a câmera dentro dele (de fora, o casco esconde)
     let dentro = null;
-    for (const N of navios) { if (!N.D) continue; const v = Math.abs(cam.x - N.x) < N.r && Math.abs(cam.z - N.z) < N.r && cam.y < N.teto + 0.4 && cam.y > N.chao - 1 && N.porao(cam.x, cam.z); N.D.visible = v; if (v) dentro = N; }
+    // o porão aparece com você dentro dele (pelo jogador, não só pela câmera: se a câmera encosta no casco, o porão
+    // não pode sumir e mostrar o lado de fora)
+    const em = (N, p, y0) => Math.abs(p.x - N.x) < N.r && Math.abs(p.z - N.z) < N.r && y0 < N.teto + 0.4 && y0 > N.chao - 1.5 && N.porao(p.x, p.z);
+    for (const N of navios) { if (!N.D) continue; const v = em(N, cam, cam.y) || (jog && em(N, jog, jog.y + 0.5)); N.D.visible = v; if (v) dentro = N; }
     if (dentro) { luzPorao.position.set(cam.x, dentro.teto - 0.6, cam.z); luzPorao.intensity = 11; } else luzPorao.intensity = 0;
     tSeta += 1 / 60;
     for (const A of setasEscotilha) { A.seta.position.y = A.y + Math.sin(tSeta * 3) * 0.25; A.seta.rotation.y += 0.03; }

@@ -109,6 +109,14 @@ function criarCeu(comSol) {
 // ---- o dia e a noite: um dia tem 11 minutos: 5 de manhã, 1 de tarde e 5 de noite.
 // De manhã o sol nasce no leste e sobe; à tarde desce depressa até se pôr no oeste; de noite fica embaixo do
 // horizonte e a lua ilumina, fraquinha e azulada. As cores do céu, da névoa e das luzes mudam junto.
+// Névoa baixa (30/12/2026, "height fog"): além da névoa de sempre (mais forte quanto mais longe), uma névoa
+// que fica perto do chão, nos vales, no mar e na cidade, e afina subindo: o alto das montanhas fica limpo.
+// É feita nos pedaços de código que todos os materiais usam para a névoa (por isso vale para tudo de uma vez).
+THREE.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\n varying float vFogDepth;\n varying float vFogY;\n#endif';
+THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\n vFogDepth = - mvPosition.z;\n vFogY = ((mvPosition.xyz - viewMatrix[3].xyz) * mat3(viewMatrix)).y;\n#endif';
+THREE.ShaderChunk.fog_pars_fragment = THREE.ShaderChunk.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth;\n varying float vFogY;');
+THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace('gl_FragColor.rgb = mix(',
+  'float nevoaBaixa = exp( - max( vFogY - 1.0, 0.0 ) * 0.045 ) * ( 1.0 - exp( - vFogDepth * 0.0065 ) ) * 0.6;\n\tfogFactor = 1.0 - ( 1.0 - fogFactor ) * ( 1.0 - nevoaBaixa );\n\tgl_FragColor.rgb = mix(');
 export const CICLO = { manha: 300, tarde: 60, noite: 300, t: 40, parado: false };
 const C = (h) => new THREE.Color(h);
 const PALETA = {
@@ -249,7 +257,7 @@ export function criarGraficos(canvas, cena, camera) {
   // Correção de cor: exposição, contraste, saturação, temperatura (quente ou frio), sombras, meios-tons
   // e luzes separados (lift, gamma e gain), cantos escuros e um grão leve. Os números ficam em CORRECAO
   // (dá para mexer pelo console: __ermo.gfx.correcao).
-  const CORRECAO = { exposicao: 1.04, contraste: 1.1, saturacao: 0.92, vibracao: 0.18, temperatura: 0.06,
+  const CORRECAO = { exposicao: 1.04, contraste: 1.1, saturacao: 0.92, vibracao: 0.18, temperatura: 0.11,
     sombras: [0.02, 0.0, 0.045], meios: [1.0, 0.98, 0.97], luzes: [1.05, 1.0, 0.93], cantos: 0.45, grao: 0.025 };
   // cor de filme: sombras puxando para o roxo, luzes quentes, cantos escuros e um grão leve
   const filme = new ShaderPass({

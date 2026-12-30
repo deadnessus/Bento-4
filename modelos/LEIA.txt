@@ -138,3 +138,4 @@ A família da missão do resgate (desde 28/12/2026), em modelos/familia/:
   adaptados a cada um pela skill movimentos-humanos. Chorar (sentado, com as mãos no rosto) e Abracar foram criados
   com poses-chave pela mesma skill (receitas em ferramentas/receita-familia.json).
 - porao/barril.glb (Barrel_01) e porao/caixa-municao.glb (ammo_box): a carga do porão dos navios. Poly Haven, CC0.
+- porao/caixote-militar.glb (old_military_crate) e porao/caixote-madeira.glb (wooden_crate_02): os caixotes do porão. Poly Haven, CC0.

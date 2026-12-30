@@ -3,6 +3,7 @@
 // aumentados para o tamanho de coqueiros de verdade (9 a 13 m) e um pouco tortos para o lado do mar.
 // Cada parte de cada coqueiro é desenhada com instanciamento (uma vez só para todos).
 import * as THREE from 'three';
+import { balancar } from './vento.js';
 import { materialPBR } from './pbr.js';
 import { GLTFLoader } from '../vendor/three-extras.min.js';
 
@@ -42,7 +43,7 @@ export function criarPraia(cena, { altura, raioMin = 600, raioMax = 1000, quanti
         mat.roughness = o.name === 'Wood' ? 0.95 : 0.75; mat.metalness = 0;
         if (o.name === 'Wood') mat.color.set(0x6e5c48); // o tronco cinza-amarronzado dos coqueiros de verdade
         // o tronco com textura PBR (a casca de madeira, com relevo); as folhas ficam com a cor do modelo
-        const matFinal = o.name === 'Wood' ? materialPBR('madeira', { metros: 0.8, cor: 0x9a8a78, relevo: 1.4 }) : mat;
+        const matFinal = o.name === 'Wood' ? materialPBR('madeira', { metros: 0.8, cor: 0x9a8a78, relevo: 1.4 }) : balancar(mat, 0.012); // (as folhas balançam com o vento)
         const inst = new THREE.InstancedMesh(o.geometry, matFinal, meus.length);
         inst.castShadow = true; inst.receiveShadow = true;
         meus.forEach((l, k) => {

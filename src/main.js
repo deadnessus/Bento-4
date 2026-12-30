@@ -2,6 +2,7 @@
 // Controles: teclado + mouse, controle de PS4/PS5/Xbox (Gamepad API) e toque.
 // Three.js fica guardado em vendor/ (nada de fora). Gráficos em graficos.js, mundo em mundo.js, personagem em personagem.js, texturas em texturas.js.
 import * as THREE from 'three';
+import { VENTO } from './vento.js';
 import { materialPBR } from './pbr.js';
 import { criarGraficos, NIVEIS, CICLO } from './graficos.js';
 import { criarMundo, solidos, malhasSolidas, lugaresCaixas } from './mundo.js';
@@ -2107,7 +2108,9 @@ function atualizarCamera(dt) {
     const chaoP = praiaGuerra.chaoDentro(jog.pos.x, jog.pos.z, jog.pos.y + 0.5);
     if (chaoP !== null) {
       const tetoP = chaoP + 4.6;
-      if (praiaGuerra.chaoDentro(alvo.x, alvo.z, jog.pos.y + 0.5) === null) alvo.lerp(pivo, 0.85); // (fora do porão: bem perto do jogador)
+      // (fora do porão, no casco: a câmera vem para perto do jogador até ficar dentro do porão)
+      for (let k = 0; k < 10 && praiaGuerra.chaoDentro(alvo.x, alvo.z, jog.pos.y + 0.5) === null; k++) alvo.lerp(pivo, 0.25);
+      if (praiaGuerra.chaoDentro(alvo.x, alvo.z, jog.pos.y + 0.5) === null) alvo.copy(pivo);
       alvo.y = Math.max(chaoP + 0.35, Math.min(tetoP - 0.35, alvo.y));
     }
     camera.position.copy(alvo);
@@ -2976,7 +2979,7 @@ function quadro(agora) {
   if (jog.carro && arma.comprida && !jog.mirando && arma.estado.pronta <= 0) arma.visivel = false;
   arma.tipo = ARMA_DE[naMao()] || 'pistola';
   if ((ent.gatilho || ent.gatilhoPad) && armaNaMao() && arma.automatica) atirar(); // as automáticas (Re Gun, submetralhadora) atiram seguido enquanto o gatilho está apertado
-  praiaGuerra.atualizar(camera.position);
+  praiaGuerra.atualizar(camera.position, jog.pos);
   gente.atualizar(dt, { jogador: jog.pos, camera, velJogador: jog.carro ? 0 : Math.hypot(jog.vel.x, jog.vel.z), jogadorVivo: jog.morto < 0 && estado === 'jogando',
     jogadorNaPraia: praiaGuerra.naPraia(jog.pos.x, jog.pos.z), jogadorDentro: praiaGuerra.dentroDe(jog.pos.x, jog.pos.y + 0.5, jog.pos.z), jogadorAgachado: !!(jog.agachado || (jog.deslize && jog.deslize.sai < 0.15)) && !jog.carro });
   atualizarFala(dt);
@@ -3015,6 +3018,7 @@ function quadro(agora) {
   const cf = window.__ermo && window.__ermo.camFixa; // só para testes: câmera parada num ponto
   if (cf) { camera.position.set(...cf.pos); camera.lookAt(...cf.alvo); boneco.raiz.visible = true; }
   gfx.moverCeu(camera.position);
+  VENTO.tempo.value = agora; // (o capim, as plantas e as folhas balançam)
   particulas.atualizar(agora, camera.position, gfx.renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)));
   if (agora > proximaMedida) {
     proximaMedida = agora + 180;

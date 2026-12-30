@@ -15,6 +15,7 @@
 // Modelos de verdade do Poly Haven (CC0; os créditos estão em modelos/LEIA.txt), reduzidos para repetir
 // aos milhares, e os modelos das coisas do prédio. Até eles chegarem, nada aparece.
 import * as THREE from 'three';
+import { balancar } from './vento.js';
 import { materialPBR } from './pbr.js';
 import { mapasCapim } from './mapas.js';
 import { GLTFLoader, mergeGeometries } from '../vendor/three-extras.min.js';
@@ -162,7 +163,9 @@ export function criarEspalhados(cena, { livre, altura, solidos, malhasSolidas, a
     }
     // capim: mapa alfa (recorta as folhas) e mapa de cor (base escura, ponta clara), desenhados pelo jogo
     const mc = mapasCapim();
-    F.capim = formaSimples(geoCapim(), new THREE.MeshStandardMaterial({ map: mc.cor, alphaMap: mc.alfa, alphaTest: 0.5, roughness: 1, metalness: 0, side: THREE.DoubleSide }));
+    F.capim = formaSimples(geoCapim(), balancar(new THREE.MeshStandardMaterial({ map: mc.cor, alphaMap: mc.alfa, alphaTest: 0.5, roughness: 1, metalness: 0, side: THREE.DoubleSide }), 0.16));
+    // as plantas e os galhos secos também balançam (um material próprio, para não balançar o que divide o material)
+    for (const f of [...F.suculentas, ...F.galhosSecos]) for (const pt of f.partes || []) pt.mat = balancar(pt.mat.clone(), F.galhosSecos.includes(f) ? 0.05 : 0.09);
     F.tabua = formaSimples(new THREE.BoxGeometry(1.7, 0.045, 0.2), materialPBR('tabuas', { metros: 1.2 }));
     // o concreto quebrado usa o material do entulho do prédio ("Rubble", já carregado e aprovado)
     // cópia do material (as mesmas imagens, sem carregar de novo), sem as cores por vértice que o prédio usa
