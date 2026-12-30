@@ -393,7 +393,8 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
           else { P.tipo = 'solto'; P.tocar('Idle'); }
           continue;
         }
-        if (d > 13) { // longe: corre até você
+        const alcanceTiro = P.tipo === 'guarda' ? (P.vendo === false ? 8 : 30) : 13; // (os guardas atiram de mais longe, quando veem você)
+        if (d > alcanceTiro) { // longe: corre até você
           P.tocar('Run'); const v = 3.6 * dt;
           if (!andar(P, dx / d, dz / d, v, P.tipo === 'guarda' ? naAreia : undefined)) P.tocar('PistolaMirar', 0.2); // os guardas não saem da areia
           if (P.arma) P.arma.g.visible = false;
@@ -435,10 +436,28 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
             andar(P, dx / d, dz / d, v);
             let da = Math.atan2(dx, dz) - P.raiz.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); P.raiz.rotation.y += da * Math.min(1, dt * 5);
           }
-        } else { // parado no lugar, olhando devagar para um lado e para o outro
-          P.fase += dt * 0.35;
-          const alvo = P.angBase + Math.sin(P.fase) * 0.7;
-          let da = alvo - P.raiz.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); P.raiz.rotation.y += da * Math.min(1, dt * 2);
+        } else {
+          // ronda (pedido do dono, 30/12/2026: "os guardas não se movimentam"): anda devagar entre o lugar dele e um
+          // ponto a uns 8 m, para um pouco em cada ponta olhando em volta, e volta
+          if (!P.ronda) {
+            const fx = P.rondaDir ? P.rondaDir.x : Math.cos(P.angBase), fz = P.rondaDir ? P.rondaDir.z : -Math.sin(P.angBase), L = P.rondaDist || 8;
+            P.ronda = { x: P.casa.x + fx * L, z: P.casa.z + fz * L, ida: Math.random() < 0.5, pausa: Math.random() * 4 };
+          }
+          const R = P.ronda;
+          if (R.pausa > 0) { // parado, olhando devagar para um lado e para o outro
+            R.pausa -= dt; P.tocar('Idle');
+            P.fase += dt * 0.35;
+            const alvo = P.angBase + Math.sin(P.fase) * 0.7;
+            let da = alvo - P.raiz.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); P.raiz.rotation.y += da * Math.min(1, dt * 2);
+          } else {
+            const tx = R.ida ? R.x : P.casa.x, tz = R.ida ? R.z : P.casa.z, dx = tx - px, dz = tz - pz, d = Math.hypot(dx, dz);
+            if (d < 0.4) { R.ida = !R.ida; R.pausa = 3 + Math.random() * 4; P.tocar('Idle'); }
+            else {
+              P.tocar('Walk');
+              if (!andar(P, dx / d, dz / d, Math.min(d, 1.3 * dt), P.navio == null ? naAreia : undefined)) { R.ida = !R.ida; R.pausa = 2; }
+              let da = Math.atan2(dx, dz) - P.raiz.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); P.raiz.rotation.y += da * Math.min(1, dt * 5);
+            }
+          }
         }
         P.x = P.raiz.position.x; P.z = P.raiz.position.z;
         // vigia: você na praia, perto e à vista. Em pé, ele vê de longe (75 m) para todo lado; agachado, só bem

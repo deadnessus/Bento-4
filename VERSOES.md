@@ -221,3 +221,13 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
 - Cada navio grande da praia (o porta-aviões e o navio de aço, nos 6 acampamentos) tem 3 guardas de roupa azul no
   convés, em volta da escada, olhando para a praia: 36 ao todo. São os mesmos guardas da praia: se veem você, todos
   do acampamento entram em combate; agachado, eles só veem de perto e de frente. Eles não descem do navio.
+
+## A parte de dentro dos navios, nada atravessa, e os guardas andam e atacam (30/12/2026)
+- A batida dos navios grandes agora segue o formato deles: uma grade de 2,5 m com a altura do navio em cada ponto
+  (medida por cima, no próprio modelo, em modelos/navios/<nome>-conves.json). O convés, a ilha do porta-aviões, as
+  chaminés e as cabines do navio de aço seguram o corpo; antes, a ilha e as cabines eram atravessadas.
+- O porta-aviões tem uma parte de dentro: uma sala de carga embaixo do convés, com luzes no teto, canos, caixotes e
+  tambores. "Entrar no navio" na escotilha do convés (perto da escada) leva para dentro; "Subir para o convés", no
+  pé da escada de dentro, traz de volta. As paredes e os caixotes não deixam passar.
+- Os guardas da praia e dos navios fazem ronda (andam devagar uns 8 m para um lado e voltam, parando nas pontas) e,
+  em combate, atiram de até 30 m quando veem você (antes, só a 13 m).

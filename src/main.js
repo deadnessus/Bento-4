@@ -586,6 +586,17 @@ praiaGuerra.aoTerEscada = (e) => {
   interativos.push({ tipo: 'escada', pos: new THREE.Vector3(e.x + e.nx * 0.6, e.y0 + 1, e.z + e.nz * 0.6), texto: () => 'Subir no navio', agir: () => pegarEscada(e, 'baixo') });
   interativos.push({ tipo: 'escada', pos: new THREE.Vector3(e.x - e.nx * 0.5, e.y1 + 1, e.z - e.nz * 0.5), texto: () => 'Descer do navio', agir: () => pegarEscada(e, 'cima') });
 };
+// a parte de dentro dos navios: "Entrar no navio" na escotilha do convés leva para a sala de carga embaixo dele, e
+// "Subir para o convés" no pé da escada de dentro traz de volta
+function passarPelaEscotilha(para, ang, texto) {
+  jog.pos.set(para.x, para.y, para.z); jog.vel.set(0, 0, 0); jog.topoQueda = para.y; jog.noChao = true;
+  cam.yaw = ang + Math.PI; jog.angCorpo = ang;
+  som('clique'); mensagem(texto, 1800);
+}
+praiaGuerra.aoTerSala = (S) => {
+  interativos.push({ tipo: 'escada', pos: S.escotilha.clone(), texto: () => 'Entrar no navio', agir: () => passarPelaEscotilha(S.dentro, S.ang, 'Dentro do navio') });
+  interativos.push({ tipo: 'escada', pos: S.pe.clone().setY(S.pe.y + 1), texto: () => 'Subir para o convés', agir: () => passarPelaEscotilha(S.fora, S.ang, 'No convés') });
+};
 // os guardas dos navios: quando o navio carrega, cada um vai para o lugar dele no convés (os navios e os soldados
 // carregam cada um no seu tempo: o que chegar por último arruma)
 const lugaresNavio = {};
@@ -594,7 +605,7 @@ function arrumarGuardasNavio() {
   for (const P of gente.pessoas) {
     if (P.navio == null || P.noLugar || !lugaresNavio[P.navio]) continue;
     const ls = lugaresNavio[P.navio], k = pos[P.navio] = (pos[P.navio] ?? -1) + 1, L = ls[k % ls.length];
-    P.casa = { x: L.x, z: L.z }; P.x = L.x; P.z = L.z; P.angBase = L.ang; P.noLugar = true;
+    P.casa = { x: L.x, z: L.z }; P.x = L.x; P.z = L.z; P.angBase = L.ang; P.noLugar = true; P.rondaDir = L.ronda; P.rondaDist = L.rondaDist; P.ronda = null;
     P.raiz.position.set(L.x, L.y, L.z); P.raiz.rotation.y = L.ang; P.raiz.visible = true;
   }
 }
