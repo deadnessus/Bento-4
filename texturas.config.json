@@ -196,6 +196,24 @@
       "js": "setTimeout(() => { window.__ermo.camFixa = { pos: [-4.2, 1.5, 4.2], alvo: [-6, 0.8, 3] }; }, 2500)",
       "esperar": 8000,
       "descricao": "carros: banco de tecido e peças escuras de metal (\"Metal Plate\"); a pintura, o vidro e as luzes continuam lisos"
+    },
+    {
+      "nome": "porao-porta-avioes",
+      "js": "setTimeout(() => { document.querySelector('#btn-pular-abertura').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); const E = window.__ermo; const t = setInterval(() => { const S = E.praiaGuerra.salas.find((s) => s.navio === 0); if (!S) return; clearInterval(t); setInterval(() => { E.jog.vida = 100; }, 50); E.interativos.filter((i) => i.texto && i.texto() === 'Entrar no navio').sort((a, b) => a.pos.distanceTo(S.escotilha) - b.pos.distanceTo(S.escotilha))[0].agir();  }, 500); }, 2500)",
+      "esperar": 25000,
+      "descricao": "porão do porta-aviões: chão de chapa xadrez, paredes de chapa enferrujada, teto de chapa rebitada (Poly Haven, CC0), vigas, barris, caixotes e luzes"
+    },
+    {
+      "nome": "porao-navio-aco",
+      "js": "setTimeout(() => { document.querySelector('#btn-pular-abertura').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); const E = window.__ermo; const t = setInterval(() => { const S = E.praiaGuerra.salas.find((s) => s.navio === 1); if (!S) return; clearInterval(t); setInterval(() => { E.jog.vida = 100; }, 50); E.interativos.filter((i) => i.texto && i.texto() === 'Entrar no navio').sort((a, b) => a.pos.distanceTo(S.escotilha) - b.pos.distanceTo(S.escotilha))[0].agir(); E.cam.yaw += Math.PI / 2; }, 500); }, 2500)",
+      "esperar": 25000,
+      "descricao": "porão do navio de aço, olhando para a parede: chapa enferrujada de perto, luzes, sem sol entrando"
+    },
+    {
+      "nome": "montanhas-erosao",
+      "js": "setTimeout(() => { document.querySelector('#btn-pular-abertura').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); const E = window.__ermo; E.jog.pos.set(330, E.mundo.altura(330, 200) + 0.1, 200); E.camFixa = { pos: [340, 40, 215], alvo: [520, 60, 330] }; }, 2500)",
+      "esperar": 12000,
+      "descricao": "montanhas com a erosão da chuva: rocha Cliff Side nas encostas (posta pelos 3 lados), ravinas, névoa baixa"
     }
   ]
 }

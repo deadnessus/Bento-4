@@ -275,3 +275,5 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
 - Erosão pela água nas montanhas: 60 mil gotas de chuva cavam sulcos e ravinas (src/erosao.js). Não vale na cidade, nas casas secretas, na passagem do leste nem na praia.
 - Sol baixo: no máximo uns 30 graus, com sombras compridas o dia todo.
 - Perspectiva aérea: o que está longe perde cor e fica azulado e mais claro.
+- Conferido em fotos (antes e depois) e corrigido: o casco escondido deixava o sol entrar e clarear as paredes do porão; agora o teto e as paredes do porão fazem sombra.
+- Ao usar a escotilha, a câmera vai junto na hora (antes ela atravessava o casco por um instante).

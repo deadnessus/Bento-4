@@ -251,7 +251,9 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
         const iGrade = new THREE.InstancedMesh(grade0.rotateY(eixoX ? 0 : Math.PI / 2), gaiola, luzes.length);
         luzes.forEach(([ix, iz], k) => { const l = loc(ix, iz); iLuz.setMatrixAt(k, m4.compose(pp.set(l.x, teto - 0.2, l.z), qq.identity(), um)); iGrade.setMatrixAt(k, m4.compose(pp.set(l.x, teto - 0.2, l.z), qq.identity(), um)); });
         iGrade.frustumCulled = false; D.add(iGrade);
-        for (const im of [iChao, iTeto, iPar, iCol, iLuz]) { im.receiveShadow = true; im.castShadow = im !== iLuz && im !== iTeto && im !== iChao; im.frustumCulled = false; D.add(im); }
+        // (o teto faz sombra: com você no porão o casco não é desenhado, e sem ela o sol entrava e clareava as paredes)
+        for (const im of [iChao, iTeto, iPar, iCol, iLuz]) { im.receiveShadow = true; im.castShadow = im !== iLuz && im !== iChao; im.frustumCulled = false; D.add(im); }
+        for (const im of [iTeto, iPar]) im.layers.enable(3); // (a sombra de longe do sol só desenha a camada 3)
         for (const im of [iPar, iCol]) acertaveis.push(im);
         // a escada de dentro, no pé da entrada (até o teto)
         const lp = loc(pe[0], pe[1]), escD = new THREE.Group(); escD.position.set(lp.x, chao, lp.z); D.add(escD);

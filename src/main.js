@@ -593,6 +593,7 @@ praiaGuerra.aoTerEscada = (e) => {
 function passarPelaEscotilha(para, ang, texto) {
   jog.pos.set(para.x, para.y, para.z); jog.vel.set(0, 0, 0); jog.topoQueda = para.y; jog.noChao = true;
   cam.yaw = ang + Math.PI; jog.angCorpo = ang;
+  cam.pivo = null; // a câmera vai junto na hora (antes ela atravessava o casco até chegar em você)
   som('clique'); mensagem(texto, 1800);
 }
 let salaDaMissao = null;
