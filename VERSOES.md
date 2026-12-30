@@ -251,3 +251,7 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
 - Vigas em I no lugar das colunas, barris de óleo e caixas de munição de verdade (Poly Haven, CC0), pilhas de caixotes, canos no teto e luzes com grade.
 - A câmera também para nas coisas baixas (caixotes, barris).
 - Quando você entra no porão, os guardas de fora desistem na hora: só os de dentro atacam lá dentro.
+
+## Mais guardas nos navios (30/12/2026)
+- Cada navio grande agora tem 13 guardas: 4 no convés e 9 no porão (antes eram 3 e 4).
+- A lâmpada que acompanha você no porão ficou mais fraca e mais curta, para as paredes perto não ficarem brancas.

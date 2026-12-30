@@ -56,7 +56,7 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
   // o porão (30/12/2026, "o mais realista possível"): chapas de aço fotografadas de verdade (Poly Haven, CC0), com
   // relevo, aspereza e brilho de metal: o piso de chapa, as paredes de aço enferrujado e o teto de chapa rebitada.
   // Um brilho fraco próprio (a luz das lâmpadas rebatendo) para nada ficar preto
-  const salaParede2 = materialPBR('chapa-parede', { metros: 2.5, cor: 0xc8cfc8, metal: true, emissive: 0x2a2e2c, emissiveIntensity: 0.5 });
+  const salaParede2 = materialPBR('chapa-parede', { metros: 2.5, cor: 0xc8cfc8, metal: true, emissive: 0x3a403c, emissiveIntensity: 0.55 });
   const salaTeto = materialPBR('chapa-teto', { metros: 2, cor: 0xb8bcbc, metal: true, emissive: 0x222624, emissiveIntensity: 0.5 });
   const salaChao = materialPBR('chapa-piso', { metros: 1.5, metal: true, emissive: 0x1c2022, emissiveIntensity: 0.5 });
   const viga = materialPBR('chapa-parede', { metros: 1.5, cor: 0x9aa39c, metal: true, emissive: 0x222624, emissiveIntensity: 0.4 });
@@ -75,7 +75,7 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
   let aoTerSala = () => {};
   function modelo(nome, { x, z, ang, escala, acamp }) {
     const id = nNavios++;
-    for (let k = 0; k < 7; k++) guardasNavio.push({ x, z, ang: ang + k * 2, acamp, navio: id, dentro: k >= 3 });
+    for (let k = 0; k < 13; k++) guardasNavio.push({ x, z, ang: ang + k * 2, acamp, navio: id, dentro: k >= 4 }); // 4 no convés e 9 no porão
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ang; g.scale.setScalar(escala); grupo.add(g);
     if (!modelos[nome]) modelos[nome] = new GLTFLoader().loadAsync('modelos/navios/' + nome + '.glb').then((gl) => {
       gl.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; for (const m of [].concat(o.material)) {
@@ -270,7 +270,7 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
 
       // ---- os lugares dos guardas: 3 no convés, perto da escada, e 4 no porão, espalhados
       const lugares = [];
-      for (const [da, dl] of [[-2, -2], [2, -2], [0, -4]]) {
+      for (const [da, dl] of [[-2, -2], [2, -2], [0, -4], [-5, -3]]) {
         const a0 = aEsc + da, l0 = lBorda - passoL * Math.abs(dl);
         const hc = cel(a0, l0); if (hc === null) continue;
         const c = eixoX ? meioCel(a0, l0) : meioCel(l0, a0);
@@ -281,7 +281,7 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
       const lugaresDentro = [];
       if (N.livres && N.livres.length) {
         const L0 = N.livres;
-        for (let k = 0; k < 4; k++) { const w = L0[Math.floor((k + 0.5) / 4 * L0.length)];
+        for (let k = 0; k < 9; k++) { const w = L0[Math.floor((k + 0.5) / 9 * L0.length)];
           lugaresDentro.push({ x: w.x, z: w.z, y: chao, chaoY: chao, ang: Math.atan2(ao.x, ao.z) + k * 1.6, ronda: { x: ao.x * (k % 2 ? 1 : -1), z: ao.z * (k % 2 ? 1 : -1) }, rondaDist: 6 }); }
       }
       prontos.push({ id, lugares, lugaresDentro }); aoNavioPronto(id, lugares, lugaresDentro);
@@ -376,7 +376,7 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
   // de longe (atrás das montanhas), a praia não é desenhada
   // a luz do porão: uma lâmpada que acompanha a câmera dentro do navio (fica sempre na cena, apagada lá fora, para
   // não mudar o número de luzes, o que faria a placa de vídeo refazer os materiais)
-  const luzPorao = new THREE.PointLight(0xfff0d8, 0, 34, 1.1); cena.add(luzPorao);
+  const luzPorao = new THREE.PointLight(0xfff0d8, 0, 22, 1.6); cena.add(luzPorao);
   /** Em que navio (id) o ponto está, dentro do porão? null se não está em nenhum. */
   function dentroDe(x, y, z) {
     for (const N of navios) if (N.D && Math.abs(x - N.x) < N.r && Math.abs(z - N.z) < N.r && y < N.teto + 0.3 && y > N.chao - 1.5 && N.porao(x, z)) return N.id;
@@ -394,7 +394,7 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
     // o porão só é desenhado com a câmera dentro dele (de fora, o casco esconde)
     let dentro = null;
     for (const N of navios) { if (!N.D) continue; const v = Math.abs(cam.x - N.x) < N.r && Math.abs(cam.z - N.z) < N.r && cam.y < N.teto + 0.4 && cam.y > N.chao - 1 && N.porao(cam.x, cam.z); N.D.visible = v; if (v) dentro = N; }
-    if (dentro) { luzPorao.position.set(cam.x, dentro.teto - 0.6, cam.z); luzPorao.intensity = 26; } else luzPorao.intensity = 0;
+    if (dentro) { luzPorao.position.set(cam.x, dentro.teto - 0.6, cam.z); luzPorao.intensity = 11; } else luzPorao.intensity = 0;
     tSeta += 1 / 60;
     for (const A of setasEscotilha) { A.seta.position.y = A.y + Math.sin(tSeta * 3) * 0.25; A.seta.rotation.y += 0.03; }
   }
