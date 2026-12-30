@@ -99,7 +99,7 @@ function novaPessoa(B) {
  * Põe as pessoas: camas (lugar e ângulo de cada cama, com a altura do colchão), caminhos (listas de pontos, cada
  * pessoa anda pelo seu) e o médico (lugar e ângulo). Devolve { atualizar, medico }.
  */
-export function criarGente(cena, { camas = [], caminhos = [], medico = null, contadores = [], guardas = [], aoAlertar = () => {}, solidos = [], altura, acertaveis = null, atirarNoJogador = () => {}, aoEmpurrar = () => {}, paredes = [] }) {
+export function criarGente(cena, { camas = [], caminhos = [], medico = null, contadores = [], guardas = [], aoAlertar = () => {}, solidos = [], altura, acertaveis = null, atirarNoJogador = () => {}, aoEmpurrar = () => {}, paredes = [], noNavio = null }) {
   const pessoas = [];
   const med = { pos: medico ? new THREE.Vector3(medico.x, 0, medico.z) : null, pronto: false, falando: 0 };
   carregarSoldados().then((B) => {
@@ -147,7 +147,7 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
       const p = novaPessoa(B); pintarAzul(p.corpo);
       p.tocar('Idle', 0); p.mixer.update(Math.random() * 2);
       p.raiz.position.set(g.x, altura(g.x, g.z), g.z); p.raiz.rotation.y = g.ang;
-      cena.add(p.raiz); pessoas.push({ ...p, tipo: 'guarda', x: g.x, z: g.z, angBase: g.ang, casa: { x: g.x, z: g.z }, acamp: g.acamp, navio: g.navio, fase: Math.random() * 6, tVer: Math.random() * 0.3, perdido: 0 });
+      cena.add(p.raiz); pessoas.push({ ...p, tipo: 'guarda', x: g.x, z: g.z, angBase: g.ang, casa: { x: g.x, z: g.z }, acamp: g.acamp, navio: g.navio, dentroNavio: !!g.dentro, fase: Math.random() * 6, tVer: Math.random() * 0.3, perdido: 0 });
       if (g.navio != null) p.raiz.visible = false; // (o guarda do navio aparece quando o navio carrega)
     }
     for (const P of pessoas) {
@@ -201,8 +201,10 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
   }
   // dá para ver de A até B? (as dunas e o relevo no meio, e as paredes, tapam a vista)
   const VER = new THREE.Raycaster();
-  function linhaLivre(ax, ay, az, bx, by, bz) {
-    for (let k = 1; k < 10; k++) { const t = k / 10, x = ax + (bx - ax) * t, z = az + (bz - az) * t; if (altura(x, z) > ay + (by - ay) * t - 0.05) return false; }
+  // a altura do chão de uma pessoa: a dos guardas do porão de um navio é o chão do porão
+  const altP = (P, x, z) => (P.chaoY != null ? P.chaoY : altura(x, z));
+  function linhaLivre(ax, ay, az, bx, by, bz, semChao = false) {
+    if (!semChao) for (let k = 1; k < 10; k++) { const t = k / 10, x = ax + (bx - ax) * t, z = az + (bz - az) * t; if (altura(x, z) > ay + (by - ay) * t - 0.05) return false; }
     const d = Math.hypot(bx - ax, by - ay, bz - az);
     VER.set(OLHO.set(ax, ay, az), PARA.set(bx - ax, by - ay, bz - az).normalize()); VER.far = d - 0.6;
     return paredes.length === 0 || VER.intersectObjects(paredes, false).length === 0;
@@ -213,7 +215,7 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
     P.x = P.raiz.position.x + Math.cos(a) * 1.0; P.z = P.raiz.position.z - Math.sin(a) * 1.0;
     P.tipo = 'solto'; P.pivo.position.set(0, 0, 0); P.pivo.rotation.set(0, 0, 0);
     P.alvo.scale.set(1, 1, 1); P.alvo.position.y = 0.9;
-    P.raiz.position.set(P.x, altura(P.x, P.z), P.z);
+    P.raiz.position.set(P.x, altP(P, P.x, P.z), P.z);
     P.estado = 'caido'; P.tCaido = 1.6; P.levantou = true; P.tocar('Levantar', 0.1);
   }
   // cair de costas (empurrão ou choque); depois de um tempo, levanta
@@ -259,7 +261,7 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
         P.pivo.position.copy(P.cama.pivoPos); P.pivo.rotation.y = P.cama.giro; P.alvo.scale.set(1, 0.3, 3.6); P.alvo.position.y = 0.55;
         P.tocar('Dormir', 0.1);
       } else if (P.tipoInicial === 'guarda') {
-        P.tipo = 'guarda'; P.x = P.casa.x; P.z = P.casa.z; P.perdido = 0; P.raiz.position.set(P.x, altura(P.x, P.z), P.z); P.raiz.rotation.y = P.angBase; P.tocar('Idle');
+        P.tipo = 'guarda'; P.x = P.casa.x; P.z = P.casa.z; P.perdido = 0; P.raiz.position.set(P.x, altP(P, P.x, P.z), P.z); P.raiz.rotation.y = P.angBase; P.tocar('Idle');
       } else if (P.tipoInicial === 'medico') {
         P.tipo = 'medico'; P.x = P.casa.x; P.z = P.casa.z; P.raiz.position.set(P.x, altura(P.x, P.z), P.z); P.raiz.rotation.y = P.angBase; P.tocar('Idle');
       } else { P.tipo = 'anda'; P.tocar('Walk'); }
@@ -276,6 +278,9 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
   const longe = (P, cam) => Math.hypot(P.x - cam.x, P.z - cam.z);
   const OLHO = new THREE.Vector3(), MAO = new THREE.Vector3(), PARA = new THREE.Vector3();
   const naAreia = (x, z) => { const h = altura(x, z); return h > 0.2 && h < 7.5; };
+  // até onde cada guarda anda: os da praia, só na areia; os do convés, só em cima do navio; os do porão, só lá dentro (as paredes seguram)
+  const naoSaiDoNavio = (x, z) => (noNavio ? noNavio(x, z) : true);
+  const filtroGuarda = (P) => (P.navio == null ? naAreia : P.chaoY != null ? undefined : naoSaiDoNavio);
   // ---- as pessoas não atravessam as coisas (28/12/2026): as mesmas caixas de batida do jogador. Cada pessoa guarda
   // a lista das caixas perto dela (refeita quando ela anda 3 m, a cada meio segundo ou quando a lista muda).
   const RAIO = 0.3;
@@ -288,7 +293,7 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
   }
   // tira a pessoa de dentro das caixas; devolve a direção em que ela foi empurrada (ou null)
   function soltar(P, pos) {
-    const y = altura(pos.x, pos.z); let bateu = null;
+    const y = altP(P, pos.x, pos.z); let bateu = null;
     for (const b of caixasPerto(P, pos.x, pos.z)) {
       if (b.max.y <= y + 0.4 || b.min.y >= y + 1.7) continue; // degrau baixo ou coisa acima da cabeça
       const cx = Math.max(b.min.x, Math.min(pos.x, b.max.x)), cz = Math.max(b.min.z, Math.min(pos.z, b.max.z));
@@ -324,10 +329,12 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
       P.contorno = { x: tx, z: tz, t: 1.3, vel: v };
     }
     if (!podeIr(PASSO.x, PASSO.z)) return false;
-    r.x = PASSO.x; r.z = PASSO.z; r.y = altura(r.x, r.z);
+    r.x = PASSO.x; r.z = PASSO.z; r.y = altP(P, r.x, r.z);
     return true;
   }
-  function atualizar(dt, { jogador, camera, velJogador = 0, jogadorVivo = true, jogadorNaPraia = false, jogadorAgachado = false }) {
+  function atualizar(dt, { jogador, camera, velJogador = 0, jogadorVivo = true, jogadorNaPraia = false, jogadorAgachado = false, jogadorDentro = null }) {
+    // quem pode ver você: dentro do porão de um navio, só os guardas desse porão; fora, só os de fora
+    const podeVer = (P) => (jogadorDentro === null ? P.chaoY == null : P.chaoY != null && P.navio === jogadorDentro);
     for (let i = rastros.length - 1; i >= 0; i--) { const r = rastros[i]; r.t -= dt; r.l.material.opacity = Math.max(0, r.t / 0.08); if (r.t <= 0) { cena.remove(r.l); r.l.geometry.dispose(); rastros.splice(i, 1); } }
     for (let i = faiscas.length - 1; i >= 0; i--) { const r = faiscas[i]; r.t -= dt; if (r.t <= 0) { cena.remove(r.l); r.l.geometry.dispose(); faiscas.splice(i, 1); } }
     for (const P of pessoas) {
@@ -349,7 +356,7 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
           const k = Math.min(dt, P.empurrao.t); P.empurrao.t -= dt;
           P.raiz.position.x += P.empurrao.x * k; P.raiz.position.z += P.empurrao.z * k;
           soltar(P, P.raiz.position); // cai encostada na parede, não dentro dela
-          P.raiz.position.y = altura(P.raiz.position.x, P.raiz.position.z);
+          P.raiz.position.y = altP(P, P.raiz.position.x, P.raiz.position.z);
         }
         if (P.choque > 0) { // o choque: o corpo treme e solta faíscas
           P.choque -= dt;
@@ -381,8 +388,8 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
         if (P.tipo === 'guarda') {
           // o guarda perde você: se você sai da praia, ou se fica agachado onde ele não vê, por uns segundos
           P.tVer -= dt;
-          if (P.tVer <= 0) { P.tVer = 0.3; P.vendo = linhaLivre(px, P.raiz.position.y + 1.6, pz, jogador.x, jogador.y + (jogadorAgachado ? 0.8 : 1.4), jogador.z); }
-          const some = !jogadorNaPraia || (jogadorAgachado && (!P.vendo || d > 30));
+          if (P.tVer <= 0) { P.tVer = 0.3; P.vendo = podeVer(P) && linhaLivre(px, P.raiz.position.y + 1.6, pz, jogador.x, jogador.y + (jogadorAgachado ? 0.8 : 1.4), jogador.z, P.chaoY != null); }
+          const some = (!jogadorNaPraia && jogadorDentro === null) || !podeVer(P) || (jogadorAgachado && (!P.vendo || d > 30));
           P.perdido = some ? P.perdido + dt : 0;
           if (P.perdido > 4 || !jogadorVivo) { P.estado = 'volta'; P.perdido = 0; if (P.arma) P.arma.g.visible = false; continue; }
         }
@@ -396,7 +403,7 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
         const alcanceTiro = P.tipo === 'guarda' ? (P.vendo === false ? 8 : 30) : 13; // (os guardas atiram de mais longe, quando veem você)
         if (d > alcanceTiro) { // longe: corre até você
           P.tocar('Run'); const v = 3.6 * dt;
-          if (!andar(P, dx / d, dz / d, v, P.tipo === 'guarda' ? naAreia : undefined)) P.tocar('PistolaMirar', 0.2); // os guardas não saem da areia
+          if (!andar(P, dx / d, dz / d, v, P.tipo === 'guarda' ? filtroGuarda(P) : undefined)) P.tocar('PistolaMirar', 0.2); // os guardas não saem da areia (os dos navios, do navio)
           if (P.arma) P.arma.g.visible = false;
         } else {
           if (!(P.tTiro > 0)) P.tocar('PistolaMirar', 0.2);
@@ -454,7 +461,7 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
             if (d < 0.4) { R.ida = !R.ida; R.pausa = 3 + Math.random() * 4; P.tocar('Idle'); }
             else {
               P.tocar('Walk');
-              if (!andar(P, dx / d, dz / d, Math.min(d, 1.3 * dt), P.navio == null ? naAreia : undefined)) { R.ida = !R.ida; R.pausa = 2; }
+              if (!andar(P, dx / d, dz / d, Math.min(d, 1.3 * dt), filtroGuarda(P))) { R.ida = !R.ida; R.pausa = 2; }
               let da = Math.atan2(dx, dz) - P.raiz.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); P.raiz.rotation.y += da * Math.min(1, dt * 5);
             }
           }
@@ -463,12 +470,12 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
         // vigia: você na praia, perto e à vista. Em pé, ele vê de longe (75 m) para todo lado; agachado, só bem
         // perto (9 m) e se você estiver na frente dele
         P.tVer -= dt;
-        if (jogadorVivo && jogadorNaPraia && P.tVer <= 0) {
+        if (jogadorVivo && (jogadorNaPraia || jogadorDentro !== null) && podeVer(P) && P.tVer <= 0) {
           P.tVer = 0.25;
           const dx = jogador.x - px, dz = jogador.z - pz, d = Math.hypot(dx, dz);
           const frente = (dx * Math.sin(P.raiz.rotation.y) + dz * Math.cos(P.raiz.rotation.y)) / (d || 1);
           const alcance = jogadorAgachado ? 9 : 75;
-          if (d < alcance && (!jogadorAgachado || frente > 0.25 || d < 3) && linhaLivre(px, P.raiz.position.y + 1.6, pz, jogador.x, jogador.y + (jogadorAgachado ? 0.8 : 1.4), jogador.z)) alertar(P);
+          if (d < alcance && (!jogadorAgachado || frente > 0.25 || d < 3) && linhaLivre(px, P.raiz.position.y + 1.6, pz, jogador.x, jogador.y + (jogadorAgachado ? 0.8 : 1.4), jogador.z, P.chaoY != null)) alertar(P);
         }
         if (dCam < 90) P.mixer.update(dt);
         continue;

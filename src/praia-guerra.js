@@ -52,18 +52,19 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
   const cascoFundo = new THREE.MeshStandardMaterial({ color: 0x2e3338, roughness: 0.65, metalness: 0.5 });
   const metalEscada = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.4, metalness: 0.8 });
   // a parte de dentro dos navios: paredes de metal pintado, chão de chapa, luzes do teto, caixotes e tambores
-  const salaParede = new THREE.MeshStandardMaterial({ color: 0x7d8a86, roughness: 0.7, metalness: 0.3, side: THREE.BackSide });
-  const salaChao = new THREE.MeshStandardMaterial({ color: 0x4a4f52, roughness: 0.55, metalness: 0.6 });
+  // (um brilho fraco próprio nas paredes, no teto e no chão do porão: a luz das lâmpadas rebatendo, para nada ficar preto)
+  const salaParede2 = new THREE.MeshStandardMaterial({ color: 0x8a958f, roughness: 0.7, metalness: 0.25, emissive: 0x3a3f3c, emissiveIntensity: 0.6 });
+  const salaTeto = new THREE.MeshStandardMaterial({ color: 0x6c7470, roughness: 0.8, metalness: 0.2, emissive: 0x2c302e, emissiveIntensity: 0.6 });
+  const salaChao = new THREE.MeshStandardMaterial({ color: 0x5a6064, roughness: 0.55, metalness: 0.5, emissive: 0x24282a, emissiveIntensity: 0.6 });
   const salaLuz = new THREE.MeshStandardMaterial({ color: 0xfff4d8, emissive: 0xfff0d0, emissiveIntensity: 2.5 });
   const caixote = new THREE.MeshStandardMaterial({ color: 0x6b5236, roughness: 0.85 });
-  const tambor = new THREE.MeshStandardMaterial({ color: 0x3f5f3a, roughness: 0.5, metalness: 0.5 });
   const navios = [];             // { x, z, r, altura(x, z) }: cada navio grande, para achar a altura em cima dele
   const salas = [];              // a parte de dentro de cada navio (o jogo liga a escotilha: aoTerSala)
   const setasEscotilha = [];     // as setas acesas em cima das escotilhas (sobem e descem)
   let aoTerSala = () => {};
   function modelo(nome, { x, z, ang, escala, acamp }) {
     const id = nNavios++;
-    for (let k = 0; k < 3; k++) guardasNavio.push({ x, z, ang: ang + k * 2, acamp, navio: id });
+    for (let k = 0; k < 7; k++) guardasNavio.push({ x, z, ang: ang + k * 2, acamp, navio: id, dentro: k >= 3 });
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ang; g.scale.setScalar(escala); grupo.add(g);
     if (!modelos[nome]) modelos[nome] = new GLTFLoader().loadAsync('modelos/navios/' + nome + '.glb').then((gl) => {
       gl.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; for (const m of [].concat(o.material)) {
@@ -96,45 +97,42 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
       const ao = g.localToWorld(new THREE.Vector3(eixoX ? 1 : 0, 0, eixoX ? 0 : 1)).sub(g.position).normalize();
       const lado = g.localToWorld(new THREE.Vector3(eixoX ? 0 : 1, 0, eixoX ? 1 : 0)).sub(g.position).normalize();
       if (lado.x * -g.position.x + lado.z * -g.position.z < 0) lado.negate(); // o lado que olha para a praia (o centro do mundo)
-      // o lugar da parte de dentro: 7 células ao longo do navio e 3 de largura, no convés baixo e reto, perto do meio
       const iAo = (ix, iz) => (eixoX ? ix : iz), iLa = (ix, iz) => (eixoX ? iz : ix), NA = eixoX ? NX : NZ, NL = eixoX ? NZ : NX;
       const cel = (a, l) => (eixoX ? alt(a, l) : alt(l, a));
-      let sala = null;
-      for (let k = 0; k < NA && !sala; k++) {
-        const a = Math.round(NA / 2) + (k % 2 ? 1 : -1) * Math.ceil(k / 2), l = Math.round(NL / 2);
-        const h0 = cel(a, l); if (h0 === null) continue;
-        let ok = true;
-        for (let da = -4; da <= 4 && ok; da++) for (let dl = -2; dl <= 2 && ok; dl++) { const h = cel(a + da, l + dl); if (h === null || Math.abs(h - h0) > 0.6) ok = false; }
-        if (ok && h0 * escala > 7) sala = { a, l, topo: h0 * escala };
-      }
-      // (o navio de aço tem o convés em degraus: aí vale qualquer lugar com casco em volta, embaixo do convés mais baixo)
-      for (let k = 0; k < NA && !sala; k++) {
-        const a = Math.round(NA / 2) + (k % 2 ? 1 : -1) * Math.ceil(k / 2), l = Math.round(NL / 2);
-        let ok = true, menor = Infinity;
-        for (let da = -4; da <= 4 && ok; da++) for (let dl = -2; dl <= 2 && ok; dl++) { const h = cel(a + da, l + dl); if (h === null) ok = false; else menor = Math.min(menor, h); }
-        if (ok && menor * escala > 6.3) sala = { a, l, topo: menor * escala };
-      }
-      const inv0 = new THREE.Matrix4().copy(g.matrixWorld).invert(), q0 = new THREE.Vector3();
-      const alturaEm = (x, z) => { q0.set(x, 0, z).applyMatrix4(inv0); const h = alt(Math.floor((q0.x - G.x0) / P), Math.floor((q0.z - G.z0) / P)); return h === null ? null : Math.max(1, h * escala); };
-      const naSala = (ix, iz) => sala && Math.abs(iAo(ix, iz) - sala.a) <= 3 && Math.abs(iLa(ix, iz) - sala.l) <= 1;
+      void iAo; void iLa;
+      // ---- a parte de dentro (30/12/2026, pedido do dono: "toda a parte de baixo do navio"): embaixo do convés mais
+      // baixo, o navio inteiro é um porão por onde se anda. As células da beirada continuam colunas (o casco); as de
+      // dentro têm o chão do porão embaixo e o convés em cima
+      const dentroCel = (ix, iz) => alt(ix, iz) !== null && alt(ix - 1, iz) !== null && alt(ix + 1, iz) !== null && alt(ix, iz - 1) !== null && alt(ix, iz + 1) !== null;
+      const hs = []; for (let iz = 0; iz < NZ; iz++) for (let ix = 0; ix < NX; ix++) if (dentroCel(ix, iz)) hs.push(alt(ix, iz));
+      hs.sort((x0, x1) => x0 - x1);
+      const convesBaixo = hs.length ? hs[Math.floor(hs.length * 0.1)] * escala : 0;
+      const teto = convesBaixo - 0.5, chao = Math.max(0.8, teto - 4.6);
+      const temPorao = hs.length > 20 && teto - chao > 2.8;
+      const noPorao = (ix, iz) => temPorao && dentroCel(ix, iz) && alt(ix, iz) * escala >= teto + 0.3;
+      // o porão é desenhado num grupo reto com o navio (sem a escala do modelo): x e z em metros, como na grade
+      const D = new THREE.Group(); D.position.copy(g.position); D.rotation.y = ang; D.visible = false; grupo.add(D);
+      const loc = (ix, iz) => new THREE.Vector3((G.x0 + (ix + 0.5) * P) * escala, 0, (G.z0 + (iz + 0.5) * P) * escala);
+      const C = P * escala;
       for (let iz = 0; iz < NZ; iz++) for (let ix = 0; ix < NX; ix++) {
         const h = alt(ix, iz); if (h === null) continue;
         const c = meioCel(ix, iz), topo = Math.max(1, h * escala);
-        if (naSala(ix, iz)) { // em cima da sala: só o convés (meio metro); embaixo, o chão da sala
-          solidos.push({ min: new THREE.Vector3(c.x - meia, topo - 0.5, c.z - meia), max: new THREE.Vector3(c.x + meia, topo, c.z + meia), conves: true });
-          solidos.push({ min: new THREE.Vector3(c.x - meia, fundoY, c.z - meia), max: new THREE.Vector3(c.x + meia, sala.topo - 5, c.z + meia) });
+        if (noPorao(ix, iz)) {
+          solidos.push({ min: new THREE.Vector3(c.x - meia, fundoY, c.z - meia), max: new THREE.Vector3(c.x + meia, chao, c.z + meia) });
+          solidos.push({ min: new THREE.Vector3(c.x - meia, teto, c.z - meia), max: new THREE.Vector3(c.x + meia, topo, c.z + meia), teto: true });
         } else solidos.push({ min: new THREE.Vector3(c.x - meia, fundoY, c.z - meia), max: new THREE.Vector3(c.x + meia, topo, c.z + meia) });
       }
-      // a altura em cima do navio (para os guardas): pela grade, sem passar por todas as caixas
+      // a altura em cima do navio (para os guardas do convés) e o chão do porão (para quem está dentro)
       const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), q = new THREE.Vector3();
-      navios.push({ x: g.position.x, z: g.position.z, r: Math.max(comp.x, comp.z) * escala * 0.75, altura: (x, z) => {
-        q.set(x, 0, z).applyMatrix4(inv);
-        const h = alt(Math.floor((q.x - G.x0) / P), Math.floor((q.z - G.z0) / P));
-        return h === null ? null : Math.max(1, h * escala);
-      } });
+      const celDe = (x, z) => { q.set(x, 0, z).applyMatrix4(inv); return [Math.floor((q.x - G.x0) / P), Math.floor((q.z - G.z0) / P)]; };
+      const N = { id, x: g.position.x, z: g.position.z, r: Math.max(comp.x, comp.z) * escala * 0.75, D, teto, chao,
+        altura: (x, z) => { const [ix, iz] = celDe(x, z); const h = alt(ix, iz); return h === null ? null : Math.max(1, h * escala); },
+        porao: (x, z) => { const [ix, iz] = celDe(x, z); return noPorao(ix, iz); } };
+      navios.push(N);
+      const alturaEm = N.altura;
 
       // ---- a escada de subir: no lado virado para a praia, na altura da sala (ou no meio do navio)
-      const aEsc = sala ? sala.a : Math.round(NA / 2);
+      const aEsc = Math.round(NA / 2);
       let lBorda = Math.round(NL / 2), passoL = (eixoX ? lado.dot(g.localToWorld(new THREE.Vector3(0, 0, 1)).sub(g.position)) : lado.dot(g.localToWorld(new THREE.Vector3(1, 0, 0)).sub(g.position))) > 0 ? 1 : -1;
       while (cel(aEsc, lBorda + passoL) !== null) lBorda += passoL;
       const hEsc = cel(aEsc, lBorda), cBorda = eixoX ? meioCel(aEsc, lBorda) : meioCel(lBorda, aEsc);
@@ -157,58 +155,98 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
       const e = { x: ex, z: ez, nx: lado.x, nz: lado.z, y0, y1, navio: true };
       escadasNavio.push(e); aoTerEscada(e);
 
-      // ---- a parte de dentro (30/12/2026): uma sala de carga embaixo do convés, com a escotilha no convés
-      if (sala) {
-        const cS = eixoX ? meioCel(sala.a, sala.l) : meioCel(sala.l, sala.a);
-        const A = 7 * P * escala, B = 3 * P * escala, chao = sala.topo - 5, teto = sala.topo - 0.5, H = teto - chao;
-        const S = new THREE.Group(); S.position.set(cS.x, chao, cS.z); S.rotation.y = Math.atan2(-ao.z, ao.x); grupo.add(S); // x da sala = ao longo do navio
-        const peca = (lx, ly, lz, px, py, pz, mat) => { const p = new THREE.Mesh(new THREE.BoxGeometry(lx, ly, lz), mat); p.position.set(px, py, pz); p.castShadow = p.receiveShadow = true; S.add(p); return p; };
-        // a caixa da sala (paredes, chão e teto por dentro)
-        const caixa = new THREE.Mesh(new THREE.BoxGeometry(A, H, B), salaParede); caixa.position.y = H / 2; caixa.receiveShadow = true; S.add(caixa);
-        peca(A - 0.1, 0.04, B - 0.1, 0, 0.02, 0, salaChao);
-        for (let k = -2; k <= 2; k++) peca(1.6, 0.06, 0.3, k * A / 5.5, H - 0.04, 0, salaLuz); // as luzes do teto
-        for (const sx of [-1, 1]) peca(A - 0.4, 0.12, 0.12, 0, H - 0.3, sx * (B / 2 - 0.25), metalEscuro); // canos
-        // caixotes e tambores (de verdade: não dá para atravessar)
-        const solidoNaSala = (lx, lz, rx, rz, alto) => {
-          const w = S.localToWorld(new THREE.Vector3(lx, 0, lz)), r = Math.max(rx, rz) * giro;
-          solidos.push({ min: new THREE.Vector3(w.x - r, chao, w.z - r), max: new THREE.Vector3(w.x + r, chao + alto, w.z + r) });
-        };
-        for (const [lx, lz, t] of [[-A / 2 + 1.1, -B / 2 + 0.9, 1.2], [-A / 2 + 2.5, -B / 2 + 0.9, 1.2], [-A / 2 + 1.1, -B / 2 + 0.9, 1.2], [A / 2 - 1.2, B / 2 - 0.9, 1.4], [A / 2 - 2.8, B / 2 - 0.9, 1.0]]) {
-          const c = peca(t, t, t, lx, t / 2, lz, caixote); solidoNaSala(lx, lz, t / 2, t / 2, t);
-          c.rotation.y = (lx * 7) % 0.3;
-        }
-        for (const lz of [-0.6, 0.6]) { const tb = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 1, 12), tambor); tb.position.set(A / 2 - 1.0, 0.5, lz - B / 2 + 1.6); S.add(tb); solidoNaSala(A / 2 - 1.0, lz - B / 2 + 1.6, 0.35, 0.35, 1); }
-        // a escada de dentro (até a escotilha) e a escotilha no convés, com a tampa aberta
-        const xEsc = -A / 2 + 0.35, esc2 = new THREE.Group(); esc2.position.set(xEsc, 0, 0); S.add(esc2);
-        for (const sz of [-0.3, 0.3]) { const tr = new THREE.Mesh(new THREE.BoxGeometry(0.06, H + 1.2, 0.06), metalEscada); tr.position.set(0, (H + 1.2) / 2, sz); esc2.add(tr); }
-        for (let yy = 0.3; yy < H + 0.8; yy += 0.32) { const d = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.6, 6), metalEscada); d.rotation.x = Math.PI / 2; d.position.set(0, yy, 0); esc2.add(d); }
-        // a escotilha (a entrada): no convés, logo ao lado do alto da escada de subir, com a tampa aberta, uma luz verde e
-        // uma seta acesa em cima, para achar fácil (pedido do dono, 30/12/2026: "faça uma forma de entrar no navio")
+      // ---- o porão: chão, teto, paredes, colunas, caixotes, luzes, a escada de dentro e a escotilha no convés
+      if (temPorao) {
+        const H = teto - chao;
+        const livres = [];       // as células do porão onde não há nada (para os guardas, a cela e a entrada)
+        const cels = []; for (let iz = 0; iz < NZ; iz++) for (let ix = 0; ix < NX; ix++) if (noPorao(ix, iz)) cels.push([ix, iz]);
+        // a entrada: a célula do porão mais perto da escotilha (no convés, ao lado do alto da escada)
         const hx = cBorda.x - lado.x * 2.2, hz = cBorda.z - lado.z * 2.2, hy = alturaEm(hx, hz) ?? y1;
+        // (só uma célula com o porão em volta toda, para não nascer encostado no casco)
+        const folgada = ([ix, iz]) => [-2, -1, 0, 1, 2].every((dx) => [-2, -1, 0, 1, 2].every((dz) => noPorao(ix + dx, iz + dz)));
+        const boas = cels.filter(folgada), lista = boas.length ? boas : cels;
+        const pe = lista.reduce((m0, c) => { const w = meioCel(c[0], c[1]); const d = Math.hypot(w.x - hx, w.z - hz); return d < m0.d ? { c, d } : m0; }, { c: lista[0], d: Infinity }).c;
+        const wPe = meioCel(pe[0], pe[1]);
+        // a cela da missão (só no 1º porta-aviões, o da praia do leste): uma área livre de 8 m, a uns 15 m da entrada
+        let cela = null;
+        if (id === 0) {
+          const livre8 = (w) => cels.filter((c) => { const v = meioCel(c[0], c[1]); return Math.abs(v.x - w.x) < 4.2 && Math.abs(v.z - w.z) < 4.2; }).length;
+          let melhor = null;
+          for (const c of cels) { const w = meioCel(c[0], c[1]); const d = Math.hypot(w.x - wPe.x, w.z - wPe.z); if (d < 11 || d > 30) continue; const n = livre8(w); if (!melhor || n > melhor.n || (n === melhor.n && d < melhor.d)) melhor = { w, n, d }; }
+          if (melhor) cela = melhor.w;
+        }
+        const longeDe = (w, p, r) => !p || Math.hypot(w.x - p.x, w.z - p.z) > r;
+        // as peças desenhadas (uma de cada tipo para o navio todo)
+        const nChao = cels.length;
+        const iChao = new THREE.InstancedMesh(new THREE.BoxGeometry(C, 0.12, C), salaChao, nChao), iTeto = new THREE.InstancedMesh(new THREE.BoxGeometry(C, 0.12, C), salaTeto, nChao);
+        const paredes = [];
+        const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), um = new THREE.Vector3(1, 1, 1), pp = new THREE.Vector3();
+        cels.forEach(([ix, iz], k) => {
+          const l = loc(ix, iz);
+          iChao.setMatrixAt(k, m4.compose(pp.set(l.x, chao - 0.06, l.z), qq.identity(), um));
+          iTeto.setMatrixAt(k, m4.compose(pp.set(l.x, teto + 0.06, l.z), qq.identity(), um));
+          for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!noPorao(ix + dx, iz + dz)) paredes.push([l.x + dx * C / 2, l.z + dz * C / 2, dx !== 0]);
+        });
+        const iPar = new THREE.InstancedMesh(new THREE.BoxGeometry(C, H, 0.2), salaParede2, paredes.length);
+        paredes.forEach(([x0, z0, gira], k) => { qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), gira ? Math.PI / 2 : 0); iPar.setMatrixAt(k, m4.compose(pp.set(x0, chao + H / 2, z0), qq, um)); });
+        // colunas a cada 4 células e caixotes aqui e ali (não perto da entrada nem da cela)
+        const colunas = [], caixotes = [];
+        cels.forEach(([ix, iz]) => {
+          const w = meioCel(ix, iz);
+          if (!longeDe(w, wPe, 5) || !longeDe(w, cela, 6.5)) return;
+          if (ix % 4 === 0 && iz % 4 === 0) colunas.push([ix, iz]);
+          else if (((ix * 73 + iz * 151 + id * 37) % 23) === 0) caixotes.push([ix, iz]);
+          else livres.push(w);
+        });
+        const iCol = new THREE.InstancedMesh(new THREE.BoxGeometry(0.7, H, 0.7), metalEscuro, colunas.length);
+        colunas.forEach(([ix, iz], k) => { const l = loc(ix, iz); iCol.setMatrixAt(k, m4.compose(pp.set(l.x, chao + H / 2, l.z), qq.identity(), um));
+          const w = meioCel(ix, iz), r = 0.35 * giro; solidos.push({ min: new THREE.Vector3(w.x - r, chao, w.z - r), max: new THREE.Vector3(w.x + r, teto, w.z + r) }); });
+        const iCx = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 1.4, 1.4), caixote, caixotes.length);
+        caixotes.forEach(([ix, iz], k) => { const l = loc(ix, iz); iCx.setMatrixAt(k, m4.compose(pp.set(l.x, chao + 0.7, l.z), qq.identity(), um));
+          const w = meioCel(ix, iz), r = 0.7 * giro; solidos.push({ min: new THREE.Vector3(w.x - r, chao, w.z - r), max: new THREE.Vector3(w.x + r, chao + 1.4, w.z + r) }); });
+        // as luzes do teto: uma faixa acesa a cada 2 células
+        const luzes = cels.filter(([ix, iz]) => ix % 2 === 0 && iz % 2 === 0);
+        const iLuz = new THREE.InstancedMesh(new THREE.BoxGeometry(eixoX ? 1.8 : 0.3, 0.06, eixoX ? 0.3 : 1.8), salaLuz, luzes.length);
+        luzes.forEach(([ix, iz], k) => { const l = loc(ix, iz); iLuz.setMatrixAt(k, m4.compose(pp.set(l.x, teto - 0.03, l.z), qq.identity(), um)); });
+        for (const im of [iChao, iTeto, iPar, iCol, iCx, iLuz]) { im.receiveShadow = true; im.castShadow = im !== iLuz && im !== iTeto && im !== iChao; im.frustumCulled = false; D.add(im); }
+        for (const im of [iPar, iCol, iCx]) acertaveis.push(im);
+        // a escada de dentro, no pé da entrada (até o teto)
+        const lp = loc(pe[0], pe[1]), escD = new THREE.Group(); escD.position.set(lp.x, chao, lp.z); D.add(escD);
+        for (const sx of [-0.3, 0.3]) { const tr = new THREE.Mesh(new THREE.BoxGeometry(0.06, H, 0.06), metalEscada); tr.position.set(sx, H / 2, 0); escD.add(tr); }
+        for (let yy = 0.3; yy < H; yy += 0.32) { const dd = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.6, 6), metalEscada); dd.rotation.z = Math.PI / 2; dd.position.set(0, yy, 0); escD.add(dd); }
+        // a escotilha no convés: tampa aberta, luz verde e uma seta verde acesa em cima
         const esco = new THREE.Group(); esco.position.set(hx, hy, hz); esco.rotation.y = Math.atan2(lado.x, lado.z); grupo.add(esco);
         const borda = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.35, 1.4), metalEscuro); borda.position.y = 0.17; esco.add(borda);
         const buraco = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.02, 1.1), new THREE.MeshBasicMaterial({ color: 0x050505 })); buraco.position.y = 0.36; esco.add(buraco);
         const tampa = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.08, 1.3), metalEscada); tampa.position.set(0, 0.95, -0.75); tampa.rotation.x = -Math.PI / 2 + 0.25; esco.add(tampa);
-        const luz = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), new THREE.MeshStandardMaterial({ color: 0x40ff60, emissive: 0x30ff50, emissiveIntensity: 3 })); luz.position.set(0.6, 0.45, 0.6); esco.add(luz);
-        const seta = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.9, 16), new THREE.MeshStandardMaterial({ color: 0x40ff60, emissive: 0x30ff50, emissiveIntensity: 2 })); seta.rotation.x = Math.PI; seta.position.y = 2.6; esco.add(seta);
+        const verde = new THREE.MeshStandardMaterial({ color: 0x40ff60, emissive: 0x30ff50, emissiveIntensity: 2.5 });
+        const bolinha = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), verde); bolinha.position.set(0.6, 0.45, 0.6); esco.add(bolinha);
+        const seta = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.9, 16), verde); seta.rotation.x = Math.PI; seta.position.y = 2.6; esco.add(seta);
         setasEscotilha.push({ seta, y: 2.6 });
-        const dentro = S.localToWorld(new THREE.Vector3(xEsc + 1.2, 0, 0)), fora = new THREE.Vector3(hx + lado.x * 1.3, hy, hz + lado.z * 1.3);
-        salas.push({ navio: id, escotilha: new THREE.Vector3(hx, hy + 0.6, hz), pe: S.localToWorld(new THREE.Vector3(xEsc + 0.3, 0, 0)),
-          dentro: { x: dentro.x, y: chao + 0.02, z: dentro.z }, fora: { x: fora.x, y: hy + 0.02, z: fora.z }, ang: Math.atan2(ao.x, ao.z) });
-        aoTerSala(salas[salas.length - 1]);
+        const dentro = new THREE.Vector3(wPe.x + ao.x * 1.0, chao + 0.02, wPe.z + ao.z * 1.0), fora = new THREE.Vector3(hx + lado.x * 1.3, hy + 0.02, hz + lado.z * 1.3);
+        const S = { navio: id, escotilha: new THREE.Vector3(hx, hy + 0.6, hz), pe: new THREE.Vector3(wPe.x, chao, wPe.z), dentro, fora, ang: Math.atan2(ao.x, ao.z), chao, teto };
+        if (cela) { const s0 = wPe.x < cela.x ? 1 : -1; S.cela = { x: cela.x - s0 * 2.3, y: chao, z: cela.z, s: s0 }; } // (as grades viradas para a entrada)
+        salas.push(S); aoTerSala(S);
+        N.livres = livres;
       }
 
-      // ---- os lugares dos guardas: no convés, perto da escada, olhando para a praia
+      // ---- os lugares dos guardas: 3 no convés, perto da escada, e 4 no porão, espalhados
       const lugares = [];
       for (const [da, dl] of [[-2, -2], [2, -2], [0, -4]]) {
-        const a = aEsc + da, l = lBorda - passoL * Math.abs(dl);
-        const hc = cel(a, l); if (hc === null) continue;
-        const c = eixoX ? meioCel(a, l) : meioCel(l, a);
+        const a0 = aEsc + da, l0 = lBorda - passoL * Math.abs(dl);
+        const hc = cel(a0, l0); if (hc === null) continue;
+        const c = eixoX ? meioCel(a0, l0) : meioCel(l0, a0);
         lugares.push({ x: c.x, z: c.z, y: Math.max(1, hc * escala), ang: Math.atan2(lado.x, lado.z) + da * 0.2,
           ronda: { x: ao.x * (da < 0 ? -1 : 1), z: ao.z * (da < 0 ? -1 : 1) }, rondaDist: P * escala * 1.5 });
       }
       if (!lugares.length) lugares.push({ x: cBorda.x - lado.x * 3, z: cBorda.z - lado.z * 3, y: y1, ang: Math.atan2(lado.x, lado.z), ronda: { x: ao.x, z: ao.z }, rondaDist: 3 });
-      prontos.push({ id, lugares }); aoNavioPronto(id, lugares);
+      const lugaresDentro = [];
+      if (N.livres && N.livres.length) {
+        const L0 = N.livres;
+        for (let k = 0; k < 4; k++) { const w = L0[Math.floor((k + 0.5) / 4 * L0.length)];
+          lugaresDentro.push({ x: w.x, z: w.z, y: chao, chaoY: chao, ang: Math.atan2(ao.x, ao.z) + k * 1.6, ronda: { x: ao.x * (k % 2 ? 1 : -1), z: ao.z * (k % 2 ? 1 : -1) }, rondaDist: 6 }); }
+      }
+      prontos.push({ id, lugares, lugaresDentro }); aoNavioPronto(id, lugares, lugaresDentro);
     }).catch(() => {});
     return g;
   }
@@ -298,10 +336,27 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
   /** O jogador está na areia da praia (depois das montanhas)? */
   const naPraia = (x, z) => Math.hypot(x, z) > 590 && altura(x, z) < 7.5;
   // de longe (atrás das montanhas), a praia não é desenhada
+  // a luz do porão: uma lâmpada que acompanha a câmera dentro do navio (fica sempre na cena, apagada lá fora, para
+  // não mudar o número de luzes, o que faria a placa de vídeo refazer os materiais)
+  const luzPorao = new THREE.PointLight(0xfff0d8, 0, 34, 1.1); cena.add(luzPorao);
+  /** Em que navio (id) o ponto está, dentro do porão? null se não está em nenhum. */
+  function dentroDe(x, y, z) {
+    for (const N of navios) if (N.D && Math.abs(x - N.x) < N.r && Math.abs(z - N.z) < N.r && y < N.teto + 0.3 && y > N.chao - 1.5 && N.porao(x, z)) return N.id;
+    return null;
+  }
+  /** O chão do porão em (x, z) para quem está na altura y, ou null. */
+  function chaoDentro(x, z, y) {
+    for (const N of navios) if (N.D && Math.abs(x - N.x) < N.r && Math.abs(z - N.z) < N.r && y < N.teto + 0.3 && y > N.chao - 1.5 && N.porao(x, z)) return N.chao;
+    return null;
+  }
   let tSeta = 0;
   function atualizar(cam) {
     const r = Math.hypot(cam.x, cam.z);
     grupo.visible = r > 380;
+    // o porão só é desenhado com a câmera dentro dele (de fora, o casco esconde)
+    let dentro = null;
+    for (const N of navios) { if (!N.D) continue; const v = Math.abs(cam.x - N.x) < N.r && Math.abs(cam.z - N.z) < N.r && cam.y < N.teto + 0.4 && cam.y > N.chao - 1 && N.porao(cam.x, cam.z); N.D.visible = v; if (v) dentro = N; }
+    if (dentro) { luzPorao.position.set(cam.x, dentro.teto - 0.6, cam.z); luzPorao.intensity = 26; } else luzPorao.intensity = 0;
     tSeta += 1 / 60;
     for (const A of setasEscotilha) { A.seta.position.y = A.y + Math.sin(tSeta * 3) * 0.25; A.seta.rotation.y += 0.03; }
   }
@@ -311,6 +366,6 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
     return null;
   }
   return { grupo, acampamentos, naPraia, atualizar, guardas: acampamentos.flatMap((a) => a.guardas).concat(guardasNavio), guardasNavio, alturaNavio, escadasNavio,
-    salas, set aoTerSala(f) { aoTerSala = f; for (const S of salas) f(S); },
-    set aoNavioPronto(f) { aoNavioPronto = f; for (const p of prontos) f(p.id, p.lugares); }, set aoTerEscada(f) { aoTerEscada = f; for (const e of escadasNavio) f(e); } };
+    salas, dentroDe, chaoDentro, set aoTerSala(f) { aoTerSala = f; for (const S of salas) f(S); },
+    set aoNavioPronto(f) { aoNavioPronto = f; for (const p of prontos) f(p.id, p.lugares, p.lugaresDentro); }, set aoTerEscada(f) { aoTerEscada = f; for (const e of escadasNavio) f(e); } };
 }

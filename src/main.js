@@ -417,12 +417,13 @@ const DIA_DO_JOGO = 11 * 60;
 const NOME_DO_JOGADOR = 'Soldado Real 1324';
 const marcaMissao = {
   get aberta() { return missao.etapa !== 'aceitou' && missao.etapa !== 'volta'; },
-  get pos() { return missao.etapa === 'aceitou' ? resgate.navio : resgate.pai.raiz.position; },
+  get pos() { return missao.etapa === 'aceitou' ? (salaDaMissao ? (resgate.cela.aberta ? salaDaMissao.escotilha : (praiaGuerra.dentroDe(jog.pos.x, jog.pos.y + 0.5, jog.pos.z) === 0 ? resgate.cela.pos : salaDaMissao.escotilha)) : resgate.navio) : resgate.pai.raiz.position; },
 };
 
 const gente = criarGente(cena, {
   camas: acamp.camas, caminhos: CAMINHOS, medico: acamp.medico, contadores: CONTADORES,
-  altura: (x, z) => { const n = praiaGuerra.alturaNavio(x, z); return n === null ? resgate.alturaExt(x, z) : n; }, // (no convés dos navios grandes, a altura dele) acertaveis, paredes: malhasSolidas,
+  // (no convés dos navios grandes, a altura dele)
+  altura: (x, z) => { const n = praiaGuerra.alturaNavio(x, z); return n === null ? resgate.alturaExt(x, z) : n; }, acertaveis, paredes: malhasSolidas, noNavio: (x, z) => praiaGuerra.alturaNavio(x, z) !== null,
   guardas: praiaGuerra.guardas, solidos, aoAlertar: () => { mensagem('Os guardas da praia viram você!', 2500); som('clique'); },
   // as pessoas em combate atiram em você (40% mais fraco que o tiro normal)
   atirarNoJogador: (dano) => { som('tiro'); if (dano > 0) tomarDano(dano, 'tiro'); },
@@ -593,10 +594,14 @@ function passarPelaEscotilha(para, ang, texto) {
   cam.yaw = ang + Math.PI; jog.angCorpo = ang;
   som('clique'); mensagem(texto, 1800);
 }
+let salaDaMissao = null;
 praiaGuerra.aoTerSala = (S) => {
-  interativos.push({ tipo: 'escada', pos: S.escotilha.clone(), texto: () => 'Entrar no navio', agir: () => passarPelaEscotilha(S.dentro, S.ang, 'Dentro do navio') });
+  interativos.push({ tipo: 'escada', pos: S.escotilha.clone(), texto: () => 'Entrar no navio', agir: () => passarPelaEscotilha(S.dentro, S.ang, 'Dentro do navio, no porão') });
   interativos.push({ tipo: 'escada', pos: S.pe.clone().setY(S.pe.y + 1), texto: () => 'Subir para o convés', agir: () => passarPelaEscotilha(S.fora, S.ang, 'No convés') });
+  // a cela da missão do resgate fica no porão do porta-aviões da praia do leste
+  if (S.cela) { salaDaMissao = S; resgate.levarCela(S.cela); }
 };
+resgate.chaoExtra = (x, z, y) => praiaGuerra.chaoDentro(x, z, y);
 // os guardas dos navios: quando o navio carrega, cada um vai para o lugar dele no convés (os navios e os soldados
 // carregam cada um no seu tempo: o que chegar por último arruma)
 const lugaresNavio = {};
@@ -604,12 +609,15 @@ function arrumarGuardasNavio() {
   const pos = {};
   for (const P of gente.pessoas) {
     if (P.navio == null || P.noLugar || !lugaresNavio[P.navio]) continue;
-    const ls = lugaresNavio[P.navio], k = pos[P.navio] = (pos[P.navio] ?? -1) + 1, L = ls[k % ls.length];
+    const chave = P.navio + (P.dentroNavio ? 'd' : 'c'), ls = P.dentroNavio ? lugaresNavio[P.navio].dentro : lugaresNavio[P.navio].conves;
+    if (!ls.length) { P.noLugar = true; P.raiz.visible = false; P.estado = 'morto'; continue; } // (navio sem porão: esse guarda não existe)
+    const k = pos[chave] = (pos[chave] ?? -1) + 1, L = ls[k % ls.length];
     P.casa = { x: L.x, z: L.z }; P.x = L.x; P.z = L.z; P.angBase = L.ang; P.noLugar = true; P.rondaDir = L.ronda; P.rondaDist = L.rondaDist; P.ronda = null;
+    if (L.chaoY != null) P.chaoY = L.chaoY;
     P.raiz.position.set(L.x, L.y, L.z); P.raiz.rotation.y = L.ang; P.raiz.visible = true;
   }
 }
-praiaGuerra.aoNavioPronto = (id, lugares) => { lugaresNavio[id] = lugares; arrumarGuardasNavio(); };
+praiaGuerra.aoNavioPronto = (id, lugares, lugaresDentro) => { lugaresNavio[id] = { conves: lugares, dentro: lugaresDentro || [] }; arrumarGuardasNavio(); };
 const vigiaGuardasNavio = setInterval(() => { arrumarGuardasNavio(); if (gente.pessoas.some((P) => P.navio != null) && gente.pessoas.every((P) => P.navio == null || P.noLugar)) clearInterval(vigiaGuardasNavio); }, 1000);
 const totalCaixas = lugaresCaixas.length;
 
@@ -2084,6 +2092,13 @@ function atualizarCamera(dt) {
     for (let k = 1; k <= 4; k++) { const q = pivo.clone().lerp(alvo, k / 4), ch = terreno(q.x, q.z) + 0.3; if (q.y < ch) { alvo.y += ch - q.y; } }
     if (alvo.y < terreno(alvo.x, alvo.z) + 0.3) alvo.y = terreno(alvo.x, alvo.z) + 0.3;
     if (lago.naAgua(alvo.x, alvo.z) && alvo.y < lago.superficie + 0.35) alvo.y = lago.superficie + 0.35; // nunca embaixo da água
+    // dentro do porão de um navio: a câmera fica entre o chão e o teto, e nunca sai do porão (pelo casco)
+    const chaoP = praiaGuerra.chaoDentro(jog.pos.x, jog.pos.z, jog.pos.y + 0.5);
+    if (chaoP !== null) {
+      const tetoP = chaoP + 4.6;
+      if (praiaGuerra.chaoDentro(alvo.x, alvo.z, jog.pos.y + 0.5) === null) alvo.lerp(pivo, 0.85); // (fora do porão: bem perto do jogador)
+      alvo.y = Math.max(chaoP + 0.35, Math.min(tetoP - 0.35, alvo.y));
+    }
     camera.position.copy(alvo);
     camera.lookAt(alvo.clone().add(frente));
   }
@@ -2098,7 +2113,7 @@ let malhasCamera = null, caixasPerto = [], caixasX = 1e9, caixasZ = 1e9;
 function raioNasCaixas(o, d, far) {
   if (Math.hypot(o.x - caixasX, o.z - caixasZ) > 6) {
     caixasX = o.x; caixasZ = o.z;
-    caixasPerto = solidos.filter((s) => s.max.x > o.x - 16 && s.min.x < o.x + 16 && s.max.z > o.z - 16 && s.min.z < o.z + 16 && s.max.y - s.min.y > 1.2);
+    caixasPerto = solidos.filter((s) => s.max.x > o.x - 16 && s.min.x < o.x + 16 && s.max.z > o.z - 16 && s.min.z < o.z + 16 && (s.max.y - s.min.y > 1.2 || s.teto)); // (o teto do porão também segura a câmera)
   }
   let melhor = Infinity;
   for (const s of caixasPerto) {
@@ -2467,7 +2482,7 @@ function falarComPai() {
   const P = resgate.pai.raiz.position;
   if (missao.etapa === 'nada') { comecarCena(cenaConvite()); return; }
   if (missao.etapa === 'fim') { mostrarFala('Pai', 'Você fez tudo o que pôde. Eu o respeito.', P, 6); return; }
-  mostrarFala('Pai', 'Por favor... traga a minha família. Eles estão no navio de carga, no cais lá embaixo, na praia do leste.', P, 7);
+  mostrarFala('Pai', 'Por favor... traga a minha família. Eles estão presos dentro do porta-aviões, o navio grande da praia do leste. Entre pela escotilha no convés.', P, 7);
 }
 function abrirCelaDaMissao() {
   resgate.abrirCela(); som('engatilha');
@@ -2557,7 +2572,7 @@ function cenaConvite() {
       fimSim: () => aceitouMissao(),
       sim: () => Object.assign([
         { inicio: () => P.tocar('Idle'), cam, quem: 'Você', texto: 'Eu aceito. Vou trazer a sua família de volta.', dur: 4 },
-        { inicio: () => P.tocar('Conversar'), cam, quem: 'Pai', texto: 'Obrigado! Daqui de cima dá para ver: o navio de carga fica num cais lá embaixo, na praia do leste. Cuidado com os guardas de azul.', dur: 7 },
+        { inicio: () => P.tocar('Conversar'), cam, quem: 'Pai', texto: 'Obrigado! Daqui de cima dá para ver: o porta-aviões, o navio grande lá embaixo, na praia do leste. Eles estão presos lá dentro, no porão. Cuidado com os guardas de azul.', dur: 7 },
       ], {}),
       nao: () => [
         { inicio: () => P.tocar('Idle'), cam, quem: 'Você', texto: 'Agora eu não posso.', dur: 3 },
@@ -2952,7 +2967,7 @@ function quadro(agora) {
   if ((ent.gatilho || ent.gatilhoPad) && armaNaMao() && arma.automatica) atirar(); // as automáticas (Re Gun, submetralhadora) atiram seguido enquanto o gatilho está apertado
   praiaGuerra.atualizar(camera.position);
   gente.atualizar(dt, { jogador: jog.pos, camera, velJogador: jog.carro ? 0 : Math.hypot(jog.vel.x, jog.vel.z), jogadorVivo: jog.morto < 0 && estado === 'jogando',
-    jogadorNaPraia: praiaGuerra.naPraia(jog.pos.x, jog.pos.z), jogadorAgachado: !!(jog.agachado || (jog.deslize && jog.deslize.sai < 0.15)) && !jog.carro });
+    jogadorNaPraia: praiaGuerra.naPraia(jog.pos.x, jog.pos.z), jogadorDentro: praiaGuerra.dentroDe(jog.pos.x, jog.pos.y + 0.5, jog.pos.z), jogadorAgachado: !!(jog.agachado || (jog.deslize && jog.deslize.sai < 0.15)) && !jog.carro });
   atualizarFala(dt);
   for (const b of baus) b.atualizar(dt);
   const comGranada = naMao() === 'Granada' && jog.morto < 0 && !jog.carro && !jog.nadando && !(jog.arremesso && jog.arremesso.solto);

@@ -238,3 +238,10 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
 - O navio de aço também ganhou a sala de carga (embaixo do convés mais baixo dele).
 - Uma boia laranja acesa marca o pé da escada na água, para achar a subida nadando.
 - A escada vai até a altura do convés (quando a beirada é mais baixa, um degrau de metal cobre a diferença).
+
+## O porão dos navios grandes (30/12/2026)
+- Toda a parte de baixo do convés dos navios grandes virou um porão por onde se anda (chão, teto, paredes do casco, colunas, caixotes e luzes no teto). Entra-se pela escotilha ao lado da escada.
+- A câmera fica dentro do porão (entre o chão e o teto) e não atravessa o casco.
+- Uma lâmpada acompanha você lá dentro, e as paredes têm um brilho fraco próprio.
+- 4 guardas a mais em cada porão (7 por navio grande). Só veem você quando você está no porão deles.
+- A cela da missão do resgate, com a mãe e o menino, mudou para o porão do porta-aviões da praia do leste.

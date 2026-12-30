@@ -134,23 +134,25 @@ export function criarResgate(cena, { altura, solidos, malhasSolidas, acertaveis,
   const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), luz); lamp.position.set((C.x0 + C.x1) / 2 - 1.5, DY + CH - 0.2, (C.z0 + C.z1) / 2); grupo.add(lamp);
   const brilho = new THREE.PointLight(0xffe0a8, 6, 9, 1.6); brilho.position.copy(lamp.position).y -= 0.3; grupo.add(brilho);
   // a cela: a parede de grades (x = gx), com a porta de grades no meio
-  const gx = C.x0 + 5.2, gz0 = C.z0 + E, gz1 = C.z1 - E;
-  const celaPortaZ0 = (gz0 + gz1) / 2 - 0.6, celaPortaZ1 = celaPortaZ0 + 1.2;
+  let gx = C.x0 + 5.2, gz0 = C.z0 + E, gz1 = C.z1 - E;
+  let celaPortaZ0 = (gz0 + gz1) / 2 - 0.6, celaPortaZ1 = celaPortaZ0 + 1.2;
+  let celaY = DY, celaS = 1; // (a altura do chão da cela e para que lado fica a parte de dentro: +x ou -x)
   const barra = new THREE.CylinderGeometry(0.025, 0.025, CH - 0.1, 6);
-  const grades = new THREE.Group(); grupo.add(grades);
+  let grades = new THREE.Group(); grupo.add(grades);
   for (let z = gz0 + 0.12; z < gz1; z += 0.16) { if (z > celaPortaZ0 && z < celaPortaZ1) continue; const b = new THREE.Mesh(barra, ferro); b.position.set(gx, DY + (CH - 0.1) / 2, z); grades.add(b); }
   for (const y of [DY + 0.1, DY + 1.6, DY + CH - 0.15]) bloco(gx - 0.04, y - 0.04, gz0, gx + 0.04, y + 0.04, gz1, ferro, false);
-  solidos.push({ min: V(gx - 0.08, DY, gz0), max: V(gx + 0.08, DY + CH, celaPortaZ0) }, { min: V(gx - 0.08, DY, celaPortaZ1), max: V(gx + 0.08, DY + CH, gz1) });
+  let solidosGrade = [{ min: V(gx - 0.08, DY, gz0), max: V(gx + 0.08, DY + CH, celaPortaZ0) }, { min: V(gx - 0.08, DY, celaPortaZ1), max: V(gx + 0.08, DY + CH, gz1) }];
+  solidos.push(...solidosGrade);
   // a porta da cela: gira na dobradiça (em celaPortaZ0) quando abre
-  const dobra = new THREE.Group(); dobra.position.set(gx, DY, celaPortaZ0); grupo.add(dobra);
+  let dobra = new THREE.Group(); dobra.position.set(gx, DY, celaPortaZ0); grupo.add(dobra);
   for (let z = 0.08; z < 1.2; z += 0.16) { const b = new THREE.Mesh(barra, ferro); b.position.set(0, (CH - 0.1) / 2, z); dobra.add(b); }
   for (const y of [0.1, 1.6, CH - 0.2]) { const t = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 1.2), ferro); t.position.set(0, y, 0.6); dobra.add(t); }
   const fechadura = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.2, 0.12), ferro); fechadura.position.set(-0.05, 1.1, 1.1); dobra.add(fechadura);
-  const portaCela = { min: V(gx - 0.08, DY, celaPortaZ0), max: V(gx + 0.08, DY + CH, celaPortaZ1) };
+  let portaCela = { min: V(gx - 0.08, DY, celaPortaZ0), max: V(gx + 0.08, DY + CH, celaPortaZ1) };
   solidos.push(portaCela);
   // o banco dentro da cela, encostado na parede do fundo
-  const bancoX = C.x1 - E - 0.55;
-  bloco(bancoX - 0.25, DY, gz0 + 1.2, bancoX + 0.25, DY + 0.45, gz1 - 1.2, madeira);
+  let bancoX = C.x1 - E - 0.55;
+  let bancoVelho = bloco(bancoX - 0.25, DY, gz0 + 1.2, bancoX + 0.25, DY + 0.45, gz1 - 1.2, madeira);
 
   for (const c of caixas) { malhasSolidas.push(c); acertaveis.push(c); }
 
@@ -191,14 +193,55 @@ export function criarResgate(cena, { altura, solidos, malhasSolidas, acertaveis,
   const posBanco = banco.position.clone();
   const cela = { aberta: false, abre: 0, pos: V(gx - 0.5, DY + 1.1, (celaPortaZ0 + celaPortaZ1) / 2), dentro: V((gx + bancoX) / 2, DY, (gz0 + gz1) / 2) };
 
+  // o chão onde a família pisa: dentro de um navio grande (a parte de dentro), o chão de lá; fora, o de sempre
+  let chaoExtra = () => null;
+  const chaoDaFamilia = (x, z, y) => { const c = chaoExtra(x, z, y); return c === null ? alturaExt(x, z) : c; };
+  // ---- a cela muda para dentro do porta-aviões da praia do leste (30/12/2026, pedido do dono): a cela nova é feita
+  // lá (grades, porta, paredes e banco, retas com o mundo), e a cela velha, no navio de carga, some
+  function levarCela({ x, y, z, s = 1 }) {
+    for (const o of [grades, dobra, bancoVelho]) o.visible = false;
+    for (const b of [...solidosGrade, portaCela]) { const i = solidos.indexOf(b); if (i >= 0) solidos.splice(i, 1); }
+    const W = 4.6, L = 5.4, H = 3.1;
+    celaS = s; celaY = y; gx = x; gz0 = z - L / 2; gz1 = z + L / 2;
+    celaPortaZ0 = z - 0.6; celaPortaZ1 = z + 0.6; bancoX = x + s * (W - 0.55);
+    const xa = Math.min(x, x + s * W), xb = Math.max(x, x + s * W);
+    // paredes (fundo e lados) e teto
+    bloco(Math.min(x + s * W, x + s * (W - 0.2)), y, gz0, Math.max(x + s * W, x + s * (W - 0.2)), y + H, gz1, cinza);
+    bloco(xa, y, gz0 - 0.2, xb, y + H, gz0, cinza); bloco(xa, y, gz1, xb, y + H, gz1 + 0.2, cinza);
+    bloco(xa, y + H, gz0 - 0.2, xb, y + H + 0.15, gz1 + 0.2, cinza);
+    for (const c of caixas) if (!malhasSolidas.includes(c)) { malhasSolidas.push(c); acertaveis.push(c); }
+    // as grades e a porta
+    grades = new THREE.Group(); grupo.add(grades);
+    const barra2 = new THREE.CylinderGeometry(0.025, 0.025, H - 0.1, 6);
+    for (let zz = gz0 + 0.12; zz < gz1; zz += 0.16) { if (zz > celaPortaZ0 && zz < celaPortaZ1) continue; const b = new THREE.Mesh(barra2, ferro); b.position.set(x, y + (H - 0.1) / 2, zz); grades.add(b); }
+    for (const yy of [y + 0.1, y + 1.6, y + H - 0.15]) { const t = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, L), ferro); t.position.set(x, yy, z); grades.add(t); }
+    solidosGrade = [{ min: V(x - 0.08, y, gz0), max: V(x + 0.08, y + H, celaPortaZ0) }, { min: V(x - 0.08, y, celaPortaZ1), max: V(x + 0.08, y + H, gz1) }];
+    solidos.push(...solidosGrade);
+    dobra = new THREE.Group(); dobra.position.set(x, y, celaPortaZ0); grupo.add(dobra);
+    for (let zz = 0.08; zz < 1.2; zz += 0.16) { const b = new THREE.Mesh(barra2, ferro); b.position.set(0, (H - 0.1) / 2, zz); dobra.add(b); }
+    for (const yy of [0.1, 1.6, H - 0.2]) { const t = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 1.2), ferro); t.position.set(0, yy, 0.6); dobra.add(t); }
+    const fech = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.2, 0.12), ferro); fech.position.set(-0.05 * s, 1.1, 1.1); dobra.add(fech);
+    portaCela = { min: V(x - 0.08, y, celaPortaZ0), max: V(x + 0.08, y + H, celaPortaZ1) };
+    if (!cela.aberta) solidos.push(portaCela);
+    // o banco e uma lâmpada dentro da cela
+    bloco(bancoX - 0.25, y, gz0 + 1.2, bancoX + 0.25, y + 0.45, gz1 - 1.2, madeira);
+    const lamp2 = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), luz); lamp2.position.set(x + s * W / 2, y + H - 0.25, z); grupo.add(lamp2);
+    cela.pos.set(x - s * 0.5, y + 1.1, z); cela.dentro.set(x + s * W / 2, y, z);
+    if (mae.modo === 'cela') reiniciarFamiliaNaCela();
+  }
+  function reiniciarFamiliaNaCela() {
+    colocar(mae, bancoX - celaS * 0.15, (gz0 + gz1) / 2 - 0.7, -celaS * Math.PI / 2, celaY); mae.tocar('Sentado', 0);
+    colocar(filho, bancoX - celaS * 0.15, (gz0 + gz1) / 2 + 0.7, -celaS * Math.PI / 2, celaY); filho.tocar('Sentado', 0);
+  }
   function colocar(P, x, z, ang, y = null) { P.raiz.position.set(x, y ?? alturaExt(x, z), z); P.raiz.rotation.y = ang; P.raiz.visible = true; P.ultimo.copy(P.raiz.position); P.preso = 0; }
   function reiniciar() {
     colocar(pai, casaPai.x, casaPai.z, ang0, casaPai.y); pai.tocar('Idle', 0);
     // a mãe e o filho sentados no banco da cela, olhando para as grades
-    colocar(mae, bancoX - 0.15, (gz0 + gz1) / 2 - 0.7, -Math.PI / 2, DY + 0.0); mae.tocar('Sentado', 0);
-    colocar(filho, bancoX - 0.15, (gz0 + gz1) / 2 + 0.7, -Math.PI / 2, DY + 0.0); filho.tocar('Sentado', 0);
+    colocar(mae, bancoX - celaS * 0.15, (gz0 + gz1) / 2 - 0.7, -celaS * Math.PI / 2, celaY); mae.tocar('Sentado', 0);
+    colocar(filho, bancoX - celaS * 0.15, (gz0 + gz1) / 2 + 0.7, -celaS * Math.PI / 2, celaY); filho.tocar('Sentado', 0);
     mae.modo = filho.modo = 'cela'; pai.modo = 'casa';
     cela.aberta = false; cela.abre = 0; dobra.rotation.y = 0;
+    for (const b of solidosGrade) if (!solidos.includes(b)) solidos.push(b);
     if (!solidos.includes(portaCela)) solidos.push(portaCela);
   }
   Promise.all([pai.carregado, mae.carregado, filho.carregado]).then(() => reiniciar());
@@ -233,7 +276,7 @@ export function criarResgate(cena, { altura, solidos, malhasSolidas, acertaveis,
     if (!P.raiz.visible || longe > 24 || P.preso > 3) {
       const a = Math.atan2(r.x - j.x, r.z - j.z) || 0;
       colocar(P, j.x + Math.sin(a) * dist * 0.8, j.z + Math.cos(a) * dist * 0.8, a + Math.PI);
-      P.raiz.position.y = Math.max(alturaExt(P.raiz.position.x, P.raiz.position.z), j.y - 0.2);
+      P.raiz.position.y = Math.max(chaoDaFamilia(P.raiz.position.x, P.raiz.position.z, j.y), j.y - 0.2);
       return;
     }
     const falta = longe - dist;
@@ -245,7 +288,7 @@ export function criarResgate(cena, { altura, solidos, malhasSolidas, acertaveis,
       r.x = p0.x; r.z = p0.z;
       P.olharPara(j.x, j.z);
     }
-    r.y += (alturaExt(r.x, r.z) - r.y) * Math.min(1, dt * 12);
+    r.y += (chaoDaFamilia(r.x, r.z, r.y) - r.y) * Math.min(1, dt * 12);
     if (P.vel < 0.3) P.tocar('Idle'); else if (P.vel < 2.6) P.tocar('Walk', 0.3, Math.max(0.6, P.vel / 1.4)); else P.tocar('Run', 0.3, Math.max(0.8, P.vel / 3.8));
     // preso: queria andar e quase não saiu do lugar
     if (falta > 1.5 && Math.hypot(r.x - P.ultimo.x, r.z - P.ultimo.z) < dt * 0.4) P.preso += dt; else P.preso = Math.max(0, P.preso - dt);
@@ -254,11 +297,11 @@ export function criarResgate(cena, { altura, solidos, malhasSolidas, acertaveis,
 
   function atualizar(dt, { jogador, escondido, camera }) {
     // a porta da cela abrindo
-    if (cela.aberta && cela.abre < 1) { cela.abre = Math.min(1, cela.abre + dt * 1.5); dobra.rotation.y = -cela.abre * 1.7; }
+    if (cela.aberta && cela.abre < 1) { cela.abre = Math.min(1, cela.abre + dt * 1.5); dobra.rotation.y = -cela.abre * 1.7 * celaS; }
     for (const P of [mae, filho]) {
       if (P.modo === 'levanta') {
         P.tLev += dt;
-        if (P.tLev > 0.6) { P.raiz.position.x = Math.min(P.raiz.position.x, bancoX - 0.6); P.modo = 'segue'; }
+        if (P.tLev > 0.6) { P.raiz.position.x = celaS > 0 ? Math.min(P.raiz.position.x, bancoX - 0.6) : Math.max(P.raiz.position.x, bancoX + 0.6); P.modo = 'segue'; }
       } else if (P.modo === 'segue') seguir(P, dt, jogador, P === mae ? 1.8 : 2.7, escondido);
     }
     // os movimentos só são calculados de perto (como as outras pessoas)
@@ -272,6 +315,6 @@ export function criarResgate(cena, { altura, solidos, malhasSolidas, acertaveis,
 
   return {
     pai, mae, filho, casaPai, ang0, posBanco, cela, abrirCela, alturaExt, sobreEstrutura, guardas, atualizar, reiniciar, colocar,
-    navio: V((N0 + N1) / 2, DY, zp), grupo,
+    navio: V((N0 + N1) / 2, DY, zp), grupo, levarCela, set chaoExtra(f) { chaoExtra = f; },
   };
 }
