@@ -50,12 +50,23 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
   let nNavios = 0;
   const prontos = [];
   const cascoFundo = new THREE.MeshStandardMaterial({ color: 0x2e3338, roughness: 0.65, metalness: 0.5 });
-  const metalEscada = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.4, metalness: 0.8 });
+  const metalEscada = new THREE.MeshStandardMaterial({ color: 0x5c6267, roughness: 0.55, metalness: 0.7 });
   // a parte de dentro dos navios: paredes de metal pintado, chão de chapa, luzes do teto, caixotes e tambores
   // (um brilho fraco próprio nas paredes, no teto e no chão do porão: a luz das lâmpadas rebatendo, para nada ficar preto)
-  const salaParede2 = new THREE.MeshStandardMaterial({ color: 0x8a958f, roughness: 0.7, metalness: 0.25, emissive: 0x3a3f3c, emissiveIntensity: 0.6 });
-  const salaTeto = new THREE.MeshStandardMaterial({ color: 0x6c7470, roughness: 0.8, metalness: 0.2, emissive: 0x2c302e, emissiveIntensity: 0.6 });
-  const salaChao = new THREE.MeshStandardMaterial({ color: 0x5a6064, roughness: 0.55, metalness: 0.5, emissive: 0x24282a, emissiveIntensity: 0.6 });
+  // o porão (30/12/2026, "o mais realista possível"): chapas de aço fotografadas de verdade (Poly Haven, CC0), com
+  // relevo, aspereza e brilho de metal: o piso de chapa, as paredes de aço enferrujado e o teto de chapa rebitada.
+  // Um brilho fraco próprio (a luz das lâmpadas rebatendo) para nada ficar preto
+  const salaParede2 = materialPBR('chapa-parede', { metros: 2.5, cor: 0xc8cfc8, metal: true, emissive: 0x2a2e2c, emissiveIntensity: 0.5 });
+  const salaTeto = materialPBR('chapa-teto', { metros: 2, cor: 0xb8bcbc, metal: true, emissive: 0x222624, emissiveIntensity: 0.5 });
+  const salaChao = materialPBR('chapa-piso', { metros: 1.5, metal: true, emissive: 0x1c2022, emissiveIntensity: 0.5 });
+  const viga = materialPBR('chapa-parede', { metros: 1.5, cor: 0x9aa39c, metal: true, emissive: 0x222624, emissiveIntensity: 0.4 });
+  const cano = materialPBR('metal', { metros: 1, cor: 0x8a8f94, metal: true });
+  const canoQuente = materialPBR('metal-pintado', { metros: 1, cor: 0xb04a2a, metal: true });
+  const gaiola = new THREE.MeshStandardMaterial({ color: 0x2a2c2e, roughness: 0.5, metalness: 0.8 });
+  // os modelos do porão (Poly Haven, CC0): o barril de óleo e a caixa de munição
+  const leitorPorao = new GLTFLoader();
+  const modeloPorao = (n) => new Promise((ok) => leitorPorao.load('modelos/porao/' + n + '.glb', (g) => { g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } }); ok(g.scene); }, undefined, () => ok(null)));
+  const PORAO = { barril: modeloPorao('barril'), municao: modeloPorao('caixa-municao') };
   const salaLuz = new THREE.MeshStandardMaterial({ color: 0xfff4d8, emissive: 0xfff0d0, emissiveIntensity: 2.5 });
   const caixote = new THREE.MeshStandardMaterial({ color: 0x6b5236, roughness: 0.85 });
   const navios = [];             // { x, z, r, altura(x, z) }: cada navio grande, para achar a altura em cima dele
@@ -198,16 +209,43 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
           else if (((ix * 73 + iz * 151 + id * 37) % 23) === 0) caixotes.push([ix, iz]);
           else livres.push(w);
         });
-        const iCol = new THREE.InstancedMesh(new THREE.BoxGeometry(0.7, H, 0.7), metalEscuro, colunas.length);
+        // as colunas: vigas em I de aço (duas abas e a alma), do chão ao teto
+        const vigaI = mergeGeometries([new THREE.BoxGeometry(0.5, H, 0.06).translate(0, 0, 0.22), new THREE.BoxGeometry(0.5, H, 0.06).translate(0, 0, -0.22), new THREE.BoxGeometry(0.06, H, 0.44)]);
+        const iCol = new THREE.InstancedMesh(vigaI, viga, colunas.length);
         colunas.forEach(([ix, iz], k) => { const l = loc(ix, iz); iCol.setMatrixAt(k, m4.compose(pp.set(l.x, chao + H / 2, l.z), qq.identity(), um));
-          const w = meioCel(ix, iz), r = 0.35 * giro; solidos.push({ min: new THREE.Vector3(w.x - r, chao, w.z - r), max: new THREE.Vector3(w.x + r, teto, w.z + r) }); });
-        const iCx = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 1.4, 1.4), caixote, caixotes.length);
-        caixotes.forEach(([ix, iz], k) => { const l = loc(ix, iz); iCx.setMatrixAt(k, m4.compose(pp.set(l.x, chao + 0.7, l.z), qq.identity(), um));
-          const w = meioCel(ix, iz), r = 0.7 * giro; solidos.push({ min: new THREE.Vector3(w.x - r, chao, w.z - r), max: new THREE.Vector3(w.x + r, chao + 1.4, w.z + r) }); });
+          const w = meioCel(ix, iz), r = 0.3 * giro; solidos.push({ min: new THREE.Vector3(w.x - r, chao, w.z - r), max: new THREE.Vector3(w.x + r, teto, w.z + r) }); });
+        // a carga: pilhas de caixotes, barris de óleo em grupos e caixas de munição (os barris e as caixas são modelos de verdade)
+        const pilhas = [], barris = [], municoes = [];
+        caixotes.forEach((c, k) => (k % 3 === 0 ? barris : k % 3 === 1 ? pilhas : municoes).push(c));
+        const iCx = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 1.4, 1.4), caixote, pilhas.length * 2);
+        pilhas.forEach(([ix, iz], k) => { const l = loc(ix, iz);
+          iCx.setMatrixAt(k * 2, m4.compose(pp.set(l.x, chao + 0.7, l.z), qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), (ix * 13 % 5) * 0.06), um));
+          iCx.setMatrixAt(k * 2 + 1, m4.compose(pp.set(l.x + 0.08, chao + 2.1, l.z - 0.06), qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.35 + (iz % 3) * 0.1), new THREE.Vector3(0.85, 0.85, 0.85)));
+          const w = meioCel(ix, iz), r = 0.72 * giro; solidos.push({ min: new THREE.Vector3(w.x - r, chao, w.z - r), max: new THREE.Vector3(w.x + r, chao + 2.7, w.z + r) }); });
+        const pegaModelo = (onde, lista, quantos, prom) => prom.then((m0) => { if (!m0) return; const b0 = new THREE.Box3().setFromObject(m0), alto = b0.max.y - b0.min.y;
+          lista.forEach(([ix, iz]) => { const l = loc(ix, iz);
+            for (let n = 0; n < quantos; n++) { const c = m0.clone(); const a0 = n * 2.4 + ix; c.position.set(l.x + Math.cos(a0) * (quantos > 1 ? 0.45 : 0), chao - b0.min.y, l.z + Math.sin(a0) * (quantos > 1 ? 0.45 : 0)); c.rotation.y = ix * 1.7 + n; onde.add(c); }
+            const w = meioCel(ix, iz), r = (quantos > 1 ? 0.8 : 0.45) * giro; solidos.push({ min: new THREE.Vector3(w.x - r, chao, w.z - r), max: new THREE.Vector3(w.x + r, chao + alto, w.z + r) }); }); });
+        pegaModelo(D, barris, 3, PORAO.barril);
+        pegaModelo(D, municoes, 1, PORAO.municao.then((m0) => { if (m0) m0.scale.setScalar(1.6); return m0; }));
+        // os canos no teto, ao longo do navio (frios e quentes), e as caixas de luz com grade
+        const canos = new THREE.Group(); D.add(canos);
+        const ladoMin = Math.min(...cels.map(([ix, iz]) => (eixoX ? iz : ix))), ladoMax = Math.max(...cels.map(([ix, iz]) => (eixoX ? iz : ix)));
+        const aoMin = Math.min(...cels.map(([ix, iz]) => (eixoX ? ix : iz))), aoMax = Math.max(...cels.map(([ix, iz]) => (eixoX ? ix : iz)));
+        [[0.25, 0.12, cano], [0.5, 0.08, canoQuente], [0.75, 0.12, cano]].forEach(([f, r, mat]) => {
+          const li = Math.round(ladoMin + (ladoMax - ladoMin) * f);
+          const p0 = eixoX ? loc(aoMin, li) : loc(li, aoMin), p1 = eixoX ? loc(aoMax, li) : loc(li, aoMax);
+          const comp0 = p0.distanceTo(p1) + C; const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, comp0, 10), mat);
+          t.position.set((p0.x + p1.x) / 2, teto - 0.35 - r, (p0.z + p1.z) / 2); if (eixoX) t.rotation.z = Math.PI / 2; else t.rotation.x = Math.PI / 2; canos.add(t);
+        });
         // as luzes do teto: uma faixa acesa a cada 2 células
         const luzes = cels.filter(([ix, iz]) => ix % 2 === 0 && iz % 2 === 0);
-        const iLuz = new THREE.InstancedMesh(new THREE.BoxGeometry(eixoX ? 1.8 : 0.3, 0.06, eixoX ? 0.3 : 1.8), salaLuz, luzes.length);
-        luzes.forEach(([ix, iz], k) => { const l = loc(ix, iz); iLuz.setMatrixAt(k, m4.compose(pp.set(l.x, teto - 0.03, l.z), qq.identity(), um)); });
+        // cada luz: um tubo aceso dentro de uma grade de proteção (como as luzes de navio)
+        const iLuz = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.07, 1.2, 8).rotateZ(Math.PI / 2).rotateY(eixoX ? 0 : Math.PI / 2), salaLuz, luzes.length);
+        const grade0 = mergeGeometries([0.25, 0, -0.25].flatMap((dz) => [new THREE.BoxGeometry(1.4, 0.02, 0.02).translate(0, -0.12, dz)]).concat([new THREE.BoxGeometry(1.4, 0.04, 0.34).translate(0, 0.08, 0)]));
+        const iGrade = new THREE.InstancedMesh(grade0.rotateY(eixoX ? 0 : Math.PI / 2), gaiola, luzes.length);
+        luzes.forEach(([ix, iz], k) => { const l = loc(ix, iz); iLuz.setMatrixAt(k, m4.compose(pp.set(l.x, teto - 0.2, l.z), qq.identity(), um)); iGrade.setMatrixAt(k, m4.compose(pp.set(l.x, teto - 0.2, l.z), qq.identity(), um)); });
+        iGrade.frustumCulled = false; D.add(iGrade);
         for (const im of [iChao, iTeto, iPar, iCol, iCx, iLuz]) { im.receiveShadow = true; im.castShadow = im !== iLuz && im !== iTeto && im !== iChao; im.frustumCulled = false; D.add(im); }
         for (const im of [iPar, iCol, iCx]) acertaveis.push(im);
         // a escada de dentro, no pé da entrada (até o teto)

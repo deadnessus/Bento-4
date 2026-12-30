@@ -18,3 +18,4 @@ Luz baseada em imagem (src/graficos.js, lida por src/hdr.js):
 Cabanas realistas das montanhas (src/cabana.js, criarCabanaReal; 28/12/2026), do Poly Haven, CC0, reduzidas para 512:
 - tabuas-cabana: "Dark Planks" (tábuas escuras sobrepostas de cabana)   - zinco: "Corrugated Iron" (zinco ondulado)
 - assoalho: "Old Wood Floor" (assoalho velho)                          - pedra-base: "Old Stone Wall" (base e chaminé)
+- chapa-piso (metal_plate), chapa-parede (rusty_metal_02) e chapa-teto (metal_plate_02): o porão dos navios. Poly Haven, CC0.

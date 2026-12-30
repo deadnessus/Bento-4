@@ -245,3 +245,9 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
 - Uma lâmpada acompanha você lá dentro, e as paredes têm um brilho fraco próprio.
 - 4 guardas a mais em cada porão (7 por navio grande). Só veem você quando você está no porão deles.
 - A cela da missão do resgate, com a mãe e o menino, mudou para o porão do porta-aviões da praia do leste.
+
+## O porão mais realista (30/12/2026)
+- Chão de chapa xadrez, paredes de aço enferrujado e teto de chapa rebitada, com fotos de chapas de verdade (Poly Haven, CC0).
+- Vigas em I no lugar das colunas, barris de óleo e caixas de munição de verdade (Poly Haven, CC0), pilhas de caixotes, canos no teto e luzes com grade.
+- A câmera também para nas coisas baixas (caixotes, barris).
+- Quando você entra no porão, os guardas de fora desistem na hora: só os de dentro atacam lá dentro.

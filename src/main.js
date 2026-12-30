@@ -2113,7 +2113,7 @@ let malhasCamera = null, caixasPerto = [], caixasX = 1e9, caixasZ = 1e9;
 function raioNasCaixas(o, d, far) {
   if (Math.hypot(o.x - caixasX, o.z - caixasZ) > 6) {
     caixasX = o.x; caixasZ = o.z;
-    caixasPerto = solidos.filter((s) => s.max.x > o.x - 16 && s.min.x < o.x + 16 && s.max.z > o.z - 16 && s.min.z < o.z + 16 && (s.max.y - s.min.y > 1.2 || s.teto)); // (o teto do porão também segura a câmera)
+    caixasPerto = solidos.filter((s) => s.max.x > o.x - 16 && s.min.x < o.x + 16 && s.max.z > o.z - 16 && s.min.z < o.z + 16 && (s.max.y - s.min.y > 0.5 || s.teto)); // (o teto do porão e as coisas baixas também seguram a câmera)
   }
   let melhor = Infinity;
   for (const s of caixasPerto) {

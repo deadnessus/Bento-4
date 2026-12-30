@@ -391,7 +391,8 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
           if (P.tVer <= 0) { P.tVer = 0.3; P.vendo = podeVer(P) && linhaLivre(px, P.raiz.position.y + 1.6, pz, jogador.x, jogador.y + (jogadorAgachado ? 0.8 : 1.4), jogador.z, P.chaoY != null); }
           const some = (!jogadorNaPraia && jogadorDentro === null) || !podeVer(P) || (jogadorAgachado && (!P.vendo || d > 30));
           P.perdido = some ? P.perdido + dt : 0;
-          if (P.perdido > 4 || !jogadorVivo) { P.estado = 'volta'; P.perdido = 0; if (P.arma) P.arma.g.visible = false; continue; }
+          // você entrou no porão de um navio (ou saiu dele): os guardas do outro lado desistem na hora e não atiram mais
+          if (P.perdido > 4 || !jogadorVivo || !podeVer(P)) { P.estado = 'volta'; P.perdido = 0; if (P.arma) P.arma.g.visible = false; continue; }
         }
         if (!jogadorVivo || d > 120) { // você morreu ou foi longe: desiste
           if (P.tipo === 'guarda') { P.estado = 'volta'; P.perdido = 0; if (P.arma) P.arma.g.visible = false; continue; }

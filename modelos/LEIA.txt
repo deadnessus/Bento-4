@@ -137,3 +137,4 @@ A família da missão do resgate (desde 28/12/2026), em modelos/familia/:
   Idle_Talking_Loop, Sitting_Enter, Sitting_Idle_Loop e Interact da Universal Animation Library 1 (Quaternius, CC0),
   adaptados a cada um pela skill movimentos-humanos. Chorar (sentado, com as mãos no rosto) e Abracar foram criados
   com poses-chave pela mesma skill (receitas em ferramentas/receita-familia.json).
+- porao/barril.glb (Barrel_01) e porao/caixa-municao.glb (ammo_box): a carga do porão dos navios. Poly Haven, CC0.
