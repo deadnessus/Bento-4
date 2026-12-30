@@ -277,3 +277,6 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
 - Perspectiva aérea: o que está longe perde cor e fica azulado e mais claro.
 - Conferido em fotos (antes e depois) e corrigido: o casco escondido deixava o sol entrar e clarear as paredes do porão; agora o teto e as paredes do porão fazem sombra.
 - Ao usar a escotilha, a câmera vai junto na hora (antes ela atravessava o casco por um instante).
+
+## Como montar a página do jogo no Claude (30/12/2026)
+- `node ferramentas/montar-pagina-claude.mjs <pasta fora do repositório>` monta a cópia que roda como página no Claude (os modelos vão compactados, porque a página não aceita `.glb`). Qualquer conta consegue refazer a página com ele. Depois de publicar, a página precisa das capacidades `db` e `user`, para o jogo salvo.
