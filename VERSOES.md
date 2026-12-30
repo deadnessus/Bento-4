@@ -231,3 +231,10 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
   pé da escada de dentro, traz de volta. As paredes e os caixotes não deixam passar.
 - Os guardas da praia e dos navios fazem ronda (andam devagar uns 8 m para um lado e voltam, parando nas pontas) e,
   em combate, atiram de até 30 m quando veem você (antes, só a 13 m).
+
+## Entrar no navio (30/12/2026)
+- A escotilha da parte de dentro agora fica no convés, logo ao lado do alto da escada de subir (3,5 m), com uma luz
+  verde e uma seta verde acesa girando em cima dela. "Entrar no navio" leva para a sala de carga.
+- O navio de aço também ganhou a sala de carga (embaixo do convés mais baixo dele).
+- Uma boia laranja acesa marca o pé da escada na água, para achar a subida nadando.
+- A escada vai até a altura do convés (quando a beirada é mais baixa, um degrau de metal cobre a diferença).

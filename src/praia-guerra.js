@@ -59,6 +59,7 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
   const tambor = new THREE.MeshStandardMaterial({ color: 0x3f5f3a, roughness: 0.5, metalness: 0.5 });
   const navios = [];             // { x, z, r, altura(x, z) }: cada navio grande, para achar a altura em cima dele
   const salas = [];              // a parte de dentro de cada navio (o jogo liga a escotilha: aoTerSala)
+  const setasEscotilha = [];     // as setas acesas em cima das escotilhas (sobem e descem)
   let aoTerSala = () => {};
   function modelo(nome, { x, z, ang, escala, acamp }) {
     const id = nNavios++;
@@ -106,6 +107,15 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
         for (let da = -4; da <= 4 && ok; da++) for (let dl = -2; dl <= 2 && ok; dl++) { const h = cel(a + da, l + dl); if (h === null || Math.abs(h - h0) > 0.6) ok = false; }
         if (ok && h0 * escala > 7) sala = { a, l, topo: h0 * escala };
       }
+      // (o navio de aço tem o convés em degraus: aí vale qualquer lugar com casco em volta, embaixo do convés mais baixo)
+      for (let k = 0; k < NA && !sala; k++) {
+        const a = Math.round(NA / 2) + (k % 2 ? 1 : -1) * Math.ceil(k / 2), l = Math.round(NL / 2);
+        let ok = true, menor = Infinity;
+        for (let da = -4; da <= 4 && ok; da++) for (let dl = -2; dl <= 2 && ok; dl++) { const h = cel(a + da, l + dl); if (h === null) ok = false; else menor = Math.min(menor, h); }
+        if (ok && menor * escala > 6.3) sala = { a, l, topo: menor * escala };
+      }
+      const inv0 = new THREE.Matrix4().copy(g.matrixWorld).invert(), q0 = new THREE.Vector3();
+      const alturaEm = (x, z) => { q0.set(x, 0, z).applyMatrix4(inv0); const h = alt(Math.floor((q0.x - G.x0) / P), Math.floor((q0.z - G.z0) / P)); return h === null ? null : Math.max(1, h * escala); };
       const naSala = (ix, iz) => sala && Math.abs(iAo(ix, iz) - sala.a) <= 3 && Math.abs(iLa(ix, iz) - sala.l) <= 1;
       for (let iz = 0; iz < NZ; iz++) for (let ix = 0; ix < NX; ix++) {
         const h = alt(ix, iz); if (h === null) continue;
@@ -128,11 +138,22 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
       let lBorda = Math.round(NL / 2), passoL = (eixoX ? lado.dot(g.localToWorld(new THREE.Vector3(0, 0, 1)).sub(g.position)) : lado.dot(g.localToWorld(new THREE.Vector3(1, 0, 0)).sub(g.position))) > 0 ? 1 : -1;
       while (cel(aEsc, lBorda + passoL) !== null) lBorda += passoL;
       const hEsc = cel(aEsc, lBorda), cBorda = eixoX ? meioCel(aEsc, lBorda) : meioCel(lBorda, aEsc);
-      const ex = cBorda.x + lado.x * (meia + 0.05), ez = cBorda.z + lado.z * (meia + 0.05), y0 = -1.35, y1 = Math.max(1, hEsc * escala);
+      // (a beirada às vezes é mais baixa que o convés: a escada vai até a altura do convés logo atrás dela, e um degrau
+      // de metal cobre a beirada até lá, para sair da escada direto no convés)
+      const hDentro = Math.max(hEsc, cel(aEsc, lBorda - passoL) ?? hEsc, cel(aEsc, lBorda - 2 * passoL) ?? hEsc);
+      const ex = cBorda.x + lado.x * (meia + 0.05), ez = cBorda.z + lado.z * (meia + 0.05), y0 = -1.35, y1 = Math.max(1, hDentro * escala);
+      if (hDentro > hEsc + 0.05) {
+        solidos.push({ min: new THREE.Vector3(cBorda.x - meia, fundoY, cBorda.z - meia), max: new THREE.Vector3(cBorda.x + meia, y1, cBorda.z + meia) });
+        const deg = new THREE.Mesh(new THREE.BoxGeometry(P * escala, y1 - hEsc * escala, P * escala), metalEscuro);
+        deg.position.set(cBorda.x, (y1 + hEsc * escala) / 2, cBorda.z); deg.rotation.y = Math.atan2(lado.x, lado.z); deg.receiveShadow = true; grupo.add(deg);
+      }
       const esc = new THREE.Group(); esc.position.set(ex + lado.x * 0.12, 0, ez + lado.z * 0.12); esc.rotation.y = Math.atan2(lado.x, lado.z); grupo.add(esc);
       const alto = y1 - y0 + 1.1;
       for (const sx of [-0.3, 0.3]) { const tr = new THREE.Mesh(new THREE.BoxGeometry(0.06, alto, 0.06), metalEscada); tr.position.set(sx, y0 + alto / 2, 0); esc.add(tr); }
       for (let yy = y0 + 0.3; yy < y1 + 0.05; yy += 0.32) { const d = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.6, 6), metalEscada); d.rotation.z = Math.PI / 2; d.position.set(0, yy, 0); esc.add(d); }
+      // uma boia laranja acesa no pé da escada, para achar a subida de longe, nadando
+      const boia = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.16, 10, 24), new THREE.MeshStandardMaterial({ color: 0xff7a1a, emissive: 0xff5a00, emissiveIntensity: 1.6 }));
+      boia.rotation.x = Math.PI / 2; boia.position.set(ex + lado.x * 1.1, 0.08, ez + lado.z * 1.1); grupo.add(boia);
       const e = { x: ex, z: ez, nx: lado.x, nz: lado.z, y0, y1, navio: true };
       escadasNavio.push(e); aoTerEscada(e);
 
@@ -161,12 +182,19 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
         const xEsc = -A / 2 + 0.35, esc2 = new THREE.Group(); esc2.position.set(xEsc, 0, 0); S.add(esc2);
         for (const sz of [-0.3, 0.3]) { const tr = new THREE.Mesh(new THREE.BoxGeometry(0.06, H + 1.2, 0.06), metalEscada); tr.position.set(0, (H + 1.2) / 2, sz); esc2.add(tr); }
         for (let yy = 0.3; yy < H + 0.8; yy += 0.32) { const d = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.6, 6), metalEscada); d.rotation.x = Math.PI / 2; d.position.set(0, yy, 0); esc2.add(d); }
-        const esco = new THREE.Group(); esco.position.set(xEsc + 0.3, H + 0.5, 0); S.add(esco);
+        // a escotilha (a entrada): no convés, logo ao lado do alto da escada de subir, com a tampa aberta, uma luz verde e
+        // uma seta acesa em cima, para achar fácil (pedido do dono, 30/12/2026: "faça uma forma de entrar no navio")
+        const hx = cBorda.x - lado.x * 2.2, hz = cBorda.z - lado.z * 2.2, hy = alturaEm(hx, hz) ?? y1;
+        const esco = new THREE.Group(); esco.position.set(hx, hy, hz); esco.rotation.y = Math.atan2(lado.x, lado.z); grupo.add(esco);
         const borda = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.35, 1.4), metalEscuro); borda.position.y = 0.17; esco.add(borda);
-        const tampa = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.08, 1.3), metalEscada); tampa.position.set(0.7, 0.8, 0); tampa.rotation.z = Math.PI / 2 - 0.25; esco.add(tampa);
-        const dentro = S.localToWorld(new THREE.Vector3(xEsc + 1.2, 0, 0)), fora = S.localToWorld(new THREE.Vector3(xEsc + 0.3, 0, 1.6));
-        salas.push({ navio: id, escotilha: S.localToWorld(new THREE.Vector3(xEsc + 0.3, H + 0.5, 0)), pe: S.localToWorld(new THREE.Vector3(xEsc + 0.3, 0, 0)),
-          dentro: { x: dentro.x, y: chao + 0.02, z: dentro.z }, fora: { x: fora.x, y: sala.topo + 0.02, z: fora.z }, ang: Math.atan2(ao.x, ao.z) });
+        const buraco = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.02, 1.1), new THREE.MeshBasicMaterial({ color: 0x050505 })); buraco.position.y = 0.36; esco.add(buraco);
+        const tampa = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.08, 1.3), metalEscada); tampa.position.set(0, 0.95, -0.75); tampa.rotation.x = -Math.PI / 2 + 0.25; esco.add(tampa);
+        const luz = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), new THREE.MeshStandardMaterial({ color: 0x40ff60, emissive: 0x30ff50, emissiveIntensity: 3 })); luz.position.set(0.6, 0.45, 0.6); esco.add(luz);
+        const seta = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.9, 16), new THREE.MeshStandardMaterial({ color: 0x40ff60, emissive: 0x30ff50, emissiveIntensity: 2 })); seta.rotation.x = Math.PI; seta.position.y = 2.6; esco.add(seta);
+        setasEscotilha.push({ seta, y: 2.6 });
+        const dentro = S.localToWorld(new THREE.Vector3(xEsc + 1.2, 0, 0)), fora = new THREE.Vector3(hx + lado.x * 1.3, hy, hz + lado.z * 1.3);
+        salas.push({ navio: id, escotilha: new THREE.Vector3(hx, hy + 0.6, hz), pe: S.localToWorld(new THREE.Vector3(xEsc + 0.3, 0, 0)),
+          dentro: { x: dentro.x, y: chao + 0.02, z: dentro.z }, fora: { x: fora.x, y: hy + 0.02, z: fora.z }, ang: Math.atan2(ao.x, ao.z) });
         aoTerSala(salas[salas.length - 1]);
       }
 
@@ -270,9 +298,12 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
   /** O jogador está na areia da praia (depois das montanhas)? */
   const naPraia = (x, z) => Math.hypot(x, z) > 590 && altura(x, z) < 7.5;
   // de longe (atrás das montanhas), a praia não é desenhada
+  let tSeta = 0;
   function atualizar(cam) {
     const r = Math.hypot(cam.x, cam.z);
     grupo.visible = r > 380;
+    tSeta += 1 / 60;
+    for (const A of setasEscotilha) { A.seta.position.y = A.y + Math.sin(tSeta * 3) * 0.25; A.seta.rotation.y += 0.03; }
   }
   /** A altura do convés de um navio grande em (x, z), ou null fora dos navios. */
   function alturaNavio(x, z) {
