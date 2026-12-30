@@ -16,6 +16,7 @@
 - **Atualização (coisas espalhadas, 2d88a49, 27/12/2026):** as pedras, plantas, galhos e lixo espalhados trouxeram mais 29 MB (veja a T-017). O celular carrega o mesmo que o computador: uns 127 MB no deserto e uns 190 MB perto do prédio, mais de três vezes o recomendado. No nível baixo, as coisas espalhadas poderiam usar só a cor (sem relevo nem aspereza), ou todas as imagens em 256.
 - **Atualização (coisas espalhadas rodada 2 e texturas PBR, 0db9cee, 27/12/2026):** as coisas espalhadas ficaram mais leves (veja a T-017, resolvida), mas as texturas PBR novas (`texturas/*.jpg`, 33 imagens de 512) trouxeram mais uns 44 MB. O celular agora carrega **171,7 MB** (cena espalhados-pedregulho), quase três vezes o recomendado, e o computador uns 218 MB perto do prédio. No celular, os relevos e as asperezas PBR em 256 (ou sem relevo nos que quase não têm, veja a T-009) economizariam uns 25 MB.
 - **Onde mexer:** `src/modelo.js`, `carregarModelo()` (o `src/pessoa.js` não existe mais) Para o barco, `src/carro.js` (o carregamento do `modelos/barco.glb`, no tipo 'barco'): no nível baixo, reduzir as três imagens do material para 512.: quando os gráficos estiverem no nível baixo (`gfx.nivel` em `src/main.js`, o mesmo do aviso "Gráficos ajustados para baixo"), reduzir as texturas para 512. Para a cópia repetida, `src/inimigo.js` (carregamento do `modelos/personagem.glb`), reaproveitando as texturas já carregadas pelo jogador.
+- **Atualização (porão dos navios, b1ff05f, 30/12/2026):** na cena porao-porta-avioes o celular carregou **324 MB** de texturas, contra 340 MB no computador. As 21 imagens do porão são 28 MB disso, no celular também em tamanho cheio (16 MB são cópias; veja a T-025). O resto veio de mudanças anteriores, que não foram revistas agora.
 
 #### T-004 · Insígnias reais do exército dos EUA na farda do soldado
 - **Gravidade:** menor
@@ -63,6 +64,7 @@
 - **Atualização (d6c1edc, 23/12/2026, escada tão quebrada e beiradas lascadas):** nenhuma imagem nova; o jogo continua em **161,5 MB** no computador e 145,4 MB no celular. As formas novas não aumentaram o peso das texturas.
 - **Atualização (coisas espalhadas, 2d88a49, 27/12/2026):** perto do prédio o jogo passou de 161,5 MB para uns **192 MB** no computador (as cenas espalhados-lixo, espalhados-latas e espalhados-concreto), por causa das 42 imagens novas dos `modelos/espalhados/*.glb` (29 MB). Uns 8 MB são cópias de imagens que o prédio já carrega; veja a T-017.
 - **Atualização (coisas espalhadas rodada 2 e texturas PBR, 0db9cee, 27/12/2026):** perto do prédio o jogo está em uns **218 MB** no computador (as cópias das coisas espalhadas saíram, uns 19 MB a menos, mas as texturas PBR somaram uns 44 MB) e uns 140 a 180 MB longe dele. Dá para tirar uns 10 MB sem perder nada na tela: os relevos PBR quase lisos (#34 `piso-relevo`, contraste 1,1; #51 `reboco-relevo`, 1,9; #39 `tecido-relevo`, 2,0; #120 `ferrugem-relevo`, 1,8) podem sair ou ir para 256, e os mapas de aspereza (`-arm.jpg`) em 256 ficam iguais na tela. Continuam valendo os itens (3) e (4) acima.
+- **Atualização (porão dos navios, b1ff05f e cc2600a, 30/12/2026):** o jogo usou **340 MB** na cena porao-porta-avioes, 326 MB na porao-navio-aco e 301 MB na montanhas-erosao. O porão trouxe 28 MB (16 MB são cópias; veja a T-025).
 
 #### T-010 · Teto parece papelão liso, pouco destruído
 - **Gravidade:** menor
@@ -141,6 +143,41 @@
 - **Textura e cena:** #44 a #46 (`tabuas`) nas caixas da arena, #53 a #55 (`metal`) no canhão, #29, #36, #37 (`madeira`) na porta das casinhas, #41 a #43 (`metal-pintado`) na caixa de itens · cenas pbr-arena-caixas, pbr-canhao, pbr-casinha, pbr-torre, espalhados-lixo, espalhados-tv e espalhados-concreto
 - **O que está errado e o que deveria ser:** o sol do jogo fica baixo, no norte (-z), e várias câmeras olham para o norte, com o sol na frente (ele aparece na foto em pbr-torre, pbr-arena-caixas, pbr-casinha e pbr-canhao). O lado que a câmera vê fica na sombra: as caixas de madeira da arena e o canhão parecem blocos pretos, sem dar para ver a textura. Não dá para saber se o problema é a luz ou a textura (a foto das tábuas, #44, já é escura: brilho 70; a do metal, #53, brilho 51, com tom 0x9aa0a8 fica quase preta mesmo no sol). Ficaram **não conferidos**: a porta, o batente e a maçaneta das casinhas (a porta não aparece), as caixas de itens (nenhuma cena mostra) e as madeiras e o canhão no sol. Deveria: câmeras do lado norte da coisa, olhando para o sul (sol atrás da câmera), e uma cena para a porta das casinhas e outra para a caixa de itens. Se depois disso as caixas da arena e o canhão continuarem pretos, clarear o tom (tábuas com tom acima de 1 não dá: trocar o canhão para `metal-pintado` cinza, ou o tom do metal para 0xffffff).
 - **Onde mexer:** `texturas.config.json` (as cenas citadas: a posição da câmera com `z` menor que o alvo); depois, se preciso, `src/canhao.js` (`mCorpo`) e `src/arena.js` (`mCaixa`).
+
+#### T-023 · Porão dos navios: pontinhos claros brilhando nas paredes e no teto em volta das lâmpadas
+- **Gravidade:** importante
+- **Desde:** b1ff05f, 30/12/2026 (porão, rodada 1)
+- **Textura e cena:** aparece por cima da `chapa-parede` (#692 a #694) e da `chapa-teto` (#688, #695, #696) · cenas porao-porta-avioes (parede da direita), porao-porta-avioes (celular) e porao-navio-aco (em volta de todas as lâmpadas)
+- **O que está errado e o que deveria ser:** em volta de cada lâmpada a parede fica coberta de pontinhos amarelos soltos, como areia ou chuvisco de televisão, com anéis bem marcados. A foto da chapa não tem esses pontos. Como o sorteio deles muda com o tempo, no jogo devem ficar piscando (a foto parada não mostra isso). Deveria: uma mancha de luz lisa e suave em volta da lâmpada.
+- **Onde mexer:** causa provável, pela leitura do código (não testada): a luz rebatida de `src/luzglobal.js`, `criarGI()`. Cada ponto olha em poucas direções sorteadas (4 a 8) e, quando uma acerta o tubo aceso, soma uma luz muito forte. Teste rápido: desligar a luz rebatida no porão e ver se os pontos somem. Se sumirem: baixar o limite `min(..., vec3(2.0))` para uns 0,5 a 0,8, misturar com os vizinhos, ou deixar a luz rebatida desligada no porão e usar só o brilho próprio das paredes.
+
+#### T-024 · Porão dos navios: riscos de luz laranja nas junções das chapas da parede e uma faixa acesa no pé dela
+- **Gravidade:** importante
+- **Desde:** cc2600a, 30/12/2026 (porão, rodada 1)
+- **Textura e cena:** `chapa-parede` (#782 a #784 na cena porao-navio-aco) · cena porao-navio-aco: riscos tracejados em pé à direita da coluna do meio, linhas finas no teto, uma linha laranja na viga de cima e a faixa brilhante no chão, no pé da parede, atrás do personagem
+- **O que está errado e o que deveria ser:** a parede é feita de pedaços encostados, e entre eles aparecem riscos claros tracejados; no pé da parede há uma faixa acesa da cor do sol. Parece luz de fora vazando pelas frestas. Deveria: parede fechada, sem riscos, e nenhum sol dentro do porão.
+- **Onde mexer:** `src/praia-guerra.js`, onde são criados `iPar`, `iTeto` e `iChao`. Causa provável (não testada): as caixas têm exatamente o tamanho da célula (`C`) e só se encostam. Fazer cada pedaço um pouco maior (uns 4 a 5 cm no comprimento) e a parede entrar uns 20 a 30 cm no chão e no teto. Como a foto é posta pela posição no mundo, os pedaços sobrepostos continuam com o mesmo desenho, sem emenda.
+
+#### T-025 · Porão dos navios: 12 das 21 imagens novas são cópias de fotos que o jogo já carrega (16 MB à toa)
+- **Gravidade:** importante
+- **Desde:** b1ff05f, 30/12/2026 (porão, rodada 1)
+- **Textura e cena:** `chapa-parede` (#692 a #694) é a mesma foto da `ferrugem` (#36, #55, #56); `chapa-piso` (#697 a #699) é a mesma da `metal` (#60 a #62); as imagens de `modelos/porao/caixa-municao.glb` (#612, #700, #701) e `modelos/porao/caixote-militar.glb` (#705 a #707) são idênticas às de `modelos/acampamento/` (#111 a #113 e #108 a #110)
+- **O que está errado e o que deveria ser:** as 21 imagens do porão somam 28 MB na placa de vídeo, e 16 MB são repetidos. O jogo já está muito acima do recomendado (340 MB no computador e 324 MB no celular nesta cena; veja a T-003 e a T-009). Deveria: usar as fotos que já existem. Além disso, o relevo da caixa de munição (#700) é praticamente liso e o do teto (#695) quase: podem sair ou ir para 256.
+- **Onde mexer:** `src/praia-guerra.js`: `materialPBR('ferrugem', ...)` no lugar de `'chapa-parede'` e `materialPBR('metal', ...)` no lugar de `'chapa-piso'` (o `src/pbr.js` já reaproveita a imagem de mesmo nome), e apagar os 6 arquivos `texturas/chapa-parede-*` e `texturas/chapa-piso-*`. Para os dois modelos, carregar uma vez só e dividir entre `src/acampamento.js` e `src/praia-guerra.js`: só trocar o endereço não basta, porque cada carregamento cria as imagens de novo.
+
+#### T-026 · Porão dos navios: caixotes, caixa de munição, barris e teto não conferidos de perto
+- **Gravidade:** menor
+- **Desde:** b1ff05f, 30/12/2026 (porão, rodada 1)
+- **Textura e cena:** #702 a #704 (barril), #612, #700, #701 (caixa de munição), #705 a #707 (caixote militar), #708 a #710 (caixote de madeira), #688, #695, #696 (`chapa-teto`) · cenas porao-porta-avioes e porao-navio-aco
+- **O que está errado e o que deveria ser:** nas duas cenas os barris aparecem a média distância (parecem bons) e os caixotes e as caixas são só pontinhos no fundo; o teto fica escuro e não dá para ver as chapas. As imagens, abertas sozinhas, estão boas, mas no jogo ficaram **não conferidas**. Há letras pequenas em inglês na caixa de munição ("200 CARTRIDGES 7.62 MM") e no caixote militar ("HANDLE WITH CARE"); a caixa e o caixote já eram usados no acampamento.
+- **Onde mexer:** `texturas.config.json`: uma cena com a câmera a uns 2 ou 3 m de uma pilha de cada caixote, da caixa de munição e dos barris, e outra olhando para o teto perto de uma lâmpada.
+
+#### T-027 · Montanhas com erosão: picos em linhas retas e poucos sulcos à vista
+- **Gravidade:** menor
+- **Desde:** cc2600a, 30/12/2026 (erosão, rodada 1)
+- **Textura e cena:** forma do chão com a `rocha` (#31 a #33) · cena montanhas-erosao
+- **O que está errado e o que deveria ser:** a rocha está boa, sem esticar e sem repetição à vista. Mas o contorno dos picos contra o céu é feito de retas e pontas (dá para ver os triângulos), e só alguns sulcos largos aparecem: de longe quase não se percebe que a chuva cavou. À esquerda, a luz no ar tem uma borda reta deitada na encosta e, um pouco abaixo dela, uma fileira de pontinhos claros. Só há uma cena, contra o sol e com névoa; o lado das montanhas no sol ficou **não conferido**.
+- **Onde mexer:** `src/mundo.js` (a grade tem um ponto a cada 10 m, `CEL`: uma grade mais fina só nas montanhas daria sulcos menores, mas pesa mais; ou escurecer de leve o fundo dos sulcos na cor) e uma segunda cena em `texturas.config.json` com o sol atrás da câmera.
 
 ### Resolvidas
 
