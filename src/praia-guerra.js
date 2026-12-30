@@ -75,7 +75,7 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
   let aoTerSala = () => {};
   function modelo(nome, { x, z, ang, escala, acamp }) {
     const id = nNavios++;
-    for (let k = 0; k < 13; k++) guardasNavio.push({ x, z, ang: ang + k * 2, acamp, navio: id, dentro: k >= 4 }); // 4 no convés e 9 no porão
+    for (let k = 0; k < 20; k++) guardasNavio.push({ x, z, ang: ang + k * 2, acamp, navio: id, dentro: k >= 4 }); // 4 no convés e 16 no porão
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ang; g.scale.setScalar(escala); grupo.add(g);
     if (!modelos[nome]) modelos[nome] = new GLTFLoader().loadAsync('modelos/navios/' + nome + '.glb').then((gl) => {
       gl.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; for (const m of [].concat(o.material)) {
@@ -136,7 +136,7 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
       // a altura em cima do navio (para os guardas do convés) e o chão do porão (para quem está dentro)
       const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), q = new THREE.Vector3();
       const celDe = (x, z) => { q.set(x, 0, z).applyMatrix4(inv); return [Math.floor((q.x - G.x0) / P), Math.floor((q.z - G.z0) / P)]; };
-      const N = { id, x: g.position.x, z: g.position.z, r: Math.max(comp.x, comp.z) * escala * 0.75, D, teto, chao,
+      const N = { id, x: g.position.x, z: g.position.z, r: Math.max(comp.x, comp.z) * escala * 0.75, D, teto, chao, casco: [m, fundo],
         altura: (x, z) => { const [ix, iz] = celDe(x, z); const h = alt(ix, iz); return h === null ? null : Math.max(1, h * escala); },
         porao: (x, z) => { const [ix, iz] = celDe(x, z); return noPorao(ix, iz); } };
       navios.push(N);
@@ -286,7 +286,7 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
       const lugaresDentro = [];
       if (N.livres && N.livres.length) {
         const L0 = N.livres;
-        for (let k = 0; k < 9; k++) { const w = L0[Math.floor((k + 0.5) / 9 * L0.length)];
+        for (let k = 0; k < 16; k++) { const w = L0[Math.floor((k + 0.5) / 16 * L0.length)];
           lugaresDentro.push({ x: w.x, z: w.z, y: chao, chaoY: chao, ang: Math.atan2(ao.x, ao.z) + k * 1.6, ronda: { x: ao.x * (k % 2 ? 1 : -1), z: ao.z * (k % 2 ? 1 : -1) }, rondaDist: 6 }); }
       }
       prontos.push({ id, lugares, lugaresDentro }); aoNavioPronto(id, lugares, lugaresDentro);
@@ -401,7 +401,13 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
     // o porão aparece com você dentro dele (pelo jogador, não só pela câmera: se a câmera encosta no casco, o porão
     // não pode sumir e mostrar o lado de fora)
     const em = (N, p, y0) => Math.abs(p.x - N.x) < N.r && Math.abs(p.z - N.z) < N.r && y0 < N.teto + 0.4 && y0 > N.chao - 1.5 && N.porao(p.x, p.z);
-    for (const N of navios) { if (!N.D) continue; const v = em(N, cam, cam.y) || (jog && em(N, jog, jog.y + 0.5)); N.D.visible = v; if (v) dentro = N; }
+    for (const N of navios) {
+      if (!N.D) continue; const v = em(N, cam, cam.y) || (jog && em(N, jog, jog.y + 0.5)); N.D.visible = v; if (v) dentro = N;
+      // (30/12/2026, fotos do dono) o casco do modelo é mais estreito embaixo e cortava o porão por dentro (as
+      // paredes lisas e cinzas no meio do porão): com você no porão, o navio de fora não é desenhado (as paredes
+      // do porão fecham tudo)
+      for (const o of N.casco) o.visible = !v;
+    }
     if (dentro) { luzPorao.position.set(cam.x, dentro.teto - 0.6, cam.z); luzPorao.intensity = 11; } else luzPorao.intensity = 0;
     tSeta += 1 / 60;
     for (const A of setasEscotilha) { A.seta.position.y = A.y + Math.sin(tSeta * 3) * 0.25; A.seta.rotation.y += 0.03; }

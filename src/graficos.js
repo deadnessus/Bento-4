@@ -116,7 +116,10 @@ THREE.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\n varying float vFogDepth;\n
 THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\n vFogDepth = - mvPosition.z;\n vFogY = ((mvPosition.xyz - viewMatrix[3].xyz) * mat3(viewMatrix)).y;\n#endif';
 THREE.ShaderChunk.fog_pars_fragment = THREE.ShaderChunk.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth;\n varying float vFogY;');
 THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace('gl_FragColor.rgb = mix(',
-  'float nevoaBaixa = exp( - max( vFogY - 1.0, 0.0 ) * 0.045 ) * ( 1.0 - exp( - vFogDepth * 0.0065 ) ) * 0.6;\n\tfogFactor = 1.0 - ( 1.0 - fogFactor ) * ( 1.0 - nevoaBaixa );\n\tgl_FragColor.rgb = mix(');
+  'float nevoaBaixa = exp( - max( vFogY - 1.0, 0.0 ) * 0.045 ) * ( 1.0 - exp( - vFogDepth * 0.0065 ) ) * 0.6;\n\tfogFactor = 1.0 - ( 1.0 - fogFactor ) * ( 1.0 - nevoaBaixa );\n' +
+  // perspectiva aérea ("aerial perspective"): o que está longe perde cor e fica azulado e mais claro, como as
+  // montanhas vistas através de muito ar; o ar longe tem a cor do céu, um pouco mais azul que a névoa
+  '\tfloat ar = 1.0 - exp( - vFogDepth * 0.0022 );\n\tfloat cinzaAr = dot( gl_FragColor.rgb, vec3( 0.299, 0.587, 0.114 ) );\n\tgl_FragColor.rgb = mix( gl_FragColor.rgb, vec3( cinzaAr ), ar * 0.45 );\n\tvec3 corAr = mix( fogColor, fogColor * vec3( 0.82, 0.95, 1.22 ), 0.7 );\n\tgl_FragColor.rgb = mix( gl_FragColor.rgb, corAr, ar * 0.35 );\n\tgl_FragColor.rgb = mix(');
 export const CICLO = { manha: 300, tarde: 60, noite: 300, t: 40, parado: false };
 const C = (h) => new THREE.Color(h);
 const PALETA = {
@@ -128,8 +131,9 @@ export function estadoDoCiclo(t) {
   const { manha: M, tarde: T, noite: N } = CICLO, dia = M + T + N;
   t = ((t % dia) + dia) % dia;
   let e, az, parte;
-  if (t < M) { const k = t / M; e = -0.08 + 0.93 * Math.sin(k * Math.PI / 2); az = 1.45 * k; parte = 'manhã'; }
-  else if (t < M + T) { const k = (t - M) / T; e = 0.85 - 0.95 * (k * k * (3 - 2 * k)); az = 1.45 + (Math.PI - 1.45) * k; parte = 'tarde'; }
+  // (30/12/2026, "low sun shadows") o sol fica sempre baixo (no máximo uns 30 graus): as sombras ficam compridas
+  if (t < M) { const k = t / M; e = -0.08 + 0.58 * Math.sin(k * Math.PI / 2); az = 1.45 * k; parte = 'manhã'; }
+  else if (t < M + T) { const k = (t - M) / T; e = 0.5 - 0.6 * (k * k * (3 - 2 * k)); az = 1.45 + (Math.PI - 1.45) * k; parte = 'tarde'; }
   else { const k = (t - M - T) / N; e = -0.10 - 0.5 * Math.sin(Math.PI * k) + 0.02 * k; az = Math.PI + Math.PI * k; parte = 'noite'; }
   const sinE = Math.max(-1, Math.min(1, e)), cosE = Math.sqrt(1 - sinE * sinE);
   return { t, parte, sinE, sol: new THREE.Vector3(Math.cos(az) * cosE, sinE, -Math.sin(az) * cosE).normalize() };

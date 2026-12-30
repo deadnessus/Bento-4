@@ -2091,7 +2091,9 @@ function atualizarCamera(dt) {
     // Os raios são contra as caixas de batida (rápido); e a câmera fica 0,35 m antes da parede, não 0,25
     const up0 = new THREE.Vector3(0, 1, 0), lado0 = new THREE.Vector3().crossVectors(dir, up0).normalize();
     for (const [a1, b1] of [[0, 0], [0.3, 0.3], [-0.3, 0.3], [0.3, -0.3], [-0.3, -0.3]]) {
-      const o = pivo.clone().addScaledVector(lado0, a1).addScaledVector(up0, b1);
+      let o = pivo.clone().addScaledVector(lado0, a1).addScaledVector(up0, b1);
+      // (o canto da lente começa dentro de uma coluna ou parede encostada: o raio sai do meio, para não ignorar ela)
+      if (caixasPerto.some((c) => o.x > c.min.x && o.x < c.max.x && o.y > c.min.y && o.y < c.max.y && o.z > c.min.z && o.z < c.max.z)) o = pivo;
       const t = raioNasCaixas(o, dir, len + 0.4);
       if (t < dHit) dHit = t;
     }

@@ -8,6 +8,7 @@
 // "Cliff Side" (Poly Haven, CC0: paredões de Namaqualand, o mesmo deserto da foto do céu).
 // "solidos" e "malhasSolidas" ficam vazios: no mundo não há nada em cima do chão.
 import * as THREE from 'three';
+import { erodir } from './erosao.js';
 import { mapaNormaisAgua } from './mapas.js';
 import { texTerra } from './texturas.js';
 
@@ -109,6 +110,17 @@ export function criarMundo(cena) {
     const x = -TAM / 2 + i * CEL, z = -TAM / 2 + j * CEL, h = alturaIdeal(x, z), k = j * L + i;
     alt[k] = h; pos.set([x, h, z], k * 3); uv.set([x / 7.5, z / 7.5], k * 2); // uma repetição da foto da terra a cada 7,5 m
   }
+  // ---- a erosão pela água nas montanhas (sulcos e ravinas). Não vale no vale da cidade, nas casas secretas, na
+  // passagem do leste nem na praia (ali o chão tem de ficar como é)
+  erodir(alt, L, CEL, (i, j) => {
+    const x = -TAM / 2 + i * CEL, z = -TAM / 2 + j * CEL, r = Math.hypot(x, z);
+    let w = suave(MONTANHAS + 10, MONTANHAS + 110, r) * (1 - suave(MAR.descida - 40, MAR.descida + 30, r));
+    for (const c of CASAS_SECRETAS) w *= suave(30, 60, Math.hypot(x - c.x, z - c.z));
+    let dA = Math.atan2(z, x) - PASSAGEM; dA = Math.atan2(Math.sin(dA), Math.cos(dA));
+    w *= 1 - Math.exp(-((dA / 0.1) ** 2));
+    return w;
+  });
+  for (let k = 0; k < L * L; k++) pos[k * 3 + 1] = alt[k];
   const ind = new Uint32Array(N * N * 6);
   let n = 0;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {

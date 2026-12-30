@@ -267,3 +267,11 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
 - Vento: o capim, as plantas, os galhos secos e as folhas dos coqueiros balançam, em rajadas.
 - Névoa baixa: mais névoa perto do chão (vales, mar, cidade), limpando no alto das montanhas.
 - A correção de cor ficou mais quente.
+
+## Porão sem o casco cortando, mais guardas, erosão, sol baixo e perspectiva aérea (30/12/2026)
+- Com você no porão, o navio de fora não é desenhado: o casco do modelo, mais estreito embaixo, cortava o porão por dentro (as paredes cinzas e a tela cinza das fotos do dono).
+- A câmera: os raios dos cantos que começam dentro de uma coluna ou parede saem do meio.
+- 16 guardas no porão de cada navio grande (antes 9).
+- Erosão pela água nas montanhas: 60 mil gotas de chuva cavam sulcos e ravinas (src/erosao.js). Não vale na cidade, nas casas secretas, na passagem do leste nem na praia.
+- Sol baixo: no máximo uns 30 graus, com sombras compridas o dia todo.
+- Perspectiva aérea: o que está longe perde cor e fica azulado e mais claro.
