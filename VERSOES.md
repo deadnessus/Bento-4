@@ -216,3 +216,8 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
   água). Agora só o fundo do mar segura, e o corpo fica com a cabeça e os ombros na linha da água.
 - O casco dos navios: os materiais têm os dois lados e há um bloco escuro e fechado do fundo do navio até 2 m
   embaixo da água, para não ficar um vazio embaixo do navio.
+
+## Guardas nos navios (30/12/2026)
+- Cada navio grande da praia (o porta-aviões e o navio de aço, nos 6 acampamentos) tem 3 guardas de roupa azul no
+  convés, em volta da escada, olhando para a praia: 36 ao todo. São os mesmos guardas da praia: se veem você, todos
+  do acampamento entram em combate; agachado, eles só veem de perto e de frente. Eles não descem do navio.

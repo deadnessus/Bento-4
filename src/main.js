@@ -421,7 +421,8 @@ const marcaMissao = {
 };
 
 const gente = criarGente(cena, {
-  camas: acamp.camas, caminhos: CAMINHOS, medico: acamp.medico, contadores: CONTADORES, altura: resgate.alturaExt, acertaveis, paredes: malhasSolidas,
+  camas: acamp.camas, caminhos: CAMINHOS, medico: acamp.medico, contadores: CONTADORES,
+  altura: (x, z) => { const n = praiaGuerra.alturaNavio(x, z); return n === null ? resgate.alturaExt(x, z) : n; }, // (no convés dos navios grandes, a altura dele) acertaveis, paredes: malhasSolidas,
   guardas: praiaGuerra.guardas, solidos, aoAlertar: () => { mensagem('Os guardas da praia viram você!', 2500); som('clique'); },
   // as pessoas em combate atiram em você (40% mais fraco que o tiro normal)
   atirarNoJogador: (dano) => { som('tiro'); if (dano > 0) tomarDano(dano, 'tiro'); },
@@ -585,6 +586,20 @@ praiaGuerra.aoTerEscada = (e) => {
   interativos.push({ tipo: 'escada', pos: new THREE.Vector3(e.x + e.nx * 0.6, e.y0 + 1, e.z + e.nz * 0.6), texto: () => 'Subir no navio', agir: () => pegarEscada(e, 'baixo') });
   interativos.push({ tipo: 'escada', pos: new THREE.Vector3(e.x - e.nx * 0.5, e.y1 + 1, e.z - e.nz * 0.5), texto: () => 'Descer do navio', agir: () => pegarEscada(e, 'cima') });
 };
+// os guardas dos navios: quando o navio carrega, cada um vai para o lugar dele no convés (os navios e os soldados
+// carregam cada um no seu tempo: o que chegar por último arruma)
+const lugaresNavio = {};
+function arrumarGuardasNavio() {
+  const pos = {};
+  for (const P of gente.pessoas) {
+    if (P.navio == null || P.noLugar || !lugaresNavio[P.navio]) continue;
+    const ls = lugaresNavio[P.navio], k = pos[P.navio] = (pos[P.navio] ?? -1) + 1, L = ls[k % ls.length];
+    P.casa = { x: L.x, z: L.z }; P.x = L.x; P.z = L.z; P.angBase = L.ang; P.noLugar = true;
+    P.raiz.position.set(L.x, L.y, L.z); P.raiz.rotation.y = L.ang; P.raiz.visible = true;
+  }
+}
+praiaGuerra.aoNavioPronto = (id, lugares) => { lugaresNavio[id] = lugares; arrumarGuardasNavio(); };
+const vigiaGuardasNavio = setInterval(() => { arrumarGuardasNavio(); if (gente.pessoas.some((P) => P.navio != null) && gente.pessoas.every((P) => P.navio == null || P.noLugar)) clearInterval(vigiaGuardasNavio); }, 1000);
 const totalCaixas = lugaresCaixas.length;
 
 // ---------------------------------------------------------------- Personagem (em personagem.js)

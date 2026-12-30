@@ -147,7 +147,8 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
       const p = novaPessoa(B); pintarAzul(p.corpo);
       p.tocar('Idle', 0); p.mixer.update(Math.random() * 2);
       p.raiz.position.set(g.x, altura(g.x, g.z), g.z); p.raiz.rotation.y = g.ang;
-      cena.add(p.raiz); pessoas.push({ ...p, tipo: 'guarda', x: g.x, z: g.z, angBase: g.ang, casa: { x: g.x, z: g.z }, acamp: g.acamp, fase: Math.random() * 6, tVer: Math.random() * 0.3, perdido: 0 });
+      cena.add(p.raiz); pessoas.push({ ...p, tipo: 'guarda', x: g.x, z: g.z, angBase: g.ang, casa: { x: g.x, z: g.z }, acamp: g.acamp, navio: g.navio, fase: Math.random() * 6, tVer: Math.random() * 0.3, perdido: 0 });
+      if (g.navio != null) p.raiz.visible = false; // (o guarda do navio aparece quando o navio carrega)
     }
     for (const P of pessoas) {
       P.vida = VIDA; P.estado = 'normal'; P.tipoInicial = P.tipo; P.dx = 0; P.dz = 0;

@@ -43,9 +43,18 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
   const modelos = {};
   const escadasNavio = [];       // as escadas de subir no navio (o jogo as liga quando o navio carrega: aoTerEscada)
   let aoTerEscada = () => {};
+  // os guardas dos navios (pedido do dono, 29/12/2026): 3 em cada navio grande, de pé no convés. Eles nascem no
+  // meio do navio (o tamanho só se sabe quando o modelo carrega) e, quando o navio carrega, vão para o lugar deles
+  const caixasNavio = [];        // { min, max }: o convés de cada parte do navio (a altura em cima dele)
+  const guardasNavio = [];       // { x, z, ang, acamp, navio }: um por guarda
+  let aoNavioPronto = () => {};
+  let nNavios = 0;
+  const prontos = [];
   const cascoFundo = new THREE.MeshStandardMaterial({ color: 0x2e3338, roughness: 0.65, metalness: 0.5 });
   const metalEscada = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.4, metalness: 0.8 });
-  function modelo(nome, { x, z, ang, escala }) {
+  function modelo(nome, { x, z, ang, escala, acamp }) {
+    const id = nNavios++;
+    for (let k = 0; k < 3; k++) guardasNavio.push({ x, z, ang: ang + k * 2, acamp, navio: id });
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ang; g.scale.setScalar(escala); grupo.add(g);
     if (!modelos[nome]) modelos[nome] = new GLTFLoader().loadAsync('modelos/navios/' + nome + '.glb').then((gl) => {
       gl.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; for (const m of [].concat(o.material)) {
@@ -74,7 +83,8 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
         ray.set(new THREE.Vector3(c.x, b.max.y * escala + 5, c.z), baixo);
         const hit = ray.intersectObject(m, true)[0];
         const topo = hit ? Math.max(1, hit.point.y) : b.max.y * escala * 0.4;
-        solidos.push({ min: new THREE.Vector3(c.x - W / 2, Math.min(b.min.y * escala, -3), c.z - W / 2), max: new THREE.Vector3(c.x + W / 2, topo, c.z + W / 2) });
+        const cx = { min: new THREE.Vector3(c.x - W / 2, Math.min(b.min.y * escala, -3), c.z - W / 2), max: new THREE.Vector3(c.x + W / 2, topo, c.z + W / 2) };
+        solidos.push(cx); caixasNavio.push(cx);
         partes.push({ c, topo, t });
       }
       m.traverse((o) => { if (o.isMesh) acertaveis.push(o); });
@@ -89,6 +99,13 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
       for (let yy = y0 + 0.3; yy < y1 + 0.05; yy += 0.32) { const d = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.6, 6), metalEscada); d.rotation.z = Math.PI / 2; d.position.set(0, yy, 0); esc.add(d); }
       const e = { x: ex, z: ez, nx: lado.x, nz: lado.z, y0, y1, navio: true };
       escadasNavio.push(e); aoTerEscada(e);
+      // os lugares dos guardas: no convés, em volta da escada (dentro da mesma parte do navio, para ficarem na mesma
+      // altura), olhando para a praia
+      const ao = g.localToWorld(new THREE.Vector3(eixoX ? 1 : 0, 0, eixoX ? 0 : 1)).sub(g.position).normalize();
+      const lugares = [[-0.33, 0.12], [0.33, 0.12], [0, 0.3]].map(([fa, fl], k) => ({
+        x: alvo.c.x + ao.x * W * fa - lado.x * W * fl, z: alvo.c.z + ao.z * W * fa - lado.z * W * fl, y: alvo.topo,
+        ang: Math.atan2(lado.x, lado.z) + (k - 1) * 0.5 }));
+      prontos.push({ id, lugares }); aoNavioPronto(id, lugares);
     }).catch(() => {});
     return g;
   }
@@ -147,8 +164,8 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
     const tang = Math.atan2(-Math.sin(ang), Math.cos(ang)); // ângulo de rotação.y que deixa a proa ao longo da praia
     const navios = [];
     // o porta-aviões (o comprimento dele é ao longo de z) e o navio de aço (ao longo de x), paralelos à praia
-    navios.push(modelo('porta-avioes', { ...ponto(-60, rAgua - meio + 190), ang: tang + (ia % 2 ? Math.PI : 0), escala: 0.75 }));
-    navios.push(modelo('transatlantico', { ...ponto(70, rAgua - meio + 95), ang: tang - Math.PI / 2, escala: 0.8 }));
+    navios.push(modelo('porta-avioes', { ...ponto(-60, rAgua - meio + 190), ang: tang + (ia % 2 ? Math.PI : 0), escala: 0.75, acamp: ia }));
+    navios.push(modelo('transatlantico', { ...ponto(70, rAgua - meio + 95), ang: tang - Math.PI / 2, escala: 0.8, acamp: ia }));
     const pb = ponto(8, rAgua - meio + 8); navios.push(barcaca({ ...pb, ang: Math.atan2(-Math.cos(ang), -Math.sin(ang)) }));
     // os destroços em volta (só na areia, longe dos guardas)
     TIPOS.forEach((T, ti) => {
@@ -182,5 +199,12 @@ export function criarPraiaGuerra(cena, { altura, solidos, malhasSolidas, acertav
     const r = Math.hypot(cam.x, cam.z);
     grupo.visible = r > 380;
   }
-  return { grupo, acampamentos, naPraia, atualizar, guardas: acampamentos.flatMap((a) => a.guardas), escadasNavio, set aoTerEscada(f) { aoTerEscada = f; for (const e of escadasNavio) f(e); } };
+  /** A altura do convés de um navio grande em (x, z), ou null fora dos navios. */
+  function alturaNavio(x, z) {
+    let h = null;
+    for (const b of caixasNavio) if (x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z && (h === null || b.max.y > h)) h = b.max.y;
+    return h;
+  }
+  return { grupo, acampamentos, naPraia, atualizar, guardas: acampamentos.flatMap((a) => a.guardas).concat(guardasNavio), guardasNavio, alturaNavio, escadasNavio,
+    set aoNavioPronto(f) { aoNavioPronto = f; for (const p of prontos) f(p.id, p.lugares); }, set aoTerEscada(f) { aoTerEscada = f; for (const e of escadasNavio) f(e); } };
 }
