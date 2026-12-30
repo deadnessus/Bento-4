@@ -255,3 +255,8 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
 ## Mais guardas nos navios (30/12/2026)
 - Cada navio grande agora tem 13 guardas: 4 no convés e 9 no porão (antes eram 3 e 4).
 - A lâmpada que acompanha você no porão ficou mais fraca e mais curta, para as paredes perto não ficarem brancas.
+
+## Câmera e menos travadas (30/12/2026)
+- A câmera agora confere 5 raios (o do meio e os 4 cantos da lente) contra as paredes e fica 0,35 m antes delas: não vê mais através das paredes quando encosta.
+- Os guardas do porão só aparecem e só se mexem com você no porão deles; com você num porão, os de fora não são desenhados.
+- As pessoas só animam o esqueleto mais perto (até 60 a 70 m, antes 90 a 120 m).

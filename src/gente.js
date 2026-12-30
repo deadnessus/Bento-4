@@ -338,8 +338,13 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
     for (let i = rastros.length - 1; i >= 0; i--) { const r = rastros[i]; r.t -= dt; r.l.material.opacity = Math.max(0, r.t / 0.08); if (r.t <= 0) { cena.remove(r.l); r.l.geometry.dispose(); rastros.splice(i, 1); } }
     for (let i = faiscas.length - 1; i >= 0; i--) { const r = faiscas[i]; r.t -= dt; if (r.t <= 0) { cena.remove(r.l); r.l.geometry.dispose(); faiscas.splice(i, 1); } }
     for (const P of pessoas) {
-      const dCam = longe(P, camera.position);
+      let dCam = longe(P, camera.position);
+      // os guardas do porão só existem na tela com você no porão deles; com você num porão, os de fora não aparecem
+      // (o casco e o teto escondem). Quem não aparece também não move o esqueleto, que é o que mais pesa
+      const escondido = P.navio != null && (P.chaoY != null ? jogadorDentro !== P.navio : jogadorDentro !== null);
+      if (escondido) dCam = 1e9;
       P.raiz.visible = dCam < 140; // de longe a pessoa não é desenhada (cada uma tem esqueleto e pesa)
+      if (escondido && P.estado !== 'combate') continue; // (parado no lugar, sem pensar, até você chegar)
       // ---- esbarrou em você: cai de costas (e você toma um pouco de dano)
       if (P.estado !== 'morto' && P.estado !== 'caido' && P.tipo !== 'dorme' && jogadorVivo) {
         const px = P.raiz.position.x, pz = P.raiz.position.z, dx = px - jogador.x, dz = pz - jogador.z, d = Math.hypot(dx, dz);
@@ -349,7 +354,7 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
         }
       }
       if (P.tEmpurrao > 0) P.tEmpurrao -= dt;
-      if (P.estado === 'morto') { if (dCam < 90) P.mixer.update(dt); continue; }
+      if (P.estado === 'morto') { if (dCam < 60) P.mixer.update(dt); continue; }
       if (P.estado === 'caido') {
         P.tCaido -= dt;
         if (P.empurrao && P.empurrao.t > 0) { // escorrega para trás enquanto cai
@@ -378,7 +383,7 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
           else { P.estado = 'normal'; P.tocar('Idle'); }
           P.depois = null;
         }
-        if (dCam < 120) P.mixer.update(dt);
+        if (dCam < 70) P.mixer.update(dt);
         continue;
       }
       if (P.estado === 'combate') {
@@ -431,7 +436,7 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
           }
           if (P.tTiro > 0) P.tTiro -= dt;
         }
-        if (dCam < 120) P.mixer.update(dt);
+        if (dCam < 70) P.mixer.update(dt);
         continue;
       }
       if (P.tipo === 'guarda') {
@@ -478,10 +483,10 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
           const alcance = jogadorAgachado ? 9 : 75;
           if (d < alcance && (!jogadorAgachado || frente > 0.25 || d < 3) && linhaLivre(px, P.raiz.position.y + 1.6, pz, jogador.x, jogador.y + (jogadorAgachado ? 0.8 : 1.4), jogador.z, P.chaoY != null)) alertar(P);
         }
-        if (dCam < 90) P.mixer.update(dt);
+        if (dCam < 60) P.mixer.update(dt);
         continue;
       }
-      if (P.tipo === 'solto') { if (dCam < 90) P.mixer.update(dt); continue; } // levantou e ficou parado
+      if (P.tipo === 'solto') { if (dCam < 60) P.mixer.update(dt); continue; } // levantou e ficou parado
       if (P.tipo === 'anda') {
         // espera se você está bem na frente dela
         const dx = jogador.x - P.x, dz = jogador.z - P.z, d = Math.hypot(dx, dz);
@@ -505,7 +510,7 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
         const alvo = q.ang + (P.sentido < 0 ? Math.PI : 0);
         let da = alvo - P.ang; da = Math.atan2(Math.sin(da), Math.cos(da)); P.ang += da * Math.min(1, dt * 5);
         P.raiz.position.set(P.x, altura(P.x, P.z), P.z); P.raiz.rotation.y = P.ang;
-        if (dCam < 90) P.mixer.update(dt);
+        if (dCam < 60) P.mixer.update(dt);
         P.raiz.visible = dCam < 140; // de longe não (cada pessoa tem esqueleto e pesa)
       } else if (P.tipo === 'medico') {
         const dx = jogador.x - P.x, dz = jogador.z - P.z, d = Math.hypot(dx, dz);
@@ -515,7 +520,7 @@ export function criarGente(cena, { camas = [], caminhos = [], medico = null, con
         // vira para você quando você chega perto
         const alvo = conversa ? Math.atan2(dx, dz) : P.angBase;
         let da = alvo - P.raiz.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); P.raiz.rotation.y += da * Math.min(1, dt * 3);
-        if (dCam < 90) P.mixer.update(dt);
+        if (dCam < 60) P.mixer.update(dt);
       } else if (dCam < 30) P.mixer.update(dt); // dormindo: só respira de perto
     }
   }

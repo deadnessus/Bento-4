@@ -2085,9 +2085,20 @@ function atualizarCamera(dt) {
     }
     const hit = raycaster.intersectObjects(malhasCamera.lista, false)[0];
     let dHit = hit ? hit.distance : Infinity;
-    const tCaixa = raioNasCaixas(pivo, dir, len + 0.2);
-    if (tCaixa < dHit) dHit = tCaixa;
-    if (dHit < Infinity) alvo = pivo.clone().addScaledVector(dir, Math.max(0.3, dHit - 0.25));
+    // (30/12/2026: a câmera ainda via através das paredes) a lente da câmera tem largura: além do raio do meio,
+    // 4 raios saem dos cantos da lente (0,3 m para os lados e para cima e para baixo) e vale o que bater primeiro.
+    // Os raios são contra as caixas de batida (rápido); e a câmera fica 0,35 m antes da parede, não 0,25
+    const up0 = new THREE.Vector3(0, 1, 0), lado0 = new THREE.Vector3().crossVectors(dir, up0).normalize();
+    for (const [a1, b1] of [[0, 0], [0.3, 0.3], [-0.3, 0.3], [0.3, -0.3], [-0.3, -0.3]]) {
+      const o = pivo.clone().addScaledVector(lado0, a1).addScaledVector(up0, b1);
+      const t = raioNasCaixas(o, dir, len + 0.4);
+      if (t < dHit) dHit = t;
+    }
+    if (hit) for (const [a1, b1] of [[0.3, 0], [-0.3, 0]]) { // (as paredes desenhadas, só dos lados, para não pesar)
+      raycaster.set(pivo.clone().addScaledVector(lado0, a1).addScaledVector(up0, b1), dir);
+      const h2 = raycaster.intersectObjects(malhasCamera.lista, false)[0]; if (h2 && h2.distance < dHit) dHit = h2.distance;
+    }
+    if (dHit < Infinity) alvo = pivo.clone().addScaledVector(dir, Math.max(0.3, dHit - 0.35));
     // nunca dentro do chão (das colinas e das montanhas): uns pontos no caminho do pivô até a câmera
     for (let k = 1; k <= 4; k++) { const q = pivo.clone().lerp(alvo, k / 4), ch = terreno(q.x, q.z) + 0.3; if (q.y < ch) { alvo.y += ch - q.y; } }
     if (alvo.y < terreno(alvo.x, alvo.z) + 0.3) alvo.y = terreno(alvo.x, alvo.z) + 0.3;
