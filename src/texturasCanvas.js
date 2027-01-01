@@ -95,17 +95,17 @@ export function texturaAsfalto(repeticao = 1) {
   const N = 512, r = sorteio(57), rd = createR(N, 3), rd2 = createR(N, 33);
   const cor = new Uint8ClampedArray(N * N * 4), alt = new Float32Array(N * N), asp = new Float32Array(N * N);
   const c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
-  g.strokeStyle = '#fff'; rachaduras(g, N, r, 16, 2.6);
+  g.strokeStyle = '#fff'; rachaduras(g, N, r, 14, 1.4);
   const fenda = g.getImageData(0, 0, N, N).data;
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const i = y * N + x;
     const m = fbm(rd, x, y, 3), poeira = fbm(rd2, x, y, 6, 4), grao = rd2(x, y, 256), grao2 = rd(x, y, 128);
-    let v = 0.3 + (m - 0.5) * 0.12 + (grao - 0.5) * 0.1, R = v, G = v * 0.98, B = v * 0.95, h = 0.5 + (grao - 0.5) * 0.5 + (grao2 - 0.5) * 0.3;
-    const terra = Math.max(0, poeira - 0.52) * 2.4;                         // manchas de terra e de poeira
-    R = R * (1 - terra) + 0.55 * terra; G = G * (1 - terra) + 0.47 * terra; B = B * (1 - terra) + 0.36 * terra;
+    let v = 0.38 + (m - 0.5) * 0.12 + (grao - 0.5) * 0.08, R = v, G = v * 0.98, B = v * 0.95, h = 0.5 + (grao - 0.5) * 0.5 + (grao2 - 0.5) * 0.3;
+    const terra = Math.min(0.8, Math.max(0, poeira - 0.45) * 2.2);                         // manchas de terra e de poeira
+    R = R * (1 - terra) + 0.62 * terra; G = G * (1 - terra) + 0.56 * terra; B = B * (1 - terra) + 0.47 * terra;
     if (grao > 0.93) { R += 0.18; G += 0.17; B += 0.15; h += 0.3; }         // os pedriscos claros
     const remendo = fbm(rd, x, y, 2, 2); if (remendo > 0.68) { R *= 0.7; G *= 0.7; B *= 0.72; }  // remendos mais escuros
-    if (fenda[i * 4] > 40) { const k = fenda[i * 4] / 255; R *= 1 - 0.8 * k; G *= 1 - 0.8 * k; B *= 1 - 0.8 * k; h -= 0.5 * k; }
+    if (fenda[i * 4] > 40) { const k = fenda[i * 4] / 255; R *= 1 - 0.55 * k; G *= 1 - 0.55 * k; B *= 1 - 0.55 * k; h -= 0.5 * k; }
     cor.set([R * 255, G * 255, B * 255, 255], i * 4); alt[i] = Math.max(0, Math.min(1, h)); asp[i] = 0.92 - terra * 0.05;
   }
   return (cache[chave] = entregar(N, cor, alt, asp, repeticao));

@@ -10,9 +10,9 @@ import { desgastar } from './pbr.js';
 
 export function criarModeloFuzilTatico() {
   const g = new THREE.Group();
-  const metal = new THREE.MeshStandardMaterial({ color: 0x2b2d2f, metalness: 0.8, roughness: 0.5 }); // (0.35 fazia o sol de frente virar um clarão branco)
+  const metal = new THREE.MeshStandardMaterial({ color: 0x232426, metalness: 0.6, roughness: 0.6 }); // (0.35 fazia o sol de frente virar um clarão branco)
   const polimero = new THREE.MeshStandardMaterial({ color: 0x1c1d1e, metalness: 0.2, roughness: 0.7 });
-  const trilhoM = new THREE.MeshStandardMaterial({ color: 0x232527, metalness: 0.8, roughness: 0.55 });
+  const trilhoM = new THREE.MeshStandardMaterial({ color: 0x1f2022, metalness: 0.6, roughness: 0.62 });
   const luva = new THREE.MeshStandardMaterial({ color: 0x4a4636, metalness: 0, roughness: 0.95 });
   const luvaPalma = new THREE.MeshStandardMaterial({ color: 0x2e2b22, metalness: 0, roughness: 0.9 });
   for (const m of [metal, polimero, trilhoM, luva, luvaPalma]) m.envMapIntensity = 0.3; // (o céu tem o sol dentro: refletido de perto, deixava a arma branca)

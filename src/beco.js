@@ -38,7 +38,7 @@ export function criarBeco(cena, { solidos, malhasSolidas, acertaveis, altura }) 
   };
 
   // ---- o chão: o asfalto no meio, as calçadas e o meio-fio
-  const asf = new THREE.MeshStandardMaterial({ map: A.map, normalMap: A.normalMap, roughnessMap: A.roughnessMap, roughness: 1, color: 0xd8d0c2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const asf = new THREE.MeshStandardMaterial({ map: A.map, normalMap: A.normalMap, roughnessMap: A.roughnessMap, roughness: 1, color: 0xffffff, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   for (const t of [A.map, A.normalMap, A.roughnessMap]) { t.repeat.set(1, 1); }
   const comp = B.z1 - B.z0 + 8;
   const chao = new THREE.Mesh(new THREE.PlaneGeometry(B.larg, comp), asf); chao.rotation.x = -Math.PI / 2; chao.position.set(B.x, y0 + 0.03, (B.z0 + B.z1) / 2);
@@ -128,7 +128,7 @@ export function criarBeco(cena, { solidos, malhasSolidas, acertaveis, altura }) 
   }
 
   // ---- as coisas no beco
-  const saco = materialPBR('tecido', { metros: 0.8, cor: 0xb8a582, local: true });
+  const saco = materialPBR('tecido', { metros: 0.8, cor: 0xf0deb8, local: true }); // (claros, cor de lona de saco de areia)
   const geoSaco = new THREE.SphereGeometry(0.5, 14, 10); geoSaco.scale(0.66, 0.3, 0.42); // (gordos, como saco cheio de areia)
   function sacos(x, z, comp, alt, ang) {
     const lista = [];
