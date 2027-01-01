@@ -3,8 +3,10 @@
 // Three.js fica guardado em vendor/ (nada de fora). Gráficos em graficos.js, mundo em mundo.js, personagem em personagem.js, texturas em texturas.js.
 import * as THREE from 'three';
 import { VENTO } from './vento.js';
+import { criarImpactos } from './impactos.js';
+import { criarBarricadas } from './barricadas.js';
 import { materialPBR } from './pbr.js';
-import { criarGraficos, NIVEIS, CICLO } from './graficos.js';
+import { criarGraficos, NIVEIS, CICLO, DIR_SOL } from './graficos.js';
 import { criarMundo, solidos, malhasSolidas, lugaresCaixas } from './mundo.js';
 import { criarPersonagem } from './personagem.js';
 import { carregarModelo } from './modelo.js';
@@ -115,6 +117,7 @@ const lago = {
 const portas = { portas: [], malhas: [], mexer() {}, atualizar() {}, reiniciar() {} };
 const ninguem = () => ({ acertaveis: [], acertar: () => null, atualizar() {}, carregar: () => Promise.resolve(), reiniciar() {}, explosao: () => false, batalha: false, carregado: false, vida: 0 });
 // partículas na placa de vídeo: poeira levada pelo vento e faíscas da granada (src/particulas.js)
+const impactos = criarImpactos(cena); // (faíscas, estilhaços, fumaça, clarões e marcas de tiro)
 const particulas = criarParticulas(cena, { quantidade: matchMedia('(pointer: coarse)').matches ? 2000 : 4000 });
 // a altura do chão: o plano, as colinas e as montanhas
 const terreno = mundo.altura;
@@ -427,7 +430,7 @@ const gente = criarGente(cena, {
   altura: (x, z) => { const n = praiaGuerra.alturaNavio(x, z); return n === null ? resgate.alturaExt(x, z) : n; }, acertaveis, paredes: malhasSolidas, noNavio: (x, z) => praiaGuerra.alturaNavio(x, z) !== null,
   guardas: praiaGuerra.guardas, solidos, aoAlertar: () => { mensagem('Os guardas da praia viram você!', 2500); som('clique'); },
   // as pessoas em combate atiram em você (40% mais fraco que o tiro normal)
-  atirarNoJogador: (dano) => { som('tiro'); if (dano > 0) tomarDano(dano, 'tiro'); },
+  atirarNoJogador: (dano, boca) => { som('tiro'); if (dano > 0) { tomarDano(dano, 'tiro'); if (boca) mostrarDirecaoDoDano(boca); } },
   // esbarrou numa pessoa: ela cai e você toma um pouco de dano
   aoEmpurrar: (P, v) => tomarDano(Math.min(10, 3 + v * 0.8), 'pancada', 'Esbarrou numa pessoa'),
 });
@@ -456,6 +459,9 @@ const espalhados = (() => {
   const celular = matchMedia('(pointer: coarse)').matches;
   return criarEspalhados(cena, { so: ['capim', 'rua'], ruas: pontoNaRuaOuMonte, livre, altura: terreno, solidos, malhasSolidas, acertaveis, predio: null, modelosPredio: carregarModelos().then((m) => m.modelos), materiaisPredio: materiaisCidade, densidade: celular ? 0.6 : 1 });
 })();
+// as barricadas das ruas (01/01/2027, a foto de referência): sacos de areia, grades e os fios entre postes velhos
+const barricadas = criarBarricadas(cena, { ruas: planta.ruas, altura: terreno, solidos, malhasSolidas, acertaveis,
+  livre: (x, z, r) => Math.hypot(x, z - 10) > 8 && !predio.retangulos.some((R) => x > R.x0 - r && x < R.x1 + r && z > R.z0 - r && z < R.z1 + r) });
 // física de fratura: as coisas soltas quebram em pedaços com tiros e explosões; a bala arranca lascas das paredes
 const fratura = criarFratura(cena, { altura: mundo.altura });
 function quebrarPegavel(g, ponto, forca) {
@@ -470,7 +476,7 @@ function lascasNaParede(h) {
   fratura.lascas(h.point, n, h.object.material, 4);
   return null;
 }
-const arma = criarArma(cena, camera, { acertaveis, acertar: (h, d, f) => gente.acertar(h, f) || inimigo.acertar(h) || soldado.acertar(h) || canhao.acertar(h) || carros.reduce((r, c) => r || c.acertar(h), null) || alvos.acertar(h, d) || lascasNaParede(h), som: (...a) => som(...a), aoAcertar: (r) => mostrarAcerto(r), aoExplodir: (p, A) => explodir(p, { raio: A.raioExplosao || 4.5, dano: A.danoExplosao ?? 45, nome: A.nomeExplosao || 'lança-granadas' }) });
+const arma = criarArma(cena, camera, { acertaveis, acertar: (h, d, f) => gente.acertar(h, f) || inimigo.acertar(h) || soldado.acertar(h) || canhao.acertar(h) || carros.reduce((r, c) => r || c.acertar(h), null) || alvos.acertar(h, d) || lascasNaParede(h), som: (...a) => som(...a), aoAcertar: (r) => mostrarAcerto(r), aoExplodir: (p, A) => explodir(p, { raio: A.raioExplosao || 4.5, dano: A.danoExplosao ?? 45, nome: A.nomeExplosao || 'lança-granadas' }), aoImpacto: (p, n, o) => impactos.bala(p, n, o) });
 const interativos = [];    // caixas, placas
 for (const p of portas.portas) interativos.push({ tipo: 'porta', get pos() { return p.centro; }, texto: () => (p.aberta ? 'Fechar a porta' : 'Abrir a porta'), agir: () => mexerPorta(p) });
 for (const a of armasNoChao) interativos.push({ tipo: 'arma', get aberta() { return a.pega; }, get pos() { return a.pos; }, texto: () => 'Pegar ' + SOBRE_A_ARMA[a.nome].split(':')[0], agir: () => pegarArma(a) });
@@ -1317,6 +1323,8 @@ function explodir(p, { raio = GRANADA.raio, dano = null, nome = 'granada' } = {}
   onda.position.set(p.x, terreno(p.x, p.z) + 0.06, p.z); onda.scale.setScalar(0.2); cena.add(onda);
   const luz = new THREE.PointLight(0xffa040, 120, 30, 2); luz.position.copy(p); cena.add(luz);
   particulas.estouro(p, performance.now()); // faíscas na placa de vídeo
+  impactos.explosao(p); // fumaça densa, estilhaços e a marca de queimado
+  tremerCamera(p);
   const fumacas = [];
   for (let i = 0; i < 9; i++) {
     const f = new THREE.Mesh(geoFumacaExp, new THREE.MeshBasicMaterial({ color: 0x3b3430, transparent: true, opacity: 0, depthWrite: false }));
@@ -1396,6 +1404,7 @@ function atirar() {
   const forca = jog.mirando ? 0.022 : 0.035;
   cam.pitch += forca; cam.yaw += (Math.random() - 0.5) * forca * 0.6;
   cam.recuoVolta = (cam.recuoVolta || 0) + forca * 0.75; // volta quase tudo, devagar
+  cam.tranco = 1; // (o tranco da câmera a cada tiro)
 }
 let tAcerto = 0;
 function mostrarAcerto(r) {
@@ -2035,7 +2044,7 @@ const raycaster = new THREE.Raycaster();
 function atualizarCamera(dt) {
   cam.pitch = Math.max(-1.35, Math.min(1.35, cam.pitch));
   cam.zoom += ((jog.mirando ? 1 : 0) - cam.zoom) * (1 - Math.exp(-10 * dt));
-  const fovAlvo = (cam.primeira ? 75 : 70) - cam.zoom * (cam.primeira ? 25 : 18) + (jog.correndo ? 6 : 0);
+  const fovAlvo = (cam.primeira ? 75 : 70) - cam.zoom * (cam.primeira ? 25 : 18) + (jog.correndo ? 9 : 0); // (correndo, o campo de visão abre)
   camera.fov += (fovAlvo - camera.fov) * (1 - Math.exp(-8 * dt)); camera.updateProjectionMatrix();
 
   // no carro: a câmera fica mais longe e acompanha o carro
@@ -2118,8 +2127,45 @@ function atualizarCamera(dt) {
     camera.position.copy(alvo);
     camera.lookAt(alvo.clone().add(frente));
   }
+  movimentoDeCinema(dt);
   // sol segue o jogador (sombras sempre por perto)
   gfx.seguir(jog.pos);
+}
+// ---- a câmera de cinema (01/01/2027, "estilo Modern Warfare"): por cima da câmera de sempre, o balanço da
+// cabeça ao andar e correr, a inclinação ao virar depressa, o tranco dos tiros e o tremor das explosões perto
+function movimentoDeCinema(dt) {
+  if (cam.yawAntes == null) cam.yawAntes = cam.yaw;
+  let dy = cam.yaw - cam.yawAntes; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); cam.yawAntes = cam.yaw;
+  const giro = dt > 0 ? dy / dt : 0;                                   // quão depressa está virando
+  cam.inclina = (cam.inclina || 0) + (Math.max(-0.05, Math.min(0.05, -giro * 0.012)) - (cam.inclina || 0)) * (1 - Math.exp(-6 * dt));
+  const v = Math.hypot(jog.vel.x, jog.vel.z), anda = jog.noChao && !jog.carro && !jog.nadando ? Math.min(1, v / 6) : 0;
+  cam.bobForca = (cam.bobForca || 0) + (anda - (cam.bobForca || 0)) * (1 - Math.exp(-8 * dt));
+  const fase = jog.passo || 0, k = cam.bobForca * (jog.correndo ? 1.5 : 1) * (jog.mirando ? 0.25 : 1);
+  const lado = new THREE.Vector3(Math.cos(cam.yaw), 0, -Math.sin(cam.yaw));
+  camera.position.addScaledVector(lado, Math.sin(fase) * 0.028 * k);
+  camera.position.y += Math.abs(Math.cos(fase)) * 0.035 * k - 0.017 * k;
+  // o tremor das explosões: some aos poucos
+  cam.tremor = Math.max(0, (cam.tremor || 0) - dt * 1.6);
+  const tr = cam.tremor * cam.tremor, t = performance.now() / 1000;
+  camera.rotateX((Math.sin(t * 61) + Math.sin(t * 37)) * 0.012 * tr);
+  camera.rotateY((Math.sin(t * 53) + Math.cos(t * 29)) * 0.012 * tr);
+  // o tranco do tiro: a câmera dá um pulinho para trás e volta
+  cam.tranco = Math.max(0, (cam.tranco || 0) - dt * 9);
+  camera.rotateX(cam.tranco * 0.012);
+  camera.rotateZ(cam.inclina + Math.sin(fase * 0.5) * 0.004 * k + (Math.sin(t * 47) * 0.02 * tr));
+}
+// o arco vermelho virado para quem atirou (some em 1,5 s); 3 arcos, para tiros de lados diferentes
+let proxArco = 0;
+function mostrarDirecaoDoDano(de) {
+  const a = Math.atan2(de.x - jog.pos.x, de.z - jog.pos.z);              // a direção de quem atirou
+  const rel = -(a - Math.atan2(-Math.sin(cam.yaw), -Math.cos(cam.yaw)));  // em relação para onde você olha
+  const el = document.querySelectorAll('#dano-direcao i')[proxArco++ % 3];
+  el.style.transform = `rotate(${rel}rad)`; el.style.transition = 'none'; el.style.opacity = '1';
+  void el.offsetWidth; el.style.transition = 'opacity 1.5s ease-in'; el.style.opacity = '0';
+}
+function tremerCamera(p) {
+  const d = jog.pos.distanceTo(p);
+  cam.tremor = Math.max(cam.tremor || 0, Math.max(0, 1 - d / 45) * 1.3);
 }
 
 // ---------------------------------------------------------------- Animação do boneco
@@ -2308,6 +2354,39 @@ function animarBoneco(dt) {
 }
 
 // ---------------------------------------------------------------- HUD
+// o minimapa redondo (01/01/2027, a foto de referência do dono): as casas e os prédios em volta (80 m), girando
+// com você, a seta no meio com o cone da visão, e a estrela da missão; e o objetivo escrito em cima, à esquerda
+let tMini = 0;
+function atualizarMinimapa() {
+  const agora = performance.now(); if (agora - tMini < 150) return; tMini = agora;
+  const cv = $('minimapa'), g = cv.getContext('2d'), W = cv.width, R = W / 2, esc = R / 80;
+  g.clearRect(0, 0, W, W);
+  g.save(); g.beginPath(); g.arc(R, R, R - 1, 0, Math.PI * 2); g.clip();
+  g.fillStyle = 'rgba(20, 24, 26, .55)'; g.fillRect(0, 0, W, W);
+  g.translate(R, R); g.rotate(cam.yaw);
+  const px = jog.pos.x, pz = jog.pos.z;
+  g.fillStyle = 'rgba(210, 215, 218, .55)';
+  for (const r of predio.retangulos) {
+    if (r.x1 < px - 90 || r.x0 > px + 90 || r.z1 < pz - 90 || r.z0 > pz + 90) continue;
+    g.fillRect((r.x0 - px) * esc, (r.z0 - pz) * esc, (r.x1 - r.x0) * esc, (r.z1 - r.z0) * esc);
+  }
+  const alvo = marcaMissao && marcaMissao.pos;
+  if (alvo && missao.etapa !== 'fim' && missao.etapa !== 'luto') {
+    let ax = (alvo.x - px) * esc, az = (alvo.z - pz) * esc; const d = Math.hypot(ax, az); if (d > R - 8) { ax *= (R - 8) / d; az *= (R - 8) / d; }
+    g.fillStyle = '#7fd0ff'; g.font = '12px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('★', ax, az);
+  }
+  g.restore();
+  // o cone da visão e a seta (sempre para cima)
+  g.save(); g.translate(R, R);
+  const cone = g.createRadialGradient(0, 0, 2, 0, 0, R * 0.8); cone.addColorStop(0, 'rgba(255,255,255,.28)'); cone.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = cone; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, R * 0.8, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5); g.closePath(); g.fill();
+  g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -6); g.lineTo(4.5, 5); g.lineTo(0, 2.5); g.lineTo(-4.5, 5); g.closePath(); g.fill();
+  g.restore();
+  g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 1; g.beginPath(); g.arc(R, R, R - 1, 0, Math.PI * 2); g.stroke();
+  const obj = { aceitou: 'OBJETIVO: RESGATAR A FAMÍLIA NO PORTA-AVIÕES', volta: 'OBJETIVO: LEVAR A FAMÍLIA PARA A CABANA' }[missao.etapa]
+    || (missao.etapa === 'nada' ? 'OBJETIVO: ENCONTRAR O HOMEM DA CABANA (LESTE)' : 'OBJETIVO: SOBREVIVER E EXPLORAR');
+  if ($('objetivo').textContent !== obj) $('objetivo').textContent = obj;
+}
 const pontos = ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'];
 const faixa = $('bussola-faixa');
 function montarBussola() {
@@ -2382,8 +2461,9 @@ function atualizarHUD() {
   $('mira').classList.toggle('mirando', jog.mirando);
   $('mira').style.setProperty('--abre', ((jog.mirando ? 4 : 10) + arma.abertura * 14 + Math.hypot(jog.vel.x, jog.vel.z) * 1.5).toFixed(1) + 'px');
   atualizarMao();
+  atualizarMinimapa();
   const e = arma.estado;
-  $('municao').textContent = e.recarregando > 0 ? 'Recarregando…' : e.balas + ' / ' + e.pente;
+  $('municao').innerHTML = e.recarregando > 0 ? 'Recarregando…' : (e.balas | 0) + ' <small>/ ' + (e.pente | 0) + '</small>'; // (só números: o grande é o que tem no pente)
   $('municao').classList.toggle('pouca', e.balas <= Math.ceil(e.pente / 4) && e.recarregando <= 0);
   const aviso = $('aviso-acao');
   if (maisPerto) {
@@ -3021,6 +3101,7 @@ function quadro(agora) {
   if (cf) { camera.position.set(...cf.pos); camera.lookAt(...cf.alvo); boneco.raiz.visible = true; }
   gfx.moverCeu(camera.position);
   VENTO.tempo.value = agora; // (o capim, as plantas e as folhas balançam)
+  particulas.sol = DIR_SOL; impactos.atualizar(dt, camera);
   particulas.atualizar(agora, camera.position, gfx.renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)));
   if (agora > proximaMedida) {
     proximaMedida = agora + 180;
@@ -3037,4 +3118,4 @@ function quadro(agora) {
 requestAnimationFrame(quadro);
 
 // para testes automáticos
-window.__ermo = { guia, salvarJogo, carregarJogo, guardarPego, perguntarOnde, quebrarPegavel, resgate, missao, falarComPai, abrirCelaDaMissao, continuarCena, get cenaR() { return cenaR; }, praiaGuerra, solidos, gfx, fratura, CONTADORES, falarComContador, itensDaMao, postes, cabanas, praia, bau, baus, armasNoChao, pegarArma, abrirBau, usarChoque, gente, acamp, planta, falarComMedico, cena, particulas, pocas, ambiente, portas, espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, tomarDano, mundo, terreno, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };
+window.__ermo = { barricadas, impactos, guia, salvarJogo, carregarJogo, guardarPego, perguntarOnde, quebrarPegavel, resgate, missao, falarComPai, abrirCelaDaMissao, continuarCena, get cenaR() { return cenaR; }, praiaGuerra, solidos, gfx, fratura, CONTADORES, falarComContador, itensDaMao, postes, cabanas, praia, bau, baus, armasNoChao, pegarArma, abrirBau, usarChoque, gente, acamp, planta, falarComMedico, cena, particulas, pocas, ambiente, portas, espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, tomarDano, mundo, terreno, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };

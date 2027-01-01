@@ -1,6 +1,7 @@
 // Pistola: modelo feito de peças arredondadas, tiro "na hora" (do centro da tela para onde a mira aponta),
 // clarão na ponta, rastro da bala, cápsula voando, coice na câmera, recarga e marcas no chão.
 import * as THREE from 'three';
+import { desgastar } from './pbr.js';
 import { arredondar } from './personagem.js';
 import { GLTFLoader } from '../vendor/three-extras.min.js';
 
@@ -12,7 +13,8 @@ export function carregarGLB(url) {
     .then((buf) => new Promise((ok, erro) => new GLTFLoader().parse(buf, '', ok, erro)));
   return cacheGLB[url];
 }
-function sombras(o) { o.traverse((m) => { if (m.isMesh) { m.castShadow = true; } }); }
+// (01/01/2027) as armas: metal com riscos, cantos gastos e polidos e poeira (desgastar, em pbr.js)
+function sombras(o) { o.traverse((m) => { if (m.isMesh) { m.castShadow = true; desgastar(m.material, { escala: 6 }); } }); }
 
 // A granada de cabo: a cabeça (a lata com o explosivo) fica em +y; a origem fica no meio do cabo,
 // perto do centro de peso, para ela girar certo no ar.
@@ -100,8 +102,8 @@ export const MODELO_DA_ARMA = { relampago: criarModeloRelampago, plasma: criarMo
 
 export function criarModeloPistola() {
   const g = new THREE.Group();     // a origem é o punho; o cano aponta para +z
-  const aco = new THREE.MeshStandardMaterial({ color: 0x2b2c2e, roughness: 0.35, metalness: 0.9 });
-  const acoGasto = new THREE.MeshStandardMaterial({ color: 0x55565a, roughness: 0.5, metalness: 0.85 });
+  const aco = desgastar(new THREE.MeshStandardMaterial({ color: 0x2b2c2e, roughness: 0.35, metalness: 0.92 }), { escala: 6 });
+  const acoGasto = desgastar(new THREE.MeshStandardMaterial({ color: 0x55565a, roughness: 0.5, metalness: 0.88 }), { escala: 6 });
   const cabo = new THREE.MeshStandardMaterial({ color: 0x3a2a1e, roughness: 0.7 });
   const peca = (geo, m, x, y, z, r = 0) => { if (r) arredondar(geo, r); const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
   const ferrolho = peca(new THREE.BoxGeometry(0.03, 0.032, 0.19, 2, 2, 4), aco, 0, 0.055, 0.06, 0.006);
@@ -145,7 +147,7 @@ function texturaClarao() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
-export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar, aoExplodir = () => {} }) {
+export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar, aoExplodir = () => {}, aoImpacto = () => {} }) {
   const modelos = { pistola: criarModeloPistola(), regun: criarModeloReGun(), revolver: criarModeloRevolver(), sniper: criarModeloSniper(), smg: criarModeloSmg(), escopeta: criarModeloEscopeta(), laser: criarModeloLaser(), lanca: criarModeloLanca(), relampago: criarModeloRelampago(), plasma: criarModeloPlasma(), metralhadora: criarModeloMetralhadora() };
   modelos.pistola.g.scale.setScalar(1.35); // as luvas do personagem são grandes
   for (const m of Object.values(modelos)) cena.add(m.g);
@@ -219,10 +221,18 @@ export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar, a
       const res = acertar(hit, dir, A.dano);
       if (res) { aoAcertar(res); som('acerto'); } else som('madeira');
       poeira(hit.point, 0x8a6a4a, 3);
+      // (01/01/2027) o impacto: faíscas no metal, estilhaços no resto, fumaça e a marca do tiro (só no que não anda)
+      {
+        const n = hit.face ? hit.face.normal.clone() : dir.clone().negate();
+        if (hit.face) { if (hit.object.isInstancedMesh && hit.instanceId != null) { const im = new THREE.Matrix4(); hit.object.getMatrixAt(hit.instanceId, im); n.transformDirection(im); } n.transformDirection(hit.object.matrixWorld); }
+        if (n.dot(dir) > 0) n.negate();
+        const mt = [].concat(hit.object.material)[0] || {};
+        aoImpacto(hit.point, n, { metal: (mt.metalness ?? 0) > 0.5, cor: mt.color ? mt.color.getHex() : 0x9a9088, marca: !res && !pg && !hit.object.isSkinnedMesh });
+      }
       if (res && A.perfura && ++atravessou < A.perfura) continue; // o laser segue em frente
       return hit.point;
     }
-    if (tChao < alcance) { const p = camera.position.clone().addScaledVector(dir, tChao); poeira(p, 0x9a8670, 6); return p; }
+    if (tChao < alcance) { const p = camera.position.clone().addScaledVector(dir, tChao); poeira(p, 0x9a8670, 6); aoImpacto(p, new THREE.Vector3(0, 1, 0), { cor: 0x9a8670 }); return p; }
     return camera.position.clone().addScaledVector(dir, alcance);
   }
 

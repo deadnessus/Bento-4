@@ -116,10 +116,10 @@ THREE.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\n varying float vFogDepth;\n
 THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\n vFogDepth = - mvPosition.z;\n vFogY = ((mvPosition.xyz - viewMatrix[3].xyz) * mat3(viewMatrix)).y;\n#endif';
 THREE.ShaderChunk.fog_pars_fragment = THREE.ShaderChunk.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth;\n varying float vFogY;');
 THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace('gl_FragColor.rgb = mix(',
-  'float nevoaBaixa = exp( - max( vFogY - 1.0, 0.0 ) * 0.045 ) * ( 1.0 - exp( - vFogDepth * 0.0065 ) ) * 0.6;\n\tfogFactor = 1.0 - ( 1.0 - fogFactor ) * ( 1.0 - nevoaBaixa );\n' +
+  'float nevoaBaixa = exp( - max( vFogY - 1.0, 0.0 ) * 0.045 ) * ( 1.0 - exp( - vFogDepth * 0.0065 ) ) * 0.4;\n\tfogFactor = 1.0 - ( 1.0 - fogFactor ) * ( 1.0 - nevoaBaixa );\n' +
   // perspectiva aérea ("aerial perspective"): o que está longe perde cor e fica azulado e mais claro, como as
   // montanhas vistas através de muito ar; o ar longe tem a cor do céu, um pouco mais azul que a névoa
-  '\tfloat ar = 1.0 - exp( - vFogDepth * 0.0022 );\n\tfloat cinzaAr = dot( gl_FragColor.rgb, vec3( 0.299, 0.587, 0.114 ) );\n\tgl_FragColor.rgb = mix( gl_FragColor.rgb, vec3( cinzaAr ), ar * 0.45 );\n\tvec3 corAr = mix( fogColor, fogColor * vec3( 0.82, 0.95, 1.22 ), 0.7 );\n\tgl_FragColor.rgb = mix( gl_FragColor.rgb, corAr, ar * 0.35 );\n\tgl_FragColor.rgb = mix(');
+  '\tfloat ar = 1.0 - exp( - vFogDepth * 0.0022 );\n\tfloat cinzaAr = dot( gl_FragColor.rgb, vec3( 0.299, 0.587, 0.114 ) );\n\tgl_FragColor.rgb = mix( gl_FragColor.rgb, vec3( cinzaAr ), ar * 0.3 );\n\tvec3 corAr = mix( fogColor, fogColor * vec3( 0.82, 0.95, 1.22 ), 0.7 );\n\tgl_FragColor.rgb = mix( gl_FragColor.rgb, corAr, ar * 0.2 );\n\tgl_FragColor.rgb = mix(');
 export const CICLO = { manha: 300, tarde: 60, noite: 300, t: 40, parado: false };
 const C = (h) => new THREE.Color(h);
 const PALETA = {
@@ -142,7 +142,7 @@ export function estadoDoCiclo(t) {
 export function criarGraficos(canvas, cena, camera) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap; // (01/01/2027, visual de filme) sombras de borda macia
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.78;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -187,17 +187,18 @@ export function criarGraficos(canvas, cena, camera) {
 
   // névoa que engrossa com a distância (mais fina desde que o mundo ganhou montanhas: elas ficam lá no fundo,
   // apagadas pelo ar, como montanhas de verdade vistas de longe)
-  cena.fog = new THREE.FogExp2(COR_NEVOA, 0.0034);
+  cena.fog = new THREE.FogExp2(COR_NEVOA, 0.0027); // (01/01/2027: um pouco menos de névoa, o meio da cena mais nítido)
 
   // ---- luzes
-  const luzCeu = new THREE.HemisphereLight(0xd8c4d8, 0x8a705a, 1.1);
+  // a luz que rebate (01/01/2027): céu azulado de cima e o chão quente de baixo, para as sombras não ficarem pretas
+  const luzCeu = new THREE.HemisphereLight(0xb9c8dc, 0x8a6a4e, 1.25);
   cena.add(luzCeu);
   // Mapas de sombras: o sol é dividido em duas luzes na mesma direção, cada uma com o seu mapa.
   // - perto (68 m em volta do jogador): mapa detalhado, refeito a cada quadro;
   // - longe (300 m em volta): mapa maior e menos detalhado, refeito só quando o jogador anda uns metros
   //   ou a cada segundo. Perto, a sombra fica cheia (as duas luzes no escuro); longe, só a luz de longe
   //   faz sombra, então ela fica um pouco mais clara, como a sombra difusa de longe.
-  const FORCA_SOL = 3.2;
+  const FORCA_SOL = 3.7; // (01/01/2027) o sol mais forte, como nos jogos de guerra: luz dura e contraste
   const sol = new THREE.DirectionalLight(0xffc9a0, FORCA_SOL * 0.4);
   sol.castShadow = true;
   const S = 34;
@@ -261,8 +262,10 @@ export function criarGraficos(canvas, cena, camera) {
   // Correção de cor: exposição, contraste, saturação, temperatura (quente ou frio), sombras, meios-tons
   // e luzes separados (lift, gamma e gain), cantos escuros e um grão leve. Os números ficam em CORRECAO
   // (dá para mexer pelo console: __ermo.gfx.correcao).
-  const CORRECAO = { exposicao: 1.04, contraste: 1.1, saturacao: 0.92, vibracao: 0.18, temperatura: 0.11,
-    sombras: [0.02, 0.0, 0.045], meios: [1.0, 0.98, 0.97], luzes: [1.05, 1.0, 0.93], cantos: 0.45, grao: 0.025 };
+  // (01/01/2027, "estilo Call of Duty"): mais contraste, um pouco menos de cor, sombras frias (azul-petróleo) e as
+  // luzes diretas quentes, cantos escuros leves e o grão de filme
+  const CORRECAO = { exposicao: 1.03, contraste: 1.2, saturacao: 0.86, vibracao: 0.14, temperatura: 0.05,
+    sombras: [-0.005, 0.012, 0.04], meios: [0.99, 0.99, 1.0], luzes: [1.08, 1.0, 0.88], cantos: 0.5, grao: 0.03 };
   // cor de filme: sombras puxando para o roxo, luzes quentes, cantos escuros e um grão leve
   const filme = new ShaderPass({
     uniforms: { tDiffuse: { value: null }, tempo: { value: 0 },
@@ -316,7 +319,7 @@ export function criarGraficos(canvas, cena, camera) {
       if (n.ssr) { ssr.qualidade(n.ssr); composer.addPass(ssr.passe); }
       if (n.gi) { gi.qualidade(n.gi[0], n.gi[1]); composer.addPass(gi.passe); }
       if (n.vol) { volumetrica.qualidade(n.vol); composer.addPass(volumetrica.passe); }
-      if (n.bloom) { bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.34, 0.55, 0.92); composer.addPass(bloomPass); }
+      if (n.bloom) { bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.4, 0.5, 0.86); composer.addPass(bloomPass); }
       if (n.foco || n.movimento) {
         lente.qualidade(n.foco || 4, n.movimento || 3);
         if (n.foco) composer.addPass(lente.foco);
@@ -421,7 +424,7 @@ export function criarGraficos(canvas, cena, camera) {
     const tau = alvo > ADAPTA.olho ? 1.4 : 0.45; // o olho abre devagar e fecha depressa
     ADAPTA.olho += (alvo - ADAPTA.olho) * (1 - Math.exp(-dt / tau));
     renderer.toneMappingExposure = 0.78 * ADAPTA.olho * CIC.expo; // de noite o olho também abre (dá para enxergar)
-    if (bloomPass) { bloomPass.threshold = 0.92 / Math.sqrt(ADAPTA.olho); bloomPass.strength = 0.34 + 0.14 * (ADAPTA.olho - 1); }
+    if (bloomPass) { bloomPass.threshold = 0.86 / Math.sqrt(ADAPTA.olho); bloomPass.strength = 0.4 + 0.14 * (ADAPTA.olho - 1); } // (o brilho pega as luzes fortes, as explosões e os reflexos do metal)
   }
 
   // o céu anda junto com a câmera (fica sempre longe)

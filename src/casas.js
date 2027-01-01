@@ -12,6 +12,7 @@
 // Texturas: as do prédio (tijolo, reboco, concreto e entulho, Poly Haven, CC0), a madeira das vigas e o telhado
 // "Clay Roof Tiles" (Poly Haven, CC0), em texturas/.
 import * as THREE from 'three';
+import { desgastar } from './pbr.js';
 import { mergeGeometries } from '../vendor/three-extras.min.js';
 import { sorteio, carregarModelos } from './predio.js';
 
@@ -54,8 +55,10 @@ export function criarCasa(cena, solidos, malhasSolidas, op) {
   const malhas = [], pegaveis = [];
 
   // ---- materiais: tijolo ou reboco pintado por fora (cada casa com a sua cor), reboco por dentro
-  const reboco = rnd() < 0.55;
-  const CORES = [0xd8c9b0, 0xc9b9a0, 0xb8c0b4, 0xd3b8a0, 0xc2b8c4, 0xe0d4bc];
+  // (01/01/2027, a foto de referência do dono) quase todas de reboco e concreto cor de areia e cinza claro, como
+  // as cidades de guerra do Oriente Médio; poucas de tijolo à mostra
+  const reboco = rnd() < 0.85;
+  const CORES = [0xd6ccba, 0xcfc4b0, 0xc4baa8, 0xd9d0bf, 0xbdb4a4, 0xcbc2b2];
   const matFoto = (arq, metros, extra = {}) => {
     const m = new THREE.MeshStandardMaterial({ map: foto(arq + '-cor.jpg', true), normalMap: foto(arq + '-relevo.jpg', false), roughness: 0.93, metalness: 0, vertexColors: true, ...extra });
     m.userData.metros = metros; return m;
@@ -71,6 +74,8 @@ export function criarCasa(cena, solidos, malhasSolidas, op) {
     madeira: matFoto('texturas/madeira', 1.2, { roughnessMap: foto('texturas/madeira-arm.jpg', false), roughness: 1, color: 0x8a7464 }),
   };
   M.entulho.normalScale = new THREE.Vector2(1.2, 1.2);
+  // manchas, poeira em cima e partes mais gastas em tudo (o mesmo desgaste das outras coisas)
+  for (const k of ['fora', 'dentro', 'entulho', 'tijolo']) desgastar(M[k], { metalico: false, escala: 0.6 });
 
   // ---- blocos: cada caixa vai para o "balde" do seu material; no fim cada balde vira uma peça só
   const baldes = new Map();

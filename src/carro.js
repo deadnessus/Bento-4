@@ -6,7 +6,7 @@
 // - real: o "Car Concept" dos exemplos do glTF (modelos/carro-esportivo.glb, de Eric Chadwick / Darmstadt Graphics
 //   Group, licença CC-BY 4.0). O motorista senta no meio, como nos carros de corrida.
 import * as THREE from 'three';
-import { materialPBR } from './pbr.js';
+import { materialPBR, desgastar } from './pbr.js';
 import { GLTFLoader, mergeGeometries } from '../vendor/three-extras.min.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -77,7 +77,7 @@ export function criarCarro(cena, solidos, chao, inicio, tipo = 'hatch') {
   const mat = (cor, extra = {}) => new THREE.MeshStandardMaterial({ color: cor, roughness: 0.55, metalness: 0.1, ...extra });
   // tinta de carro de verdade: a cor metálica embaixo e uma camada de verniz (clearcoat) lisa por cima,
   // que reflete o céu e as coisas em volta
-  const verniz = (cor, rough, metal) => new THREE.MeshPhysicalMaterial({ color: cor, roughness: rough, metalness: metal, clearcoat: 1, clearcoatRoughness: 0.03 });
+  const verniz = (cor, rough, metal) => desgastar(new THREE.MeshPhysicalMaterial({ color: cor, roughness: rough, metalness: metal, clearcoat: 1, clearcoatRoughness: 0.03 }), { escala: 1.5, forca: 0.6 });
   // o carro velho tem a tinta desbotada (fosca, sem verniz); os outros podem vir de outra cor (inicio.cor)
   const pintura = tipo === 'velho' ? new THREE.MeshStandardMaterial({ color: inicio.cor ?? 0x6f8f86, roughness: 0.78, metalness: 0.15 })
     : verniz(inicio.cor ?? CORES[tipo] ?? 0xe8a020, 0.35, 0.5);
@@ -438,6 +438,7 @@ function carregarCarroReal(C, grupo, rodas, janelas, pronto) {
       o.castShadow = true; o.receiveShadow = true;
       const mt = o.material;
       if (!mt) return;
+      if (!(mt.transmission > 0) && !/glass|light/i.test(mt.name)) desgastar(mt, { escala: 1.5, metalico: true }); // (01/01/2027: riscos, poeira e cantos gastos)
       // vidro: transparente simples (o vidro "de verdade" do arquivo pesa muito no celular)
       if (mt.transmission > 0) { mt.transmission = 0; mt.transparent = true; mt.opacity = 0.28; mt.roughness = 0.05; mt.metalness = 0; mt.depthWrite = false; }
       // tinta: com verniz (clearcoat) liso por cima
@@ -518,6 +519,7 @@ function carregarCarroArtista(C, grupo, rodas, pintura, pronto) {
           else if (mt.name === 'tyre') { n.roughness = 0.92; n.metalness = 0; }
           else if (mt.name === 'rim') { n.metalness = 0.9; n.roughness = 0.28; }
           else if (mt.name === 'headlight') { n.emissive = new THREE.Color(0xfff2d8); n.emissiveIntensity = 1.6; }
+          if (!/glass|headlight/.test(mt.name)) desgastar(n, { escala: 1.5 });
           else if (mt.name === 'taillight') { n.emissive = new THREE.Color(0xff2010); n.emissiveIntensity = 1.2; }
           else if (mt.name === 'interior' || mt.name === 'trim') { n.roughness = Math.max(0.6, n.roughness); }
           trocados.set(mt, n);

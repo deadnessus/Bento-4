@@ -162,3 +162,44 @@ body.toque #dica-cambalhota { display: none; }
 #cena-papel span { font-family: "Segoe Script", "Comic Sans MS", cursive; font-size: 28px; min-height: 36px; display: inline-block; }
 #nome-jogador { font-size: 12px; font-weight: 700; color: #ffd35a; letter-spacing: 0.04em; margin-bottom: 2px; }
 #bussola-faixa span.alvo.missao { color: #7fe0ff; text-shadow: 0 0 6px #0af; }
+
+/* ---- HUD tático (01/01/2027, "estilo Modern Warfare"): letras finas brancas e meio transparentes, sem caixas
+   e sem cor forte; a bússola é uma linha fina com pontinhos; a munição grande e fina no canto de baixo à direita;
+   no meio da tela, só um pontinho de mira */
+#hud { color: rgba(255, 255, 255, .82); text-shadow: 0 1px 2px rgba(0, 0, 0, .55); font-family: "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif; font-weight: 300; letter-spacing: .04em; }
+#bussola { border-bottom: 1px solid rgba(255, 255, 255, .35); height: 26px; background: linear-gradient(90deg, transparent, rgba(0, 0, 0, .18) 30%, rgba(0, 0, 0, .18) 70%, transparent); }
+#bussola-faixa span { font-weight: 400; font-size: 13px; color: rgba(255, 255, 255, .9); }
+#bussola-faixa span.peq { font-size: 10px; opacity: .55; }
+#bussola-meio { background: rgba(255, 255, 255, .9); width: 1px; }
+#mira i { background: rgba(255, 255, 255, .7); box-shadow: none; }
+#mira i:nth-child(1), #mira i:nth-child(2) { width: 1px; height: 7px; }
+#mira i:nth-child(3), #mira i:nth-child(4) { width: 7px; height: 1px; }
+#mira::after { width: 3px; height: 3px; left: -1.5px; top: -1.5px; background: rgba(255, 255, 255, .9); box-shadow: none; }
+#municao { font-family: "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif; font-weight: 200; font-size: 40px; letter-spacing: .02em; color: rgba(255, 255, 255, .9); right: 28px; bottom: 30px; }
+#municao small { font-size: 18px; opacity: .6; font-weight: 300; }
+#municao.pouca { color: rgba(255, 120, 100, .95); }
+.barra-rotulo { font-weight: 400; font-size: 11px; letter-spacing: .12em; opacity: .75; }
+.barra { height: 3px; border: none; padding: 0; background: rgba(255, 255, 255, .18); }
+.barra > div { background: rgba(255, 255, 255, .85) !important; }
+#mao .barra-rotulo { display: none; }
+#acerto { font-weight: 300; color: rgba(255, 255, 255, .9); font-size: 14px; }
+#aviso-acao { font-weight: 300; font-size: 15px; background: rgba(0, 0, 0, .35); border-radius: 3px; }
+#mensagem { font-weight: 300; font-size: 15px; background: rgba(0, 0, 0, .4); border: none; border-radius: 3px; }
+/* o dano vindo de um lado: um arco vermelho fino em volta do meio da tela, virado para quem atirou */
+#dano-direcao { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+#dano-direcao i { position: absolute; left: -110px; top: -110px; width: 220px; height: 220px; border-radius: 50%; border-top: 5px solid rgba(255, 40, 30, .85); border-left: 3px solid transparent; border-right: 3px solid transparent; border-bottom: none; filter: blur(.6px) drop-shadow(0 0 6px rgba(255, 0, 0, .6)); opacity: 0; transition: opacity .25s; -webkit-mask-image: radial-gradient(circle, transparent 60%, #000 62%); }
+/* a barrinha da mão e os controles de toque no mesmo jeito tático: finos, escuros e meio transparentes */
+#mao-quadros button { border: 1px solid rgba(255, 255, 255, .25); background: rgba(0, 0, 0, .28); color: rgba(255, 255, 255, .85); border-radius: 2px; font-weight: 400; }
+#mao-quadros button.escolhido { border-color: rgba(255, 255, 255, .85); background: rgba(255, 255, 255, .14); box-shadow: none; }
+#toque-mover { border: 1px solid rgba(255, 255, 255, .35); background: rgba(0, 0, 0, .15); }
+#toque-pino { background: rgba(255, 255, 255, .35); }
+#toque-botoes button { border: 1px solid rgba(255, 255, 255, .3); background: rgba(0, 0, 0, .3); color: rgba(255, 255, 255, .88); border-radius: 3px; font-family: "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif; font-weight: 300; }
+#toque-botoes button.ativo { background: rgba(255, 255, 255, .8); color: #111; }
+body.toque #municao { top: auto; bottom: 350px; right: 24px; font-size: 32px; }
+/* (a munição fica acima da barra do fôlego, e o nome do controle some: é informação que não precisa na tela) */
+#municao { bottom: 58px; }
+#estado-controle { display: none; }
+/* o objetivo (em cima, à esquerda) e o minimapa redondo (embaixo, à esquerda), como na foto de referência */
+#objetivo { position: absolute; left: 24px; top: 20px; font-size: 12px; font-weight: 400; letter-spacing: .1em; color: rgba(255, 255, 255, .9); }
+#minimapa { position: absolute; left: 22px; bottom: 62px; width: 130px; height: 130px; opacity: .92; }
+body.toque #minimapa { left: auto; right: 24px; top: 70px; bottom: auto; width: 110px; height: 110px; }
