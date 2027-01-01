@@ -31,7 +31,7 @@ export function criarBeco(cena, { solidos, malhasSolidas, acertaveis, altura }) 
   const concreto = (tom, rep = 1 / 3) => {
     const chave = tom + '|' + rep; if (mats.has(chave)) return mats.get(chave);
     const nome = (mats.size % 3 === 1) ? 'parede-quebrada' : 'reboco-gasto'; // (1 em cada 3 materiais com o reboco quebrado; o resto, o cinza gasto)
-    const cor = new THREE.Color(tom); if (nome === 'parede-quebrada') cor.multiply(new THREE.Color(0.78, 0.84, 1.08)); else cor.multiply(new THREE.Color(1.08, 1.04, 0.98)); // (a foto do reboco quebrado é amarelada; a do gasto, cinza)
+    const cor = new THREE.Color(tom); if (nome === 'parede-quebrada') cor.multiply(new THREE.Color(0.74, 0.8, 1.02)); else cor.multiply(new THREE.Color(1.0, 0.98, 0.95)); cor.lerp(new THREE.Color(0xbfc3c8), 0.75); // (cinza claro, um pouco azulado, como na foto: tira quase toda a cor amarela da foto da parede) // (a foto do reboco quebrado é amarelada; a do gasto, cinza)
     const m = materialPBR(nome, { metros: 1 / rep, cor, relevo: 1.3 }); m.userData.rep = rep; mats.set(chave, m); return m;
   };
   // cada caixa com a textura no tamanho de verdade (3 m por repetição), sem esticar
@@ -186,12 +186,12 @@ export function criarBeco(cena, { solidos, malhasSolidas, acertaveis, altura }) 
   // a coluna de fumaça no fundo do beco (sobe e se abre)
   const cf = document.createElement('canvas'); cf.width = cf.height = 64; const x2 = cf.getContext('2d'); const rg = x2.createRadialGradient(32, 32, 2, 32, 32, 32); rg.addColorStop(0, 'rgba(255,255,255,.8)'); rg.addColorStop(0.6, 'rgba(255,255,255,.25)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); x2.fillStyle = rg; x2.fillRect(0, 0, 64, 64);
   const texF = new THREE.CanvasTexture(cf), fumaca = [];
-  for (let k = 0; k < 40; k++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: texF, color: 0x5d5750, transparent: true, opacity: 0.35, depthWrite: false })); sp.userData.f = k / 40; g.add(sp); fumaca.push(sp); }
-  const baseF = new THREE.Vector3(B.x - 6, y0 + 6, B.z0 - 6);
+  for (let k = 0; k < 40; k++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: texF, color: 0x4a4744, transparent: true, opacity: 0.5, depthWrite: false, fog: false })); sp.userData.f = k / 40; g.add(sp); fumaca.push(sp); }
+  const baseF = new THREE.Vector3(B.x - 3, y0 + 4, B.z0 - 14);
   let t = 0;
   function atualizar(dt) {
     t += dt;
-    for (const sp of fumaca) { const f = (sp.userData.f + t * 0.025) % 1, h = f * 38; sp.position.set(baseF.x + Math.sin(f * 7 + sp.userData.f * 20) * (1 + f * 5) + f * 9, baseF.y + h, baseF.z + Math.cos(f * 5 + sp.userData.f * 13) * (1 + f * 3)); const e = 3 + f * 14; sp.scale.set(e, e, 1); sp.material.opacity = 0.32 * Math.min(1, f * 6) * (1 - f); }
+    for (const sp of fumaca) { const f = (sp.userData.f + t * 0.025) % 1, h = f * 38; sp.position.set(baseF.x + Math.sin(f * 7 + sp.userData.f * 20) * (1 + f * 5) + f * 9, baseF.y + h, baseF.z + Math.cos(f * 5 + sp.userData.f * 13) * (1 + f * 3)); const e = 4 + f * 18; sp.scale.set(e, e, 1); sp.material.opacity = 0.55 * Math.min(1, f * 6) * (1 - f * 0.8); }
   }
   return { grupo: g, atualizar, inicio: new THREE.Vector3(B.x + 0.6, y0, B.z1 - 1), retangulos: fachadas.map((f) => ({ x0: Math.min(f.xp, f.xp + Math.sign(f.xp) * 9), x1: Math.max(f.xp, f.xp + Math.sign(f.xp) * 9), z0: f.zA, z1: f.zB })) };
 }
