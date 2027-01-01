@@ -203,3 +203,11 @@ body.toque #municao { top: auto; bottom: 350px; right: 24px; font-size: 32px; }
 #objetivo { position: absolute; left: 24px; top: 20px; font-size: 12px; font-weight: 400; letter-spacing: .1em; color: rgba(255, 255, 255, .9); }
 #minimapa { position: absolute; left: 22px; bottom: 62px; width: 130px; height: 130px; opacity: .92; }
 body.toque #minimapa { left: auto; right: 24px; top: 70px; bottom: auto; width: 110px; height: 110px; }
+/* a bússola com os graus e os pontinhos, e o modo de tiro embaixo da munição (01/01/2027, a foto de referência) */
+#bussola { width: min(520px, 76vw); }
+#bussola-faixa span.num { font-size: 11px; top: 8px; opacity: .75; font-weight: 300; }
+#bussola-faixa span.ponto { font-size: 8px; top: 10px; opacity: .45; }
+#municao i { display: block; font-style: normal; font-size: 11px; letter-spacing: .18em; font-weight: 400; text-align: right; opacity: .8; margin-top: -2px; }
+#municao .rec { font-size: 18px; }
+#bussola { width: min(440px, 46vw); }
+#objetivo { max-width: 24vw; font-size: 11px; line-height: 1.5; }

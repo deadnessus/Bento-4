@@ -8,6 +8,7 @@
 // O asfalto é a foto "Asphalt 04" do Poly Haven (CC0), em texturas/asfalto-*.jpg.
 import * as THREE from 'three';
 import { materialPBR } from './pbr.js';
+import { texturaAsfalto } from './texturasCanvas.js';
 import { sorteio } from './predio.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -133,7 +134,8 @@ export function planejarCidade(ocupados, maxLotes = 70) {
  */
 export function desenharCidade(cena, planta, altura) {
   const rnd = sorteio(77);
-  const asfalto = materialPBR('asfalto', { metros: 5, cor: 0xd8d2c8, relevo: 1 });
+  // (01/01/2027) o asfalto desenhado pelo jogo: rachaduras em rede, manchas de terra, remendos e pedriscos (4 m por repetição)
+  const asfalto = materialPBR('asfalto', { metros: 4, cor: 0xffffff, relevo: 1.3, imagens: texturaAsfalto() });
   const buraco = materialPBR('lama', { metros: 2.5, cor: 0x8a7a66 });
   const praca = materialPBR('piso', { metros: 3, cor: 0xc8c0b2 });
   asfalto.polygonOffset = true; asfalto.polygonOffsetFactor = -2; asfalto.polygonOffsetUnits = -2;

@@ -275,3 +275,9 @@ As listas de onde fica cada prédio e cada casa estão em src/main.js (PREDIOS e
 - Erosão pela água nas montanhas: 60 mil gotas de chuva cavam sulcos e ravinas (src/erosao.js). Não vale na cidade, nas casas secretas, na passagem do leste nem na praia.
 - Sol baixo: no máximo uns 30 graus, com sombras compridas o dia todo.
 - Perspectiva aérea: o que está longe perde cor e fica azulado e mais claro.
+
+## O beco da foto de referência (01/01/2027)
+- O jogo começa num beco estreito (src/beco.js), como a foto que o dono mandou: prédios de concreto dos dois lados, varandas, janelas com tábuas, ar-condicionado, portas de aço, asfalto rachado, calçadas, sacos de areia, grades, jipe abandonado, fios e uma coluna de fumaça.
+- Começa em primeira pessoa, com o fuzil tático (src/fuzil-tatico.js: trilhos, carregador curvo, coronha, mira holográfica com retículo vermelho aceso e luvas) e o balanço da arma.
+- Texturas desenhadas pelo jogo (src/texturasCanvas.js): concreto e asfalto. Fachadas, blocos e jipes na cidade (src/fachadas.js). Feixes de luz e fumaça baixa (src/atmosfera.js).
+- HUD: bússola com graus e pontinhos, AUTO/SEMI, minimapa, objetivo. Imagem mais nítida: menos névoa e menos desfoque.

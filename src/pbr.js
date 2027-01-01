@@ -88,14 +88,15 @@ const FUNCOES = `
  *                       aspereza, verniz (0 a 1: uma camada brilhante e transparente por cima, como madeira
  *                       envernizada) e qualquer outra opção do MeshStandardMaterial
  */
-export function materialPBR(nome, { cor = 0xffffff, metros = 2, metal = false, relevo = 1, local = false, aspereza = 1, verniz = 0, desgaste = 1, ...extra } = {}) {
+export function materialPBR(nome, { cor = 0xffffff, metros = 2, metal = false, relevo = 1, local = false, aspereza = 1, verniz = 0, desgaste = 1, imagens = null, ...extra } = {}) {
+  // (01/01/2027) imagens: { map, normalMap, roughnessMap } desenhadas pelo jogo (texturasCanvas.js), no lugar das fotos
   const base = 'texturas/' + nome;
-  const arm = imagem(base + '-arm.jpg', false);
+  const arm = imagens ? imagens.roughnessMap : imagem(base + '-arm.jpg', false);
   // com verniz, o material ganha a camada de verniz (clearcoat) por cima da foto
   const Classe = verniz > 0 ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
   const vern = verniz > 0 ? { clearcoat: verniz, clearcoatRoughness: 0.08 } : {};
   const mat = new Classe({
-    ...vern, color: cor, map: imagem(base + '-cor.jpg', true), normalMap: imagem(base + '-relevo.jpg', false),
+    ...vern, color: cor, map: imagens ? imagens.map : imagem(base + '-cor.jpg', true), normalMap: imagens ? imagens.normalMap : imagem(base + '-relevo.jpg', false),
     roughnessMap: arm, roughness: aspereza, metalnessMap: metal ? arm : null, metalness: metal ? 1 : 0,
     normalScale: new THREE.Vector2(relevo, relevo), ...extra,
   });

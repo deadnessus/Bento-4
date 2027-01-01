@@ -13,7 +13,7 @@ import { ShaderPass } from '../vendor/three-extras.min.js';
 const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }';
 
 export function criarLente(camera) {
-  const CONFIG = { foco: true, movimento: true, forcaFoco: 1, forcaMovimento: 1 };
+  const CONFIG = { foco: true, movimento: true, forcaFoco: 0.35, forcaMovimento: 1 }; // (01/01/2027) o fundo quase nítido, como na foto de referência
   const prof = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, format: THREE.RedFormat, depthBuffer: false });
   prof.texture.minFilter = prof.texture.magFilter = THREE.NearestFilter;
 

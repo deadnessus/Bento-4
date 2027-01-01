@@ -66,7 +66,7 @@ export function texturaConcreto(tom = 0xcdc3b0, repeticao = 1) {
   const fenda = g.getImageData(0, 0, N, N).data;
   // os pedaços de reboco que caíram: manchas onde aparecem os tijolos
   const buracos = [];
-  for (let k = 0; k < 5; k++) buracos.push({ x: r() * N, y: r() * N, rx: 30 + r() * 60, ry: 20 + r() * 40 });
+  for (let k = 0; k < 3; k++) buracos.push({ x: r() * N, y: r() * N, rx: 22 + r() * 40, ry: 16 + r() * 28 }); // (poucos, como na foto de referência)
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const i = y * N + x;
     const m = fbm(rd, x, y, 4), fino = fbm(rd2, x, y, 32, 3), escorre = fbm(rd, x * 0.15, y, 10, 3);
@@ -80,7 +80,7 @@ export function texturaConcreto(tom = 0xcdc3b0, repeticao = 1) {
       // os tijolos: fileiras de 24 x 10 px desencontradas, com a argamassa clara entre eles
       const fila = Math.floor(y / 11), bx = (x + (fila % 2) * 12) % 24, by = y % 11, junta = bx < 2 || by < 2;
       const var1 = fbm(rd2, Math.floor((x + (fila % 2) * 12) / 24) * 24, fila * 11, 64, 1);
-      if (junta) { R = 0.62; G = 0.6; B = 0.56; h = 0.3; } else { R = 0.55 + var1 * 0.15; G = 0.3 + var1 * 0.08; B = 0.22; h = 0.42 + fino * 0.1; }
+      if (junta) { R = 0.66; G = 0.64; B = 0.6; h = 0.3; } else { R = 0.6 + var1 * 0.12; G = 0.42 + var1 * 0.08; B = 0.33; h = 0.42 + fino * 0.1; }
       a = 0.95;
       if (tij < 0.2) { h = 0.65; R = base.r * 0.75; G = base.g * 0.72; B = base.b * 0.7; } // a borda lascada do reboco
     }

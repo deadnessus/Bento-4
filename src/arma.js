@@ -2,6 +2,7 @@
 // clarão na ponta, rastro da bala, cápsula voando, coice na câmera, recarga e marcas no chão.
 import * as THREE from 'three';
 import { desgastar } from './pbr.js';
+import { criarModeloFuzilTatico } from './fuzil-tatico.js';
 import { arredondar } from './personagem.js';
 import { GLTFLoader } from '../vendor/three-extras.min.js';
 
@@ -98,7 +99,7 @@ export const criarModeloSniper = () => criarModeloFuturo('modelos/futuro/sniper.
 export const criarModeloRelampago = () => criarModeloFuturo('modelos/futuro/fuzil.glb', 0.9, 0.752, 0.07, true, 0xffd060, 0x6a4a00);
 export const criarModeloMetralhadora = () => criarModeloFuturo('modelos/futuro/fuzil.glb', 1.0, 0.752, 0.07, true, 0x4a4a50);
 export const criarModeloPlasma = () => criarModeloFuturo('modelos/futuro/sniper.glb', 0.68, 1.277, 0.06, true, 0x90ffb0, 0x0a5a20);
-export const MODELO_DA_ARMA = { relampago: criarModeloRelampago, plasma: criarModeloPlasma, revolver: criarModeloRevolver, sniper: criarModeloSniper, regun: () => criarModeloReGun(), smg: criarModeloSmg, escopeta: criarModeloEscopeta, laser: criarModeloLaser, lanca: criarModeloLanca, metralhadora: criarModeloMetralhadora };
+export const MODELO_DA_ARMA = { relampago: criarModeloRelampago, plasma: criarModeloPlasma, revolver: criarModeloRevolver, sniper: criarModeloSniper, regun: () => criarModeloReGun(), smg: criarModeloSmg, escopeta: criarModeloEscopeta, laser: criarModeloLaser, lanca: criarModeloLanca, metralhadora: criarModeloFuzilTatico, };
 
 export function criarModeloPistola() {
   const g = new THREE.Group();     // a origem é o punho; o cano aponta para +z
@@ -148,7 +149,7 @@ function texturaClarao() {
 }
 
 export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar, aoExplodir = () => {}, aoImpacto = () => {} }) {
-  const modelos = { pistola: criarModeloPistola(), regun: criarModeloReGun(), revolver: criarModeloRevolver(), sniper: criarModeloSniper(), smg: criarModeloSmg(), escopeta: criarModeloEscopeta(), laser: criarModeloLaser(), lanca: criarModeloLanca(), relampago: criarModeloRelampago(), plasma: criarModeloPlasma(), metralhadora: criarModeloMetralhadora() };
+  const modelos = { pistola: criarModeloPistola(), regun: criarModeloReGun(), revolver: criarModeloRevolver(), sniper: criarModeloSniper(), smg: criarModeloSmg(), escopeta: criarModeloEscopeta(), laser: criarModeloLaser(), lanca: criarModeloLanca(), relampago: criarModeloRelampago(), plasma: criarModeloPlasma(), metralhadora: criarModeloFuzilTatico() };
   modelos.pistola.g.scale.setScalar(1.35); // as luvas do personagem são grandes
   for (const m of Object.values(modelos)) cena.add(m.g);
   let tipo = 'pistola', modelo = modelos.pistola, A = ARMAS.pistola;
@@ -251,7 +252,7 @@ export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar, a
 
   // ---- todo quadro: posição da arma, efeitos e tempos
   // ctx = { maoD: Vector3 (mundo), mira: 0..1, primeira: bool, mirando, direcaoMao: Vector3 }
-  const tmp = new THREE.Vector3(), alvoOlhar = new THREE.Vector3();
+  const tmp = new THREE.Vector3(), alvoOlhar = new THREE.Vector3(), ultimaDir = new THREE.Vector3(), balanco = { x: 0, y: 0 }; let passos = 0;
   function atualizar(dt, ctx) {
     estado.espera -= dt; estado.pronta -= dt;
     estado.abertura = Math.max(0, estado.abertura - dt * 2.5);
@@ -261,6 +262,7 @@ export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar, a
       if (estado.recarregando <= 0) { estado.balas = A.pente; som('engatilha'); }
     }
     const dirCam = camera.getWorldDirection(new THREE.Vector3());
+    if (!ctx.primeira) ultimaDir.set(0, 0, 0);
     if (ctx.primeira) {
       // primeira pessoa: arma no canto da tela (no centro quando mira)
       const lado = new THREE.Vector3().crossVectors(dirCam, camera.up).normalize(), cima = new THREE.Vector3().crossVectors(lado, dirCam).normalize();
@@ -268,7 +270,22 @@ export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar, a
       modelo.g.scale.setScalar(1);
       modelo.g.position.copy(camera.position).addScaledVector(dirCam, (modelo.comprida ? 0.12 : 0.4) - estado.coice * 0.04)
         .addScaledVector(lado, 0.16 * (1 - m)).addScaledVector(cima, -0.15 + m * 0.06 - (estado.recarregando > 0 ? 0.08 : 0));
+      // (01/01/2027) o balanço da arma: ela fica um pouco para trás quando a câmera gira (o mouse ou o dedo) e
+      // balança com os passos
+      const dq = ultimaDir.lengthSq() ? ultimaDir.clone().cross(dirCam) : tmp.set(0, 0, 0);
+      balanco.x += (-dq.y * 9 - balanco.x) * Math.min(1, dt * 8); balanco.y += (dirCam.y - ultimaDir.y) * 6 - balanco.y * Math.min(1, dt * 8);
+      balanco.x = THREE.MathUtils.clamp(balanco.x, -0.06, 0.06); balanco.y = THREE.MathUtils.clamp(balanco.y, -0.05, 0.05);
+      ultimaDir.copy(dirCam);
+      passos += (ctx.andando ? dt * (ctx.correndo ? 11 : 7.5) : 0);
+      const amp = (ctx.andando ? 1 : 0) * (1 - m * 0.8);
+      modelo.g.position.addScaledVector(lado, balanco.x * (1 - m * 0.7) + Math.sin(passos) * 0.007 * amp).addScaledVector(cima, balanco.y * (1 - m * 0.7) - Math.abs(Math.cos(passos)) * 0.006 * amp);
+      if (modelo.tatico) { // o fuzil tático: embaixo à direita; mirando, o olho fica bem atrás da mira holográfica
+        modelo.g.position.copy(camera.position).addScaledVector(dirCam, 0.26 - m * 0.04 - estado.coice * 0.04)
+          .addScaledVector(lado, 0.15 * (1 - m) + balanco.x * (1 - m * 0.7) + Math.sin(passos) * 0.006 * amp)
+          .addScaledVector(cima, -0.19 * (1 - m) - 0.125 * m + balanco.y * (1 - m * 0.7) - Math.abs(Math.cos(passos)) * 0.005 * amp - (estado.recarregando > 0 ? 0.08 : 0));
+      }
       modelo.g.quaternion.copy(camera.quaternion); modelo.g.rotateY(Math.PI); // o modelo aponta para +z
+      modelo.g.rotateZ(balanco.x * 2.5); modelo.g.rotateX(-balanco.y * 1.5);
       modelo.g.rotateX(-estado.coice * 0.25);
     } else {
       modelo.g.scale.setScalar(modelo.comprida ? 1 : 1.35);
@@ -314,6 +331,7 @@ export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar, a
   return {
     estado, atirar, recarregar, atualizar,
     get pronta() { return estado.pronta > 0 || estado.recarregando > 0; },
+    get automatica() { return !!ARMAS[tipo].automatica; },
     get abertura() { return estado.abertura; },
     // qual arma está na mão: 'pistola' ou 'regun' (cada uma guarda as balas dela)
     get tipo() { return tipo; },

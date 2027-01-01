@@ -187,7 +187,7 @@ export function criarGraficos(canvas, cena, camera) {
 
   // névoa que engrossa com a distância (mais fina desde que o mundo ganhou montanhas: elas ficam lá no fundo,
   // apagadas pelo ar, como montanhas de verdade vistas de longe)
-  cena.fog = new THREE.FogExp2(COR_NEVOA, 0.0027); // (01/01/2027: um pouco menos de névoa, o meio da cena mais nítido)
+  cena.fog = new THREE.FogExp2(COR_NEVOA, 0.0017); // (01/01/2027: um pouco menos de névoa, o meio da cena mais nítido)
 
   // ---- luzes
   // a luz que rebate (01/01/2027): céu azulado de cima e o chão quente de baixo, para as sombras não ficarem pretas
@@ -264,8 +264,8 @@ export function criarGraficos(canvas, cena, camera) {
   // (dá para mexer pelo console: __ermo.gfx.correcao).
   // (01/01/2027, "estilo Call of Duty"): mais contraste, um pouco menos de cor, sombras frias (azul-petróleo) e as
   // luzes diretas quentes, cantos escuros leves e o grão de filme
-  const CORRECAO = { exposicao: 1.03, contraste: 1.2, saturacao: 0.86, vibracao: 0.14, temperatura: 0.05,
-    sombras: [-0.005, 0.012, 0.04], meios: [0.99, 0.99, 1.0], luzes: [1.08, 1.0, 0.88], cantos: 0.5, grao: 0.03 };
+  const CORRECAO = { exposicao: 1.03, contraste: 1.2, saturacao: 0.82, vibracao: 0.14, temperatura: 0.0,
+    sombras: [-0.005, 0.012, 0.04], meios: [0.99, 0.99, 1.0], luzes: [1.05, 1.0, 0.94], cantos: 0.5, grao: 0.03 };
   // cor de filme: sombras puxando para o roxo, luzes quentes, cantos escuros e um grão leve
   const filme = new ShaderPass({
     uniforms: { tDiffuse: { value: null }, tempo: { value: 0 },
@@ -312,6 +312,8 @@ export function criarGraficos(canvas, cena, camera) {
       composer.addPass(lente.passeProf);
       if (n.ao) {
         aoPass = new GTAOPass(cena, camera, w, h);
+        // (01/01/2027) a fumaça e a poeira (sprites) não entram na conta das sombras de contato: senão viram quadrados escuros
+        { const rend = aoPass.render.bind(aoPass), escondidos = []; aoPass.render = function (...args) { cena.traverse((o) => { if (o.isSprite && o.visible) { o.visible = false; escondidos.push(o); } }); try { rend(...args); } finally { for (const o of escondidos) o.visible = true; escondidos.length = 0; } }; }
         aoPass.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1, thickness: 1, scale: 1.2 });
         aoPass.blendIntensity = 0.9;
         composer.addPass(aoPass);
@@ -424,7 +426,7 @@ export function criarGraficos(canvas, cena, camera) {
     const tau = alvo > ADAPTA.olho ? 1.4 : 0.45; // o olho abre devagar e fecha depressa
     ADAPTA.olho += (alvo - ADAPTA.olho) * (1 - Math.exp(-dt / tau));
     renderer.toneMappingExposure = 0.78 * ADAPTA.olho * CIC.expo; // de noite o olho também abre (dá para enxergar)
-    if (bloomPass) { bloomPass.threshold = 0.86 / Math.sqrt(ADAPTA.olho); bloomPass.strength = 0.4 + 0.14 * (ADAPTA.olho - 1); } // (o brilho pega as luzes fortes, as explosões e os reflexos do metal)
+    if (bloomPass) { bloomPass.threshold = 0.95 / Math.sqrt(ADAPTA.olho); bloomPass.strength = 0.26 + 0.1 * (ADAPTA.olho - 1); } // (o brilho pega as luzes fortes, as explosões e os reflexos do metal)
   }
 
   // o céu anda junto com a câmera (fica sempre longe)

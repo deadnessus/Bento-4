@@ -5,6 +5,9 @@ import * as THREE from 'three';
 import { VENTO } from './vento.js';
 import { criarImpactos } from './impactos.js';
 import { criarBarricadas } from './barricadas.js';
+import { criarFachadas } from './fachadas.js';
+import { criarAtmosfera } from './atmosfera.js';
+import { criarBeco, RET_BECO, BECO } from './beco.js';
 import { materialPBR } from './pbr.js';
 import { criarGraficos, NIVEIS, CICLO, DIR_SOL } from './graficos.js';
 import { criarMundo, solidos, malhasSolidas, lugaresCaixas } from './mundo.js';
@@ -136,10 +139,10 @@ const PREDIOS = [
 ];
 const retPredio = (op) => ({ x0: op.x - 19, x1: op.x + 19, z0: op.z - 9, z1: op.z + 12 });
 // a planta da cidade: as ruas tortas e os lotes das casas e dos prédios pequenos (src/cidade.js)
-const planta = planejarCidade(PREDIOS.map(retPredio), 600);
+const planta = planejarCidade(PREDIOS.map(retPredio).concat([RET_BECO]), 600); // (01/01/2027) a área do beco do começo fica livre
 const CASAS = planta.lotes;
 const chaoCidade = desenharCidade(cena, planta, mundo.altura);
-const predio = { pegaveis: [], malhas: [], retangulos: [] }; // tudo da cidade junto: as coisas para pegar e as paredes
+const predio = { pegaveis: [], malhas: [], retangulos: [RET_BECO] }; // tudo da cidade junto: as coisas para pegar e as paredes
 let materiaisCidade = {};
 const cargas = [];
 // as casas de longe não são desenhadas (nem na sombra): a névoa já esconde quase tudo lá (desde 28/12/2026: travava)
@@ -174,8 +177,10 @@ for (const op of PREDIOS) {
   predio.retangulos.push(retPredio(op));
   cargas.push(p.carregar().then(() => predio.pegaveis.push(...p.pegaveis)).catch(() => {}));
 }
+const casasFeitas = [];
 for (const op of CASAS) {
   const c = criarCasa(cena, solidos, malhasSolidas, { ...op, poucas: op.longe });
+  casasFeitas.push(c);
   casasLonge.push({ g: c.grupo, moveis: c.detalhes, x: op.x, z: op.z, malhas: c.malhas });
   predio.retangulos.push(c.retangulo);
   cargas.push(c.carregar().then(() => predio.pegaveis.push(...c.pegaveis)).catch(() => {}));
@@ -412,7 +417,7 @@ const resgate = criarResgate(cena, { altura: mundo.altura, solidos, malhasSolida
 // (somem quando você chega lá)
 const guia = (() => {
   const c = cabanas[0], F = [Math.sin(c.ang), Math.cos(c.ang)];
-  return criarGuia(cena, { altura: mundo.altura, de: { x: 0, z: 10 }, ate: { x: c.centro.x + F[0] * 4.5, z: c.centro.z + F[1] * 4.5 }, alvoY: c.centro.y, solidos });
+  return criarGuia(cena, { altura: mundo.altura, de: { x: BECO.x + 0.6, z: BECO.z1 - 1 }, ate: { x: c.centro.x + F[0] * 4.5, z: c.centro.z + F[1] * 4.5 }, alvoY: c.centro.y, solidos });
 })();
 for (const g of resgate.guardas) praiaGuerra.guardas.push(g);
 foraDaAgua = resgate.sobreEstrutura;
@@ -459,6 +464,12 @@ const espalhados = (() => {
   const celular = matchMedia('(pointer: coarse)').matches;
   return criarEspalhados(cena, { so: ['capim', 'rua'], ruas: pontoNaRuaOuMonte, livre, altura: terreno, solidos, malhasSolidas, acertaveis, predio: null, modelosPredio: carregarModelos().then((m) => m.modelos), materiaisPredio: materiaisCidade, densidade: celular ? 0.6 : 1 });
 })();
+// as fachadas (tábuas, ar-condicionado, varandas), os blocos de concreto e os jipes abandonados (src/fachadas.js)
+// (01/01/2027) o beco do começo, como a foto de referência do dono (src/beco.js)
+const beco = criarBeco(cena, { solidos, malhasSolidas, acertaveis, altura: terreno });
+predio.retangulos.push(...beco.retangulos);
+const atmosfera = criarAtmosfera(cena, { ruas: planta.ruas, altura: terreno, dirSol: DIR_SOL });
+const fachadas = criarFachadas(cena, casasFeitas, { solidos, malhasSolidas, acertaveis, ruas: planta.ruas, altura: terreno });
 // as barricadas das ruas (01/01/2027, a foto de referência): sacos de areia, grades e os fios entre postes velhos
 const barricadas = criarBarricadas(cena, { ruas: planta.ruas, altura: terreno, solidos, malhasSolidas, acertaveis,
   livre: (x, z, r) => Math.hypot(x, z - 10) > 8 && !predio.retangulos.some((R) => x > R.x0 - r && x < R.x1 + r && z > R.z0 - r && z < R.z1 + r) });
@@ -526,7 +537,7 @@ const mat = (cor, rough = 0.9, metal = 0) => materialPBR('metal-pintado', { metr
 
 // ---------------------------------------------------------------- Coisas para interagir
 const ITENS = ['Garrafa de água', 'Lata de feijão', 'Parafusos', 'Pilha', 'Fita adesiva', 'Bússola velha', 'Maçã', 'Corda'];
-const mochila = { Paraquedas: 1 }; // o paraquedas já vem na mochila desde o começo
+const mochila = { Paraquedas: 1, Metralhadora: 1 }; // o paraquedas já vem na mochila desde o começo; e (01/01/2027) o fuzil tático, como na foto de referência
 // as coisas soltas do prédio (saco de lixo, caixa, pneu…) que você pegou: na mão (cada uma num quadradinho) ou na mochila
 const pegos = { mao: [], mochila: [] };
 const MAO_LIVRES = 5; // a pistola e a granada ficam nos 2 primeiros quadradinhos
@@ -654,7 +665,7 @@ const costasBoneco = (() => { const c = { pos: new THREE.Vector3(), quat: new TH
 
 // ---------------------------------------------------------------- Estado do jogador
 const jog = {
-  pos: new THREE.Vector3(0, 0, 10),
+  pos: new THREE.Vector3(BECO.x + 0.6, 0, BECO.z1 - 1), // (01/01/2027) começa no beco
   vel: new THREE.Vector3(),
   noChao: true, tempoFora: 0,
   agachado: false, alturaAtual: FIS.altura,
@@ -682,7 +693,7 @@ const jog = {
   nadando: false, tNado: 0, faseNado: 0, pesoNado: 0, mixNado: 0, // no lago
   tCarro: 0, semOlhar: 0,
 };
-const cam = { yaw: 0, pitch: -0.12, primeira: false, dist: 3.2, zoom: 0 };
+const cam = { yaw: 0, pitch: -0.12, primeira: true, dist: 3.2, zoom: 0 }; // (01/01/2027) começa em primeira pessoa
 const opcoes = { inverter: false, sens: 1 };
 
 // ---------------------------------------------------------------- Entrada (teclado, mouse, controle, toque)
@@ -1767,7 +1778,7 @@ function reiniciarJogo() {
   });
   mao.sel = 0;
   for (const b of bolas) cena.remove(b.m); bolas.length = 0; // granadas que ainda não explodiram somem
-  jog.pos.set(0, 0, 10); jog.vel.set(0, 0, 0); jog.topoQueda = 0;
+  jog.pos.copy(beco.inicio); jog.vel.set(0, 0, 0); jog.topoQueda = 0; // (01/01/2027) recomeça no beco
   cam.yaw = 0; cam.pitch = -0.12;
   // (desde 29/12/2026) quem morre NÃO perde as coisas: a mochila, as armas, o que estava vestindo e o que tinha
   // pegado continuam com você; os baús abertos e as armas pegas também não voltam (senão daria para pegar de novo)
@@ -2392,6 +2403,13 @@ const faixa = $('bussola-faixa');
 function montarBussola() {
   faixa.innerHTML = '';
   for (let i = 0; i < 8; i++) { const sp = document.createElement('span'); sp.textContent = pontos[i]; sp.dataset.ang = i * 45; if (i % 2) sp.className = 'peq'; faixa.appendChild(sp); }
+  // (01/01/2027, a foto de referência) os graus entre as letras (15, 30...) e pontinhos a cada 5 graus
+  for (let a = 0; a < 360; a += 5) {
+    if (a % 45 === 0) continue;
+    const sp = document.createElement('span'); sp.dataset.ang = a;
+    if (a % 15 === 0) { sp.className = 'num'; sp.textContent = a; } else { sp.className = 'ponto'; sp.textContent = '•'; }
+    faixa.appendChild(sp);
+  }
   for (const it of interativos) if (it.tipo === 'caixa' || it.tipo === 'bau') { const sp = document.createElement('span'); sp.className = it.tipo === 'bau' ? 'alvo bau' : 'alvo'; sp.textContent = '◆'; sp.itRef = it; faixa.appendChild(sp); } // o baú aparece na bússola (dourado; só os 3 mais perto)
   { const sp = document.createElement('span'); sp.className = 'alvo missao'; sp.textContent = '★'; sp.itRef = marcaMissao; faixa.appendChild(sp); } // a missão do resgate: o navio, depois a casa do pai
   for (const c of cabanas) if (c.revelada) { const sp = document.createElement('span'); sp.className = 'alvo bau'; sp.textContent = '◆'; sp.itRef = { aberta: false, pos: c.centro }; faixa.appendChild(sp); } // a casa secreta que contaram
@@ -2463,7 +2481,7 @@ function atualizarHUD() {
   atualizarMao();
   atualizarMinimapa();
   const e = arma.estado;
-  $('municao').innerHTML = e.recarregando > 0 ? 'Recarregando…' : (e.balas | 0) + ' <small>/ ' + (e.pente | 0) + '</small>'; // (só números: o grande é o que tem no pente)
+  $('municao').innerHTML = (e.recarregando > 0 ? '<span class="rec">Recarregando…</span>' : (e.balas | 0) + ' <small>/ ' + (e.pente | 0) + '</small>') + '<i>▮▮▮ ' + (arma.automatica ? 'AUTO' : 'SEMI') + '</i>'; // (só números: o grande é o que tem no pente)
   $('municao').classList.toggle('pouca', e.balas <= Math.ceil(e.pente / 4) && e.recarregando <= 0);
   const aviso = $('aviso-acao');
   if (maisPerto) {
@@ -2888,6 +2906,9 @@ function terminarAbertura() {
   if (!jog.abertura) return;
   jog.abertura = null; $('abertura').hidden = true; $('hud').hidden = false;
   estado = 'jogando';
+  // (01/01/2027) depois da abertura: em primeira pessoa, olhando o beco, com o fuzil na mão
+  cam.primeira = true; cam.yaw = 0; cam.pitch = -0.04;
+  { const i = itensDaMao().indexOf('Metralhadora'); if (i >= 0) { mao.sel = i; arma.estado.pronta = 0; } }
 }
 $('btn-pular-abertura').addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); terminarAbertura(); });
 function pausar() { if (estado !== 'jogando') return; estado = 'pausa'; teclas.clear(); mostrar('tela-pausa'); if (document.pointerLockElement) document.exitPointerLock(); }
@@ -3083,7 +3104,7 @@ function quadro(agora) {
     granadaMao.position.copy(maoD).addScaledVector(dirMao, 0.05);
     granadaMao.scale.setScalar(cam.primeira ? 1 : 1.2);
   }
-  arma.atualizar(estado === 'jogando' ? dt : 0, { maoD, direcaoMao: dirMao, mira: cam.miraArma, primeira: cam.primeira, alvoMira: pontoDaMira() });
+  arma.atualizar(estado === 'jogando' ? dt : 0, { maoD, direcaoMao: dirMao, mira: cam.miraArma, primeira: cam.primeira, alvoMira: pontoDaMira(), andando: jog.noChao && Math.hypot(jog.vel.x, jog.vel.z) > 0.6, correndo: Math.hypot(jog.vel.x, jog.vel.z) > 6 });
   alvos.atualizar(estado === 'jogando' ? dt : 0);
   if (estado === 'jogando') { atualizarPorta(dt); atualizarPegar(dt); atualizarVoando(dt); portas.atualizar(dt); }
   segurarPegos(modelo ? modelo.maoD() : maoD, modelo ? modelo.maoE() : maoD);
@@ -3101,7 +3122,7 @@ function quadro(agora) {
   if (cf) { camera.position.set(...cf.pos); camera.lookAt(...cf.alvo); boneco.raiz.visible = true; }
   gfx.moverCeu(camera.position);
   VENTO.tempo.value = agora; // (o capim, as plantas e as folhas balançam)
-  particulas.sol = DIR_SOL; impactos.atualizar(dt, camera);
+  particulas.sol = DIR_SOL; impactos.atualizar(dt, camera); atmosfera.atualizar(dt, camera); beco.atualizar(dt);
   particulas.atualizar(agora, camera.position, gfx.renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)));
   if (agora > proximaMedida) {
     proximaMedida = agora + 180;
@@ -3118,4 +3139,4 @@ function quadro(agora) {
 requestAnimationFrame(quadro);
 
 // para testes automáticos
-window.__ermo = { barricadas, impactos, guia, salvarJogo, carregarJogo, guardarPego, perguntarOnde, quebrarPegavel, resgate, missao, falarComPai, abrirCelaDaMissao, continuarCena, get cenaR() { return cenaR; }, praiaGuerra, solidos, gfx, fratura, CONTADORES, falarComContador, itensDaMao, postes, cabanas, praia, bau, baus, armasNoChao, pegarArma, abrirBau, usarChoque, gente, acamp, planta, falarComMedico, cena, particulas, pocas, ambiente, portas, espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, tomarDano, mundo, terreno, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };
+window.__ermo = { beco, atmosfera, fachadas, barricadas, impactos, guia, salvarJogo, carregarJogo, guardarPego, perguntarOnde, quebrarPegavel, resgate, missao, falarComPai, abrirCelaDaMissao, continuarCena, get cenaR() { return cenaR; }, praiaGuerra, solidos, gfx, fratura, CONTADORES, falarComContador, itensDaMao, postes, cabanas, praia, bau, baus, armasNoChao, pegarArma, abrirBau, usarChoque, gente, acamp, planta, falarComMedico, cena, particulas, pocas, ambiente, portas, espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, tomarDano, mundo, terreno, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };

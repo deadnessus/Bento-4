@@ -1,0 +1,188 @@
+// O beco do começo (01/01/2027, pedido do dono: "quero desse jeito", a foto de referência). Um beco estreito de
+// uma cidade em guerra, com o sol baixo no fim dele (de frente para quem chega):
+// - dos dois lados, prédios de 2 a 4 andares de concreto bege velho (a textura desenhada pelo jogo), colados um
+//   no outro, com a laje de cada andar saindo da parede, janelas fundas (uma parte fechada com tábuas), varandas
+//   com grade, aparelhos de ar-condicionado, portas de aço de enrolar e um prédio com o canto de cima caído;
+// - o chão: asfalto rachado no meio e calçadas de concreto com meio-fio dos dois lados;
+// - no beco: barricadas de sacos de areia, grades de contenção, blocos de concreto, entulho, um jipe militar
+//   abandonado no meio, postes com fios pendurados atravessando o beco e uma coluna de fumaça no fim.
+// Tudo o que é sólido segura o corpo, a câmera e as balas.
+import * as THREE from 'three';
+import { mergeGeometries } from '../vendor/three-extras.min.js';
+import { materialPBR, desgastar } from './pbr.js';
+import { texturaConcreto, texturaAsfalto } from './texturasCanvas.js';
+import { criarJipe } from './fachadas.js';
+
+export const BECO = { x: 0, z0: -181, z1: -143, larg: 7.2, calcada: 1.7 }; // o beco vai de z1 (entrada, sul) a z0 (fundo, norte)
+export const RET_BECO = { x0: -22, x1: 22, z0: -185, z1: -139 };              // a área que a cidade deixa livre para ele
+
+export function criarBeco(cena, { solidos, malhasSolidas, acertaveis, altura }) {
+  let s = 19; const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+  const g = new THREE.Group(); g.name = 'beco'; cena.add(g);
+  // o chão do beco fica um pouco acima da areia mais alta da área (a areia some embaixo dele)
+  let y0 = -1e9;
+  for (let x = -14; x <= 14; x += 2) for (let z = BECO.z0 - 4; z <= BECO.z1 + 4; z += 2) y0 = Math.max(y0, altura(BECO.x + x, z));
+  y0 += 0.06;
+  const B = BECO, meio = B.larg / 2, frente = meio + B.calcada; // onde fica a fachada dos prédios
+  const C = texturaConcreto(0xd6d2c8), A = texturaAsfalto(); // (concreto mais cinza, como na foto)
+  const concreto = (tom, rep = 1 / 3) => { const m = new THREE.MeshStandardMaterial({ map: C.map, bumpMap: C.bumpMap, bumpScale: 2.4, roughnessMap: C.roughnessMap, roughness: 1, color: tom }); m.userData.rep = rep; return m; };
+  // cada caixa com a textura no tamanho de verdade (3 m por repetição), sem esticar
+  const caixa = (mat, lx, ly, lz, x, y, z, { solida = true, ry = 0, rx = 0, rz = 0, sombra = true } = {}) => {
+    const geo = new THREE.BoxGeometry(lx, ly, lz), uv = geo.attributes.uv, k = mat.userData.rep || 1 / 3, ox = rnd(), oy = rnd();
+    const DIM = [[lz, ly], [lz, ly], [lx, lz], [lx, lz], [lx, ly], [lx, ly]];
+    for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) { const i = f * 4 + v; uv.setXY(i, uv.getX(i) * DIM[f][0] * k + ox, uv.getY(i) * DIM[f][1] * k + oy); }
+    const m = new THREE.Mesh(geo, mat); m.position.set(x, y0 + y, z); m.rotation.set(rx, ry, rz);
+    m.castShadow = sombra; m.receiveShadow = true; g.add(m); acertaveis.push(m);
+    if (solida) { malhasSolidas.push(m); m.updateMatrixWorld(); const bb = new THREE.Box3().setFromObject(m); solidos.push({ min: bb.min, max: bb.max }); }
+    return m;
+  };
+
+  // ---- o chão: o asfalto no meio, as calçadas e o meio-fio
+  const asf = new THREE.MeshStandardMaterial({ map: A.map, normalMap: A.normalMap, roughnessMap: A.roughnessMap, roughness: 1, color: 0xd8d0c2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  for (const t of [A.map, A.normalMap, A.roughnessMap]) { t.repeat.set(1, 1); }
+  const comp = B.z1 - B.z0 + 8;
+  const chao = new THREE.Mesh(new THREE.PlaneGeometry(B.larg, comp), asf); chao.rotation.x = -Math.PI / 2; chao.position.set(B.x, y0 + 0.03, (B.z0 + B.z1) / 2);
+  { const uv = chao.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * B.larg / 4, uv.getY(i) * comp / 4); }
+  chao.receiveShadow = true; g.add(chao);
+  // o piso sólido embaixo do asfalto (para andar nele) e as laterais, descendo até a areia
+  { const baixo = Math.max(1, y0 - altura(B.x, B.z1 + 6) + 0.5), pis = concreto(0x8f887c, 1 / 2);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(B.larg + 2 * B.calcada + 2, baixo, comp + 0.1), pis); m.position.set(B.x, y0 - baixo / 2 + 0.02, (B.z0 + B.z1) / 2); m.receiveShadow = true; g.add(m);
+    m.updateMatrixWorld(); const bb = new THREE.Box3().setFromObject(m); solidos.push({ min: bb.min, max: bb.max, piso: true }); acertaveis.push(m); }
+  const calc = concreto(0xb9b2a6, 1 / 2);
+  for (const lado of [-1, 1]) {
+    caixa(calc, B.calcada, 0.16, comp, B.x + lado * (meio + B.calcada / 2), 0.08, (B.z0 + B.z1) / 2, { solida: true });
+    caixa(concreto(0x9d978c), 0.14, 0.2, comp, B.x + lado * (meio + 0.07), 0.1, (B.z0 + B.z1) / 2, { solida: false }); // o meio-fio
+  }
+
+  // ---- os prédios
+  const vidroEscuro = new THREE.MeshStandardMaterial({ color: 0x141312, roughness: 0.9 });
+  const tabua = materialPBR('tabuas-cabana', { metros: 1.2, cor: 0xa08a70, local: true });
+  const ferro = materialPBR('ferrugem', { metros: 1, metal: true, local: true });
+  const aco = new THREE.MeshStandardMaterial({ color: 0x7c7a74, metalness: 0.6, roughness: 0.55 }); desgastar(aco, { forca: 1.2, metalico: true, escala: 2 });
+  const arBranco = new THREE.MeshStandardMaterial({ color: 0xd9d6cc, roughness: 0.6, metalness: 0.2 });
+  const grelha = new THREE.MeshStandardMaterial({ color: 0x2a2a28, roughness: 0.8 });
+  const TONS = [0xe4ded2, 0xdad4c8, 0xeae4d8, 0xd2ccc0, 0xdfd8ca];
+  const ANDAR = 3.2;
+  const arCond = (x, y, z, lado) => {
+    caixa(arBranco, 0.32, 0.55, 0.82, x + lado * 0.16, y, z, { solida: false, sombra: true });
+    caixa(grelha, 0.02, 0.4, 0.4, x + lado * 0.33, y, z + 0.14, { solida: false, sombra: false });
+    caixa(aco, 0.4, 0.04, 0.04, x + lado * 0.2, y - 0.3, z - 0.3, { solida: false }); caixa(aco, 0.4, 0.04, 0.04, x + lado * 0.2, y - 0.3, z + 0.3, { solida: false });
+  };
+  function predio(lado, zA, zB, andares, tom, caido) {
+    const L = zB - zA, zc = (zA + zB) / 2, fundo = 9, xf = B.x + lado * frente, xc = xf + lado * fundo / 2, H = andares * ANDAR;
+    const mat = concreto(tom);
+    // o corpo do prédio (a parede da frente fica 0,3 m para dentro: as lajes saem dela)
+    if (caido) {
+      caixa(mat, fundo, H - ANDAR, L, xc + lado * 0.3, (H - ANDAR) / 2, zc);
+      // o último andar só em parte: pedaços em degrau, com o concreto quebrado
+      for (let k = 0; k < 4; k++) { const h = ANDAR * (0.2 + rnd() * 0.8), l = L / 4; caixa(mat, fundo * (0.5 + rnd() * 0.5), h, l, xc + lado * 0.3 + lado * rnd() * 2, H - ANDAR + h / 2, zA + l * (k + 0.5)); }
+      for (let k = 0; k < 10; k++) caixa(concreto(0xa59d90), 0.4 + rnd() * 0.8, 0.3 + rnd() * 0.4, 0.4 + rnd() * 0.8, xf - lado * (0.3 + rnd() * 2.5), 0.2, zc + (rnd() - 0.5) * L, { solida: rnd() < 0.5, ry: rnd() * 3 }); // o entulho que caiu na calçada
+    } else caixa(mat, fundo, H, L, xc + lado * 0.3, H / 2, zc);
+    const xp = xf + lado * 0.3; // a parede da frente
+    for (let a = 0; a < andares; a++) {
+      const yb = a * ANDAR;
+      if (a > 0) caixa(concreto(tom * 0 + 0xbdb3a0), 0.6, 0.22, L + 0.1, xp - lado * 0.3, yb, zc, { solida: false }); // a laje que sai da parede
+      if (caido && a === andares - 1) continue;
+      // as janelas (ou, no térreo, as portas de aço)
+      const n = Math.max(1, Math.floor(L / 3.2));
+      for (let w = 0; w < n; w++) {
+        const zw = zA + (w + 0.5) * L / n;
+        if (a === 0) {
+          if (rnd() < 0.6) { // a porta de aço de enrolar, com as ripas
+            caixa(vidroEscuro, 0.05, 2.5, 2.4, xp - lado * 0.02, 1.25, zw, { solida: false });
+            for (let r = 0; r < 14; r++) caixa(aco, 0.04, 0.1, 2.3, xp - lado * 0.06, 0.2 + r * 0.17, zw, { solida: false, sombra: false });
+            caixa(aco, 0.3, 0.3, 2.5, xp - lado * 0.15, 2.6, zw, { solida: false });
+          } else caixa(vidroEscuro, 0.05, 2.2, 1.2, xp - lado * 0.02, 1.1, zw, { solida: false });
+          continue;
+        }
+        const yj = yb + 1.75;
+        caixa(vidroEscuro, 0.05, 1.5, 1.2, xp - lado * 0.02, yj, zw, { solida: false, sombra: false });       // a janela funda (o escuro de dentro)
+        caixa(concreto(0xb2a996), 0.28, 0.1, 1.5, xp - lado * 0.14, yj - 0.8, zw, { solida: false });           // o peitoril
+        caixa(concreto(0xb2a996), 0.22, 0.16, 1.5, xp - lado * 0.11, yj + 0.83, zw, { solida: false });         // a verga
+        for (const dz of [-0.66, 0.66]) caixa(mat, 0.2, 1.5, 0.12, xp - lado * 0.1, yj, zw + dz, { solida: false }); // as laterais (a janela fica funda)
+        const r = rnd();
+        if (r < 0.3) for (let t = 0; t < 4; t++) caixa(tabua, 0.04, 0.2, 1.35, xp - lado * 0.24, yj - 0.5 + t * 0.32, zw, { solida: false, rx: (rnd() - 0.5) * 0.5 }); // tábuas pregadas
+        else if (r < 0.55) arCond(xp - lado * 0.0, yj - 0.2, zw + 1.0, -lado);                                    // ar-condicionado do lado da janela
+        if (a >= 1 && rnd() < 0.4) { // a varanda com a grade de ferro
+          caixa(concreto(0xbdb3a0), 1.1, 0.18, 2.2, xp - lado * 0.55, yb + 0.05, zw);
+          for (const dz of [-1.05, 1.05]) caixa(concreto(0xb0a690), 0.9, 0.25, 0.15, xp - lado * 0.45, yb - 0.2, zw + dz, { solida: false }); // as mãos-francesas
+          caixa(ferro, 0.05, 0.05, 2.2, xp - lado * 1.08, yb + 1.1, zw, { solida: false });
+          for (let b = -1.0; b <= 1.0; b += 0.14) caixa(ferro, 0.025, 0.95, 0.025, xp - lado * 1.08, yb + 0.6, zw + b, { solida: false, sombra: false });
+          for (const dz of [-1.08, 1.08]) caixa(ferro, 1.1, 0.05, 0.05, xp - lado * 0.55, yb + 1.1, zw + dz, { solida: false });
+        }
+      }
+    }
+    // a mureta do telhado e uma antena
+    if (!caido) { caixa(mat, 0.25, 0.8, L, xp - lado * 0.12, H + 0.4, zc, { solida: false }); if (rnd() < 0.6) { const ax = xc, az = zc; caixa(aco, 0.04, 2.2, 0.04, ax, H + 1.1, az, { solida: false }); caixa(aco, 0.04, 0.04, 1.6, ax, H + 2.0, az, { solida: false }); caixa(aco, 0.04, 0.04, 1.1, ax, H + 1.6, az, { solida: false }); } }
+    return { xp, H, zA, zB };
+  }
+  const fachadas = [];
+  for (const lado of [-1, 1]) {
+    let z = B.z0 - 2;
+    let k = 0;
+    while (z < B.z1 + 2) {
+      const L = 7 + rnd() * 5, zB = Math.min(B.z1 + 3, z + L);
+      fachadas.push(predio(lado, z, zB, 2 + Math.floor(rnd() * 3), TONS[Math.floor(rnd() * TONS.length)], lado === -1 && k === 1));
+      z = zB; k++;
+    }
+  }
+
+  // ---- as coisas no beco
+  const saco = materialPBR('tecido', { metros: 0.8, cor: 0xb8a582, local: true });
+  const geoSaco = new THREE.SphereGeometry(0.5, 12, 8); geoSaco.scale(0.62, 0.24, 0.34);
+  function sacos(x, z, comp, alt, ang) {
+    const lista = [];
+    for (let f = 0; f < alt; f++) for (let i = 0; i < Math.round(comp / 0.62); i++) lista.push([(i + (f % 2) * 0.5) * 0.62 - comp / 2, f * 0.22 + 0.12, (rnd() - 0.5) * 0.04]);
+    const im = new THREE.InstancedMesh(geoSaco, saco, lista.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
+    lista.forEach(([a, b, c], k) => { const p = new THREE.Vector3(a, b, c).applyAxisAngle(new THREE.Vector3(0, 1, 0), ang).add(new THREE.Vector3(x, y0, z)); im.setMatrixAt(k, M.compose(p, Q.setFromEuler(E.set(0, ang + (rnd() - 0.5) * 0.15, (rnd() - 0.5) * 0.1)), new THREE.Vector3(1, 1, 1))); });
+    im.castShadow = im.receiveShadow = true; g.add(im); acertaveis.push(im); malhasSolidas.push(im); im.computeBoundingSphere();
+    const c = Math.abs(Math.cos(ang)), sn = Math.abs(Math.sin(ang)), hx = comp / 2 * c + 0.2, hz = comp / 2 * sn + 0.2;
+    solidos.push({ min: new THREE.Vector3(x - hx, y0, z - hz), max: new THREE.Vector3(x + hx, y0 + alt * 0.22 + 0.1, z + hz) });
+  }
+  sacos(B.x - 2.0, B.z1 - 12, 3.6, 5, 0.15);   // a barricada da esquerda, como na foto
+  sacos(B.x + 2.4, B.z1 - 23, 3.0, 4, -0.2);    // a do meio, do outro lado, mais para o fundo
+  sacos(B.x - 1.5, B.z0 + 6, 3.0, 3, 0.4);
+  // as grades de contenção na calçada, tortas
+  const gradeGeo = (() => { const p = []; p.push(new THREE.BoxGeometry(2.2, 0.05, 0.05).translate(0, 1.1, 0), new THREE.BoxGeometry(2.2, 0.05, 0.05).translate(0, 0.15, 0)); for (let x = -1.05; x <= 1.06; x += 0.15) p.push(new THREE.BoxGeometry(0.025, 0.95, 0.025).translate(x, 0.62, 0)); for (const x of [-1.1, 1.1]) p.push(new THREE.BoxGeometry(0.05, 1.15, 0.05).translate(x, 0.58, 0), new THREE.BoxGeometry(0.05, 0.05, 0.9).translate(x, 0.03, 0)); return mergeGeometries(p.map((q) => q.toNonIndexed())); })();
+  for (const [x, z, ang] of [[-(meio + 0.9), B.z1 - 7, Math.PI / 2 + 0.1], [meio + 0.9, B.z1 - 5, Math.PI / 2 - 0.15], [meio + 1.0, B.z1 - 8, Math.PI / 2 + 0.3], [-(meio + 0.6), B.z1 - 18, Math.PI / 2 - 0.2]]) {
+    const m = new THREE.Mesh(gradeGeo, aco); m.position.set(B.x + x, y0 + 0.16, z); m.rotation.y = ang; m.castShadow = true; g.add(m); acertaveis.push(m);
+  }
+  // os blocos de concreto vazados e o entulho no asfalto
+  const blocoGeo = mergeGeometries([new THREE.BoxGeometry(0.4, 0.2, 0.03).translate(0, 0, 0.085), new THREE.BoxGeometry(0.4, 0.2, 0.03).translate(0, 0, -0.085), new THREE.BoxGeometry(0.03, 0.2, 0.2).translate(-0.185, 0, 0), new THREE.BoxGeometry(0.03, 0.2, 0.2).translate(0.185, 0, 0), new THREE.BoxGeometry(0.03, 0.2, 0.2)].map((q) => q.toNonIndexed()));
+  const matBloco = concreto(0xb4afa6, 1);
+  for (let k = 0; k < 26; k++) { const m = new THREE.Mesh(blocoGeo, matBloco); m.position.set(B.x + (rnd() - 0.5) * (B.larg + 2), y0 + 0.1, B.z0 + 3 + rnd() * (B.z1 - B.z0 - 4)); m.rotation.y = rnd() * 6.3; if (rnd() < 0.3) { m.rotation.x = Math.PI / 2; m.position.y += 0.08; } m.castShadow = true; g.add(m); }
+  const pedra = concreto(0xa8a195, 1);
+  for (let k = 0; k < 90; k++) { const t = 0.08 + rnd() * 0.3; const m = new THREE.Mesh(new THREE.DodecahedronGeometry(t, 0), pedra); m.position.set(B.x + (rnd() - 0.5) * (B.larg + 3), y0 + t * 0.4, B.z0 + 2 + rnd() * (B.z1 - B.z0 - 2)); m.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); m.scale.y = 0.6; m.castShadow = t > 0.15; m.receiveShadow = true; g.add(m); }
+  // o jipe abandonado no meio do beco (serve de cobertura)
+  const j = criarJipe(); j.position.set(B.x - 0.6, y0, B.z1 - 21); j.rotation.y = 0.35; g.add(j); j.updateMatrixWorld(true);
+  j.traverse((o) => { if (o.isMesh) { acertaveis.push(o); malhasSolidas.push(o); } });
+  { const bb = new THREE.Box3().setFromObject(j); solidos.push({ min: bb.min.clone(), max: bb.max.clone().setY(bb.min.y + 1.6) }); }
+  // os postes e os fios que atravessam o beco, caídos em curva
+  const madeira = materialPBR('madeira', { metros: 1.2, cor: 0x6e5a48, local: true });
+  const fio = new THREE.LineBasicMaterial({ color: 0x141414 });
+  const topos = [];
+  for (const [lado, z] of [[1, B.z1 - 4], [-1, B.z1 - 16], [1, B.z1 - 27], [-1, B.z0 + 4]]) {
+    const x = B.x + lado * (meio + 0.5), alt = 8.5;
+    caixa(madeira, 0.22, alt, 0.22, x, alt / 2, z, { solida: true });
+    caixa(madeira, 0.12, 0.12, 1.4, x, alt - 0.5, z, { solida: false });
+    topos.push(new THREE.Vector3(x, y0 + alt - 0.45, z));
+  }
+  const fachadaEm = (lado, z) => { const f = fachadas.find((q) => (lado > 0 ? q.xp > 0 : q.xp < 0) && z >= q.zA && z <= q.zB); return f ? new THREE.Vector3(f.xp, y0 + Math.min(f.H - 0.6, 7 + rnd() * 2), z) : null; };
+  const penduraFio = (a, b, caida) => { const pts = []; for (let i = 0; i <= 16; i++) { const t = i / 16; pts.push(new THREE.Vector3().lerpVectors(a, b, t).add(new THREE.Vector3(0, -caida * 4 * t * (1 - t), 0))); } g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), fio)); };
+  for (let i = 0; i < topos.length; i++) {
+    const a = topos[i];
+    if (topos[i + 1]) { penduraFio(a, topos[i + 1], 1.2); penduraFio(a.clone().add(new THREE.Vector3(0, 0.3, 0.2)), topos[i + 1].clone().add(new THREE.Vector3(0, 0.3, -0.2)), 1.6); }
+    for (const dz of [-3, 2.5]) { const b = fachadaEm(-Math.sign(a.x - B.x), a.z + dz); if (b) penduraFio(a, b, 1.0 + rnd()); } // do poste até a parede do outro lado
+  }
+  // a coluna de fumaça no fundo do beco (sobe e se abre)
+  const cf = document.createElement('canvas'); cf.width = cf.height = 64; const x2 = cf.getContext('2d'); const rg = x2.createRadialGradient(32, 32, 2, 32, 32, 32); rg.addColorStop(0, 'rgba(255,255,255,.8)'); rg.addColorStop(0.6, 'rgba(255,255,255,.25)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); x2.fillStyle = rg; x2.fillRect(0, 0, 64, 64);
+  const texF = new THREE.CanvasTexture(cf), fumaca = [];
+  for (let k = 0; k < 40; k++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: texF, color: 0x5d5750, transparent: true, opacity: 0.35, depthWrite: false })); sp.userData.f = k / 40; g.add(sp); fumaca.push(sp); }
+  const baseF = new THREE.Vector3(B.x - 6, y0 + 6, B.z0 - 6);
+  let t = 0;
+  function atualizar(dt) {
+    t += dt;
+    for (const sp of fumaca) { const f = (sp.userData.f + t * 0.025) % 1, h = f * 38; sp.position.set(baseF.x + Math.sin(f * 7 + sp.userData.f * 20) * (1 + f * 5) + f * 9, baseF.y + h, baseF.z + Math.cos(f * 5 + sp.userData.f * 13) * (1 + f * 3)); const e = 3 + f * 14; sp.scale.set(e, e, 1); sp.material.opacity = 0.32 * Math.min(1, f * 6) * (1 - f); }
+  }
+  return { grupo: g, atualizar, inicio: new THREE.Vector3(B.x + 0.6, y0, B.z1 - 1), retangulos: fachadas.map((f) => ({ x0: Math.min(f.xp, f.xp + Math.sign(f.xp) * 9), x1: Math.max(f.xp, f.xp + Math.sign(f.xp) * 9), z0: f.zA, z1: f.zB })) };
+}

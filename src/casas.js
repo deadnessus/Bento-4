@@ -13,6 +13,7 @@
 // "Clay Roof Tiles" (Poly Haven, CC0), em texturas/.
 import * as THREE from 'three';
 import { desgastar } from './pbr.js';
+import { texturaConcreto } from './texturasCanvas.js';
 import { mergeGeometries } from '../vendor/three-extras.min.js';
 import { sorteio, carregarModelos } from './predio.js';
 
@@ -59,13 +60,20 @@ export function criarCasa(cena, solidos, malhasSolidas, op) {
   // as cidades de guerra do Oriente Médio; poucas de tijolo à mostra
   const reboco = rnd() < 0.85;
   const CORES = [0xd6ccba, 0xcfc4b0, 0xc4baa8, 0xd9d0bf, 0xbdb4a4, 0xcbc2b2];
+  const matConcreto = (tom) => {
+    const T = texturaConcreto(0xcdc3b0);
+    const m = new THREE.MeshStandardMaterial({ map: T.map, bumpMap: T.bumpMap, bumpScale: 2.2, roughnessMap: T.roughnessMap, roughness: 1, metalness: 0, vertexColors: true, color: new THREE.Color(tom).multiplyScalar(1 / 0.8) });
+    m.userData.metros = 3; return m;
+  };
   const matFoto = (arq, metros, extra = {}) => {
     const m = new THREE.MeshStandardMaterial({ map: foto(arq + '-cor.jpg', true), normalMap: foto(arq + '-relevo.jpg', false), roughness: 0.93, metalness: 0, vertexColors: true, ...extra });
     m.userData.metros = metros; return m;
   };
   const M = {
-    fora: reboco ? matFoto('modelos/predio/parede-dentro', 1.85, { color: CORES[Math.floor(rnd() * CORES.length)] }) : matFoto('modelos/predio/parede-fora', 1.5, { color: 0xd9cfc6 }),
-    dentro: matFoto('modelos/predio/parede-dentro', 1.85),
+    // (01/01/2027) o concreto de fora e de dentro é desenhado pelo jogo (texturasCanvas.js): manchas, água escorrida,
+    // rachaduras, lascas e pedaços do reboco caídos com os tijolos aparecendo; 3 m por repetição, com relevo e aspereza
+    fora: reboco ? matConcreto(CORES[Math.floor(rnd() * CORES.length)]) : matFoto('modelos/predio/parede-fora', 1.5, { color: 0xd9cfc6 }),
+    dentro: matConcreto(0xc9c0b0),
     chao: matFoto('modelos/predio/chao', 5),
     teto: matFoto('modelos/predio/teto', 2.7),
     entulho: matFoto('modelos/predio/entulho', 2, { color: 0x9c9284 }),
@@ -115,6 +123,7 @@ export function criarCasa(cena, solidos, malhasSolidas, op) {
   ];
   const cumeEmX = larg >= fundo; // a cumeeira (o alto do telhado) vai ao longo do lado maior
   const caida = 0.6; // o telhado inclinado sobe 0,6 m por metro (uns 31 graus)
+  const janelas = [];
   for (const W of PAREDES) {
     const comp = W.a1 - W.a0, n = Math.max(1, Math.round(comp));
     const passo = comp / n;
@@ -123,7 +132,13 @@ export function criarCasa(cena, solidos, malhasSolidas, op) {
     const vaos = new Map(); // índice da tira -> lista de [y0, y1]
     for (let i = 1; i < n - 1; i += 2) for (let k = 0; k < andares; k++) {
       if (W.nome === frente && k === 0 && i === Math.floor(n / 2)) continue;
-      if (rnd() < 0.8) { (vaos.get(i) || vaos.set(i, []).get(i)).push([k * ANDAR + 0.95, k * ANDAR + 2.1]); queimas.push({ W, i, y: k * ANDAR + 2.1 }); }
+      if (rnd() < 0.8) {
+        (vaos.get(i) || vaos.set(i, []).get(i)).push([k * ANDAR + 0.95, k * ANDAR + 2.1]); queimas.push({ W, i, y: k * ANDAR + 2.1 });
+        // (01/01/2027) cada janela fica anotada (onde é e para onde dá), para os detalhes da fachada: tábuas
+        // pregadas, aparelhos de ar-condicionado e varandas (src/fachadas.js)
+        const a = W.a0 + (i + 0.5) * (comp / n);
+        janelas.push({ x: W.eixo === 'x' ? a : W.fixo, z: W.eixo === 'x' ? W.fixo : a, y: k * ANDAR + 1.52, nx: W.eixo === 'x' ? 0 : W.fora, nz: W.eixo === 'x' ? W.fora : 0, larg: comp / n, andar: k, frente: W.nome === frente });
+      }
     }
     if (W.nome === frente) { const i = Math.floor(n / 2); vaos.set(i, [[0, 2.15]]); }
     let anterior = null;
@@ -314,5 +329,5 @@ export function criarCasa(cena, solidos, malhasSolidas, op) {
   }
 
   // o retângulo que a casa ocupa (para o capim não nascer dentro dela)
-  return { grupo, detalhes, malhas, pegaveis, carregar, retangulo: { x0: X0 - 3, x1: X1 + 3, z0: Z0 - 3, z1: Z1 + 3 } };
+  return { grupo, detalhes, malhas, pegaveis, carregar, janelas, andares, laje, retangulo: { x0: X0 - 3, x1: X1 + 3, z0: Z0 - 3, z1: Z1 + 3 } };
 }
