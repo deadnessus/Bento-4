@@ -264,7 +264,7 @@ export function criarGraficos(canvas, cena, camera) {
   // (dá para mexer pelo console: __ermo.gfx.correcao).
   // (01/01/2027, "estilo Call of Duty"): mais contraste, um pouco menos de cor, sombras frias (azul-petróleo) e as
   // luzes diretas quentes, cantos escuros leves e o grão de filme
-  const CORRECAO = { exposicao: 1.16, contraste: 1.2, saturacao: 0.82, vibracao: 0.14, temperatura: 0.0,
+  const CORRECAO = { exposicao: 1.06, contraste: 1.2, saturacao: 0.82, vibracao: 0.14, temperatura: 0.0,
     sombras: [0.02, 0.03, 0.055], // (01/01/2027: as sombras mais abertas, como na foto de referência)
     meios: [0.99, 0.99, 1.0], luzes: [1.05, 1.0, 0.94], cantos: 0.5, grao: 0.03 };
   // cor de filme: sombras puxando para o roxo, luzes quentes, cantos escuros e um grão leve

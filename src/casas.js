@@ -12,7 +12,7 @@
 // Texturas: as do prédio (tijolo, reboco, concreto e entulho, Poly Haven, CC0), a madeira das vigas e o telhado
 // "Clay Roof Tiles" (Poly Haven, CC0), em texturas/.
 import * as THREE from 'three';
-import { desgastar } from './pbr.js';
+import { desgastar, materialPBR } from './pbr.js';
 import { texturaConcreto } from './texturasCanvas.js';
 import { mergeGeometries } from '../vendor/three-extras.min.js';
 import { sorteio, carregarModelos } from './predio.js';
@@ -60,7 +60,14 @@ export function criarCasa(cena, solidos, malhasSolidas, op) {
   // as cidades de guerra do Oriente Médio; poucas de tijolo à mostra
   const reboco = rnd() < 0.85;
   const CORES = [0xd6ccba, 0xcfc4b0, 0xc4baa8, 0xd9d0bf, 0xbdb4a4, 0xcbc2b2];
+  // (01/01/2027) as paredes com as fotos escaneadas de reboco de verdade (Poly Haven, CC0), em cinza claro como a
+  // foto de referência: o reboco gasto e, em parte das casas, o reboco quebrado
   const matConcreto = (tom) => {
+    const nome = rnd() < 0.35 ? 'parede-quebrada' : 'reboco-gasto';
+    const cor = new THREE.Color(tom).lerp(new THREE.Color(0xa8a7a2), 0.75);
+    const mp = materialPBR(nome, { metros: 2.2, cor, relevo: 1.3 }); mp.userData.metros = 2.2; return mp;
+    // (o concreto desenhado pelo jogo, de antes, fica como reserva)
+    // eslint-disable-next-line no-unreachable
     const T = texturaConcreto(0xcdc3b0);
     const m = new THREE.MeshStandardMaterial({ map: T.map, bumpMap: T.bumpMap, bumpScale: 2.2, roughnessMap: T.roughnessMap, roughness: 1, metalness: 0, vertexColors: true, color: new THREE.Color(tom).multiplyScalar(1 / 0.8) });
     m.userData.metros = 3; return m;
@@ -83,7 +90,7 @@ export function criarCasa(cena, solidos, malhasSolidas, op) {
   };
   M.entulho.normalScale = new THREE.Vector2(1.2, 1.2);
   // manchas, poeira em cima e partes mais gastas em tudo (o mesmo desgaste das outras coisas)
-  for (const k of ['fora', 'dentro', 'entulho', 'tijolo']) desgastar(M[k], { metalico: false, escala: 0.6 });
+  for (const k of ['fora', 'dentro', 'entulho', 'tijolo']) if (!M[k].name.startsWith('pbr-')) desgastar(M[k], { metalico: false, escala: 0.6 }); // (as de foto escaneada já têm o desgaste delas)
 
   // ---- blocos: cada caixa vai para o "balde" do seu material; no fim cada balde vira uma peça só
   const baldes = new Map();
@@ -123,7 +130,7 @@ export function criarCasa(cena, solidos, malhasSolidas, op) {
   ];
   const cumeEmX = larg >= fundo; // a cumeeira (o alto do telhado) vai ao longo do lado maior
   const caida = 0.6; // o telhado inclinado sobe 0,6 m por metro (uns 31 graus)
-  const janelas = [];
+  const janelas = [], portas = [];
   for (const W of PAREDES) {
     const comp = W.a1 - W.a0, n = Math.max(1, Math.round(comp));
     const passo = comp / n;
@@ -141,6 +148,8 @@ export function criarCasa(cena, solidos, malhasSolidas, op) {
       }
     }
     if (W.nome === frente) { const i = Math.floor(n / 2); vaos.set(i, [[0, 2.15]]); }
+    // (01/01/2027) a porta também fica anotada: o estrago (marcas de tiro, buracos) não pode cair em cima de um vão
+    if (W.nome === frente) { const i = Math.floor(n / 2), ap = W.a0 + (i + 0.5) * (comp / n); portas.push({ x: W.eixo === 'x' ? ap : W.fixo, z: W.eixo === 'x' ? W.fixo : ap, y0: 0, y1: 2.15, nx: W.eixo === 'x' ? 0 : W.fora, nz: W.eixo === 'x' ? W.fora : 0, larg: comp / n }); }
     let anterior = null;
     for (let i = 0; i < n; i++) {
       const a = W.a0 + (i + 0.5) * passo, u = (a - W.a0) / comp;
@@ -329,5 +338,5 @@ export function criarCasa(cena, solidos, malhasSolidas, op) {
   }
 
   // o retângulo que a casa ocupa (para o capim não nascer dentro dela)
-  return { grupo, detalhes, malhas, pegaveis, carregar, janelas, andares, laje, retangulo: { x0: X0 - 3, x1: X1 + 3, z0: Z0 - 3, z1: Z1 + 3 } };
+  return { grupo, detalhes, malhas, pegaveis, carregar, janelas, portas, andares, laje, retangulo: { x0: X0 - 3, x1: X1 + 3, z0: Z0 - 3, z1: Z1 + 3 } };
 }

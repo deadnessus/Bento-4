@@ -136,6 +136,69 @@ export function criarBeco(cena, { solidos, malhasSolidas, acertaveis, altura }) 
     }
   }
 
+  // ---- (01/01/2027, "está tudo muito quadrado") o estrago de guerra, para tirar o jeito de caixa:
+  // buracos no reboco com os tijolos aparecendo, marcas de tiro, bordas quebradas no alto, cantos lascados,
+  // montes de entulho de forma torta encostados nas paredes e ferros retorcidos saindo do concreto.
+  const pintar = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  const contornoTorto = (ctx, cx, cy, rx, ry, pontas, sorte) => { ctx.beginPath(); for (let k = 0; k <= pontas; k++) { const a = k / pontas * Math.PI * 2, r = 0.62 + sorte() * 0.38; const x = cx + Math.cos(a) * rx * r, y = cy + Math.sin(a) * ry * r; k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.closePath(); };
+  // o buraco: a borda do reboco quebrado (mais clara), os tijolos atrás, com sombra por dentro
+  const texBuraco = [0, 1, 2].map((v) => pintar(256, 256, (ctx) => {
+    let q = 77 + v * 13; const sorte = () => ((q = (q * 16807) % 2147483647) / 2147483647);
+    contornoTorto(ctx, 128, 128, 120, 110, 22, sorte); ctx.fillStyle = '#b9b3a8'; ctx.fill(); // a borda lascada
+    ctx.save(); contornoTorto(ctx, 128, 130, 100, 88, 18, sorte); ctx.clip();
+    for (let y = 0; y < 256; y += 18) for (let x = -20; x < 276; x += 38) { const o = (y / 18) % 2 ? 19 : 0, t = 0.75 + sorte() * 0.35; ctx.fillStyle = `rgb(${150 * t | 0},${92 * t | 0},${70 * t | 0})`; ctx.fillRect(x + o, y, 35, 15); }
+    ctx.fillStyle = 'rgba(150,145,135,.9)'; for (let y = 15; y < 256; y += 18) ctx.fillRect(0, y, 256, 3); // a argamassa
+    const sombra = ctx.createRadialGradient(128, 128, 30, 128, 128, 110); sombra.addColorStop(0, 'rgba(0,0,0,0)'); sombra.addColorStop(1, 'rgba(0,0,0,.55)'); ctx.fillStyle = sombra; ctx.fillRect(0, 0, 256, 256);
+    ctx.restore();
+  }));
+  const texTiros = pintar(256, 256, (ctx) => {
+    let q = 991; const sorte = () => ((q = (q * 16807) % 2147483647) / 2147483647);
+    for (let k = 0; k < 38; k++) { const x = 20 + sorte() * 216, y = 20 + sorte() * 216, r = 3 + sorte() * 5;
+      const gr = ctx.createRadialGradient(x, y, 0, x, y, r * 2.6); gr.addColorStop(0, 'rgba(30,26,22,1)'); gr.addColorStop(0.35, 'rgba(60,55,50,.9)'); gr.addColorStop(0.5, 'rgba(210,205,195,.8)'); gr.addColorStop(1, 'rgba(200,195,185,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, r * 2.6, 0, 7); ctx.fill(); }
+  });
+  const decalque = (tex, lado, x, y, z, larg, alt) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(larg, alt), new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.05, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+    m.position.set(x, y0 + y, z); m.rotation.y = lado > 0 ? -Math.PI / 2 : Math.PI / 2; m.receiveShadow = true; g.add(m); return m;
+  };
+  const pedraGeo = (raio, seed) => { const geo = new THREE.IcosahedronGeometry(raio, 1), p = geo.attributes.position; let q = seed; const s = () => ((q = (q * 16807) % 2147483647) / 2147483647); for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * (0.7 + s() * 0.6), p.getY(i) * (0.5 + s() * 0.5), p.getZ(i) * (0.7 + s() * 0.6)); geo.computeVertexNormals(); return geo; };
+  const matEntulho = materialPBR('concreto-rachado', { metros: 1.2, cor: 0xbcb8b0, relevo: 1.6 });
+  const matEntulho2 = materialPBR('reboco-gasto', { metros: 1.5, cor: 0xc4c0b8, relevo: 1.4 });
+  // monte de entulho: pedaços de tamanhos diferentes empilhados numa forma de morrinho
+  function monte(x, z, raio, alt, n) {
+    for (let k = 0; k < n; k++) {
+      const a = rnd() * 6.28, d = Math.sqrt(rnd()) * raio, h = alt * (1 - d / raio) * (0.4 + rnd() * 0.6), t = 0.12 + rnd() * 0.32 * (1 - d / raio * 0.5);
+      const m = new THREE.Mesh(pedraGeo(t, 1 + k * 31 + Math.floor(x * 7)), rnd() < 0.5 ? matEntulho : matEntulho2);
+      m.position.set(x + Math.cos(a) * d, y0 + Math.max(t * 0.4, h), z + Math.sin(a) * d); m.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
+      m.castShadow = t > 0.2; m.receiveShadow = true; g.add(m);
+    }
+  }
+  const ferroVerg = new THREE.MeshStandardMaterial({ color: 0x4a3a30, roughness: 0.8, metalness: 0.5 });
+  const vergalhao = (x, y, z, comp, rx, rz) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, comp, 5), ferroVerg); m.position.set(x, y0 + y, z); m.rotation.set(rx, 0, rz); g.add(m); };
+  for (const f of fachadas) {
+    const lado = Math.sign(f.xp), xf = f.xp - lado * 0.02, L = f.zB - f.zA;
+    // buracos com tijolos: 1 a 3 por prédio, em alturas variadas
+    const nb = 1 + Math.floor(rnd() * 3);
+    for (let k = 0; k < nb; k++) { const w = 1.0 + rnd() * 1.8; decalque(texBuraco[k % 3], lado, xf - lado * 0.005 * k, 0.8 + rnd() * (f.H - 1.8), f.zA + 1 + rnd() * (L - 2), w, w * (0.7 + rnd() * 0.5)); }
+    // marcas de tiro em grupos
+    const nt = 2 + Math.floor(rnd() * 3);
+    for (let k = 0; k < nt; k++) { const w = 1.2 + rnd() * 1.6; decalque(texTiros, lado, xf - lado * 0.012, 0.6 + rnd() * Math.min(6, f.H - 1), f.zA + rnd() * L, w, w); }
+    // a borda de cima quebrada: blocos tortos de alturas diferentes, e pedaços faltando
+    for (let z = f.zA + 0.3; z < f.zB - 0.3; z += 0.5 + rnd() * 0.8) {
+      if (rnd() < 0.35) continue;
+      const h = 0.2 + rnd() * 0.9, l = 0.4 + rnd() * 0.9;
+      const m = new THREE.Mesh(pedraGeo(0.5, 7 + Math.floor(z * 13)), matEntulho2); m.scale.set(0.55, h * 1.6, l * 1.4);
+      m.position.set(f.xp + lado * 0.2, y0 + f.H + h * 0.4, z); m.rotation.y = rnd(); m.castShadow = true; g.add(m);
+    }
+    // os cantos da fachada lascados (pedaços tortos grudados na quina)
+    for (const zc of [f.zA, f.zB]) for (let y = 0.5; y < f.H; y += 1.4 + rnd() * 1.5) { const m = new THREE.Mesh(pedraGeo(0.3, 3 + Math.floor(y * 11 + zc)), matEntulho2); m.position.set(f.xp, y0 + y, zc); m.scale.set(0.8, 1.6, 0.6); m.castShadow = true; g.add(m); }
+    // o entulho encostado na parede
+    if (rnd() < 0.7) monte(f.xp - lado * (0.6 + rnd() * 0.5), f.zA + rnd() * L, 0.8 + rnd() * 1.2, 0.5 + rnd() * 0.7, 14 + Math.floor(rnd() * 14));
+    // ferros retorcidos no alto dos prédios
+    for (let k = 0; k < 4; k++) if (rnd() < 0.5) vergalhao(f.xp + lado * (0.1 + rnd() * 0.4), f.H + 0.3 + rnd() * 0.3, f.zA + rnd() * L, 0.5 + rnd() * 0.9, (rnd() - 0.5) * 0.9, (rnd() - 0.5) * 0.9);
+  }
+  // montes soltos no meio do beco (como na foto)
+  monte(B.x - 2.9, B.z1 - 9, 1.2, 0.5, 18); monte(B.x + 2.6, B.z1 - 16, 1.0, 0.4, 14); monte(B.x - 0.5, B.z0 + 10, 1.4, 0.6, 20);
+
   // ---- as coisas no beco
   const saco = materialPBR('tecido', { metros: 0.8, cor: 0xf0deb8, local: true }); // (claros, cor de lona de saco de areia)
   const geoSaco = new THREE.SphereGeometry(0.5, 14, 10); geoSaco.scale(0.66, 0.3, 0.42); // (gordos, como saco cheio de areia)
