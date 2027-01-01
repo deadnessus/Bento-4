@@ -9,6 +9,7 @@
 // Tudo o que é sólido segura o corpo, a câmera e as balas.
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/three-extras.min.js';
+import { texturaBuraco, texturaTiros } from './estrago.js';
 import { materialPBR, desgastar } from './pbr.js';
 import { texturaConcreto, texturaAsfalto } from './texturasCanvas.js';
 import { criarJipe } from './fachadas.js';
@@ -64,7 +65,9 @@ export function criarBeco(cena, { solidos, malhasSolidas, acertaveis, altura }) 
   }
 
   // ---- os prédios
-  const vidroEscuro = new THREE.MeshStandardMaterial({ color: 0x141312, roughness: 0.9 });
+  const vidroEscuro = new THREE.MeshStandardMaterial({ color: 0x2b2a28, roughness: 0.35, metalness: 0.2 }); // (01/01/2027) vidro sujo, não um buraco preto
+  const portaFechada = materialPBR('metal-pintado', { metros: 1.5, cor: 0x6b6259, relevo: 1.2 }); // a porta de aço fechada, atrás das ripas e nas portas comuns
+  const vaos = []; // os vãos de cada fachada (janelas e portas), para o estrago não cair em cima deles
   const tabua = materialPBR('tabuas-cabana', { metros: 1.2, cor: 0xa08a70, local: true });
   const ferro = materialPBR('ferrugem', { metros: 1, metal: true, local: true });
   const aco = new THREE.MeshStandardMaterial({ color: 0x7c7a74, metalness: 0.6, roughness: 0.55 }); desgastar(aco, { forca: 1.2, metalico: true, escala: 2 });
@@ -98,14 +101,15 @@ export function criarBeco(cena, { solidos, malhasSolidas, acertaveis, altura }) 
         const zw = zA + (w + 0.5) * L / n;
         if (a === 0) {
           if (rnd() < 0.6) { // a porta de aço de enrolar, com as ripas
-            caixa(vidroEscuro, 0.05, 2.5, 2.4, xp - lado * 0.02, 1.25, zw, { solida: false });
+            caixa(portaFechada, 0.05, 2.5, 2.4, xp - lado * 0.02, 1.25, zw, { solida: false }); vaos.push({ xp, y0: 0, y1: 2.8, z0: zw - 1.3, z1: zw + 1.3 });
             for (let r = 0; r < 14; r++) caixa(aco, 0.04, 0.1, 2.3, xp - lado * 0.06, 0.2 + r * 0.17, zw, { solida: false, sombra: false });
             caixa(aco, 0.3, 0.3, 2.5, xp - lado * 0.15, 2.6, zw, { solida: false });
-          } else caixa(vidroEscuro, 0.05, 2.2, 1.2, xp - lado * 0.02, 1.1, zw, { solida: false });
+          } else { caixa(portaFechada, 0.05, 2.2, 1.2, xp - lado * 0.02, 1.1, zw, { solida: false }); caixa(aco, 0.06, 0.05, 0.05, xp - lado * 0.06, 1.05, zw + 0.42, { solida: false }); vaos.push({ xp, y0: 0, y1: 2.4, z0: zw - 0.7, z1: zw + 0.7 }); }
           continue;
         }
         const yj = yb + 1.75;
         caixa(vidroEscuro, 0.05, 1.5, 1.2, xp - lado * 0.02, yj, zw, { solida: false, sombra: false });       // a janela funda (o escuro de dentro)
+        vaos.push({ xp, y0: yj - 0.95, y1: yj + 1.0, z0: zw - 0.85, z1: zw + 0.85 });
         caixa(concreto(0xb2a996), 0.28, 0.1, 1.5, xp - lado * 0.14, yj - 0.8, zw, { solida: false });           // o peitoril
         caixa(concreto(0xb2a996), 0.22, 0.16, 1.5, xp - lado * 0.11, yj + 0.83, zw, { solida: false });         // a verga
         for (const dz of [-0.66, 0.66]) caixa(mat, 0.2, 1.5, 0.12, xp - lado * 0.1, yj, zw + dz, { solida: false }); // as laterais (a janela fica funda)
@@ -142,20 +146,9 @@ export function criarBeco(cena, { solidos, malhasSolidas, acertaveis, altura }) 
   const pintar = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
   const contornoTorto = (ctx, cx, cy, rx, ry, pontas, sorte) => { ctx.beginPath(); for (let k = 0; k <= pontas; k++) { const a = k / pontas * Math.PI * 2, r = 0.62 + sorte() * 0.38; const x = cx + Math.cos(a) * rx * r, y = cy + Math.sin(a) * ry * r; k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.closePath(); };
   // o buraco: a borda do reboco quebrado (mais clara), os tijolos atrás, com sombra por dentro
-  const texBuraco = [0, 1, 2].map((v) => pintar(256, 256, (ctx) => {
-    let q = 77 + v * 13; const sorte = () => ((q = (q * 16807) % 2147483647) / 2147483647);
-    contornoTorto(ctx, 128, 128, 120, 110, 22, sorte); ctx.fillStyle = '#b9b3a8'; ctx.fill(); // a borda lascada
-    ctx.save(); contornoTorto(ctx, 128, 130, 100, 88, 18, sorte); ctx.clip();
-    for (let y = 0; y < 256; y += 18) for (let x = -20; x < 276; x += 38) { const o = (y / 18) % 2 ? 19 : 0, t = 0.75 + sorte() * 0.35; ctx.fillStyle = `rgb(${150 * t | 0},${92 * t | 0},${70 * t | 0})`; ctx.fillRect(x + o, y, 35, 15); }
-    ctx.fillStyle = 'rgba(150,145,135,.9)'; for (let y = 15; y < 256; y += 18) ctx.fillRect(0, y, 256, 3); // a argamassa
-    const sombra = ctx.createRadialGradient(128, 128, 30, 128, 128, 110); sombra.addColorStop(0, 'rgba(0,0,0,0)'); sombra.addColorStop(1, 'rgba(0,0,0,.55)'); ctx.fillStyle = sombra; ctx.fillRect(0, 0, 256, 256);
-    ctx.restore();
-  }));
-  const texTiros = pintar(256, 256, (ctx) => {
-    let q = 991; const sorte = () => ((q = (q * 16807) % 2147483647) / 2147483647);
-    for (let k = 0; k < 38; k++) { const x = 20 + sorte() * 216, y = 20 + sorte() * 216, r = 3 + sorte() * 5;
-      const gr = ctx.createRadialGradient(x, y, 0, x, y, r * 2.6); gr.addColorStop(0, 'rgba(30,26,22,1)'); gr.addColorStop(0.35, 'rgba(60,55,50,.9)'); gr.addColorStop(0.5, 'rgba(210,205,195,.8)'); gr.addColorStop(1, 'rgba(200,195,185,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, r * 2.6, 0, 7); ctx.fill(); }
-  });
+  const texBuraco = [0, 1, 2].map((v) => texturaBuraco(v));
+  const texTiros = texturaTiros();
+  const livre = (xp, y, z, w) => !vaos.some((v) => Math.abs(v.xp - xp) < 0.6 && z + w / 2 > v.z0 && z - w / 2 < v.z1 && y + w / 2 > v.y0 && y - w / 2 < v.y1);
   const decalque = (tex, lado, x, y, z, larg, alt) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(larg, alt), new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.05, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
     m.position.set(x, y0 + y, z); m.rotation.y = lado > 0 ? -Math.PI / 2 : Math.PI / 2; m.receiveShadow = true; g.add(m); return m;
@@ -178,10 +171,10 @@ export function criarBeco(cena, { solidos, malhasSolidas, acertaveis, altura }) 
     const lado = Math.sign(f.xp), xf = f.xp - lado * 0.02, L = f.zB - f.zA;
     // buracos com tijolos: 1 a 3 por prédio, em alturas variadas
     const nb = 1 + Math.floor(rnd() * 3);
-    for (let k = 0; k < nb; k++) { const w = 1.0 + rnd() * 1.8; decalque(texBuraco[k % 3], lado, xf - lado * 0.005 * k, 0.8 + rnd() * (f.H - 1.8), f.zA + 1 + rnd() * (L - 2), w, w * (0.7 + rnd() * 0.5)); }
+    for (let k = 0; k < nb; k++) for (let t = 0; t < 8; t++) { const w = 0.8 + rnd() * 1.2, y = 0.8 + rnd() * (f.H - 1.8), z = f.zA + 1 + rnd() * (L - 2); if (!livre(f.xp, y, z, w)) continue; decalque(texBuraco[k % 3], lado, xf - lado * 0.005 * k, y, z, w, w * (0.7 + rnd() * 0.5)); break; }
     // marcas de tiro em grupos
     const nt = 2 + Math.floor(rnd() * 3);
-    for (let k = 0; k < nt; k++) { const w = 1.2 + rnd() * 1.6; decalque(texTiros, lado, xf - lado * 0.012, 0.6 + rnd() * Math.min(6, f.H - 1), f.zA + rnd() * L, w, w); }
+    for (let k = 0; k < nt; k++) for (let t = 0; t < 8; t++) { const w = 0.9 + rnd() * 1.0, y = 0.6 + rnd() * Math.min(6, f.H - 1), z = f.zA + rnd() * L; if (!livre(f.xp, y, z, w)) continue; decalque(texTiros, lado, xf - lado * 0.012, y, z, w, w); break; }
     // a borda de cima quebrada: blocos tortos de alturas diferentes, e pedaços faltando
     for (let z = f.zA + 0.3; z < f.zB - 0.3; z += 0.5 + rnd() * 0.8) {
       if (rnd() < 0.35) continue;

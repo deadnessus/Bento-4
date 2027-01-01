@@ -212,3 +212,5 @@ body.toque #minimapa { left: auto; right: 24px; top: 70px; bottom: auto; width: 
 #bussola { width: min(440px, 46vw); }
 #objetivo { max-width: 24vw; font-size: 11px; line-height: 1.5; }
 body.toque #objetivo { top: 96px; max-width: 34vw; } /* no celular e no iPad a vida fica em cima: o objetivo vai logo abaixo dela */
+/* (01/01/2027) o botão pequeno da tela do começo que troca para a versão da foto */
+#btn-versao-foto { margin-top: 14px; background: transparent; border: 1px solid rgba(255,255,255,.35); color: rgba(255,255,255,.8); font-size: 13px; padding: 8px 14px; border-radius: 6px; }
