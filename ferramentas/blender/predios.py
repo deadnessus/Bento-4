@@ -160,7 +160,7 @@ def predio(nome, W, andares, semente, caido):
     # pedaços soltos de concreto na calçada, na frente
     for k in range(int(W * 1.5)):
         t = 0.08 + R() * 0.2
-        pecas.append(bolha('laje', (-W / 2 + R() * W, -0.3 - R() * 1.2, t * 0.4), t, (1, 1, 0.6), semente=R() * 50, forca=0.4, sub=1))
+        pass  # (o entulho solto do chão fica com o jogo, que já espalha pedras)
     tudo = juntar([corpo] + pecas + vidros)
     tudo.name = nome
     # tira o lado de trás e o fundo (não aparecem no beco) e divide as faces grandes, para a sombra dos cantos ficar suave
@@ -170,7 +170,7 @@ def predio(nome, W, andares, semente, caido):
     bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=0.002)
     bmesh.ops.triangulate(bm, faces=bm.faces[:])
     for _ in range(5):
-        longas = [e for e in bm.edges if e.calc_length() > 0.9]
+        longas = [e for e in bm.edges if e.calc_length() > 1.6]
         if not longas: break
         bmesh.ops.subdivide_edges(bm, edges=longas, cuts=1, use_grid_fill=False)
         bmesh.ops.triangulate(bm, faces=bm.faces[:])

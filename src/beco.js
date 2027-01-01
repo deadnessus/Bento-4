@@ -161,7 +161,7 @@ export function criarBeco(cena, { solidos, malhasSolidas, acertaveis, altura }) 
     solidos.push(bb);
     carregarGLB('modelos/predios-beco/predio-' + nome + '.glb').then((gltf) => {
       const o = gltf.scene; o.position.set(xp, y0, zc); o.rotation.y = lado < 0 ? Math.PI / 2 : -Math.PI / 2;
-      o.traverse((m) => { if (!m.isMesh) return; m.material = matBlender(m.material.name || 'reboco', k); m.castShadow = true; m.receiveShadow = true; acertaveis.push(m); malhasSolidas.push(m); });
+      o.traverse((m) => { if (!m.isMesh) return; m.material = matBlender(m.material.name || 'reboco', k); const base = (m.material.name || '').replace('pbr-', ''); m.castShadow = /reboco|parede|laje|concreto/.test(base); m.receiveShadow = true; acertaveis.push(m); malhasSolidas.push(m); }); // (só as partes grandes fazem sombra: menos peso)
       g.add(o);
     }).catch(() => {});
     return { xp, H, zA, zB, blender: true };
@@ -231,6 +231,33 @@ export function criarBeco(cena, { solidos, malhasSolidas, acertaveis, altura }) 
   monte(B.x - 2.9, B.z1 - 9, 1.2, 0.5, 18); monte(B.x + 2.6, B.z1 - 16, 1.0, 0.4, 14); monte(B.x - 0.5, B.z0 + 10, 1.4, 0.6, 20);
 
   // ---- as coisas no beco
+  // (01/01/2027) objetos escaneados de verdade: do Poly Haven (CC0) e a barricada de sacos do Sint3D (CC BY 4.0).
+  // comp: o comprimento no chão (o lado mais comprido do objeto fica desse tamanho)
+  const cacheObj = new Map();
+  function objeto(nome, comp, x, z, ang, giroExtra = 0, solido = false) {
+    if (!cacheObj.has(nome)) cacheObj.set(nome, carregarGLB('modelos/beco/' + nome + '.glb').then((gl) => gl.scene).catch(() => null));
+    return cacheObj.get(nome).then((base) => {
+      if (!base) return null;
+      const m = base.clone(true), pai = new THREE.Group(); pai.add(m);
+      let bb = new THREE.Box3().setFromObject(m); const sz = bb.getSize(new THREE.Vector3());
+      m.scale.multiplyScalar(comp / Math.max(sz.x, sz.z)); m.updateMatrixWorld(true);
+      bb = new THREE.Box3().setFromObject(m); const c = bb.getCenter(new THREE.Vector3()); m.position.set(-c.x, -bb.min.y, -c.z);
+      pai.position.set(x, y0, z); pai.rotation.y = ang + giroExtra;
+      m.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.material) o.material.envMapIntensity = 0.7; acertaveis.push(o); } });
+      g.add(pai); pai.updateMatrixWorld(true);
+      if (solido) { const b = new THREE.Box3().setFromObject(pai); solidos.push({ min: b.min.clone(), max: b.max.clone() }); }
+      return pai;
+    });
+  }
+  // os tambores de óleo, a barreira de concreto, pneus, galões, sacos de lixo e de cimento, espalhados como na foto
+  for (const [n, comp, x, z, a] of [
+    ['barrel_03', 0.6, B.x + 3.0, B.z1 - 8, 0], ['barrel_03', 0.6, B.x + 3.5, B.z1 - 8.4, 0.5], ['barrel_03', 0.6, B.x - 3.3, B.z1 - 27, 0.2],
+    ['concrete_road_barrier_02', 2.2, B.x + 1.2, B.z1 - 30, 0.3], ['concrete_road_barrier_02', 2.2, B.x - 2.4, B.z0 + 12, -0.4],
+    ['old_tyre', 0.8, B.x - 3.6, B.z1 - 6, 1.2], ['old_tyre', 0.8, B.x + 2.9, B.z1 - 18, 0.4], ['old_tyre', 0.8, B.x + 3.1, B.z1 - 18.5, 2.0],
+    ['metal_jerrycan_green', 0.36, B.x - 2.6, B.z1 - 10.5, 0.7], ['metal_jerrycan_green', 0.36, B.x + 2.2, B.z1 - 24.5, 2.2],
+    ['trashbag', 0.7, B.x + 3.8, B.z1 - 5, 0.3], ['trashbag', 0.7, B.x + 3.6, B.z1 - 4.2, 1.4], ['trashbag', 0.7, B.x - 3.9, B.z1 - 15, 2.6], ['trashbag', 0.7, B.x - 3.7, B.z1 - 15.8, 0.9],
+    ['cement_bag', 0.75, B.x - 3.2, B.z1 - 20, 0.4], ['cement_bag', 0.75, B.x - 3.0, B.z1 - 20.6, 1.9],
+  ]) objeto(n, comp, x, z, a, 0, comp > 0.5);
   const saco = materialPBR('tecido', { metros: 0.8, cor: 0xf0deb8, local: true }); // (claros, cor de lona de saco de areia)
   const geoSaco = new THREE.SphereGeometry(0.5, 14, 10); geoSaco.scale(0.66, 0.3, 0.42); // (gordos, como saco cheio de areia)
   function sacos(x, z, comp, alt, ang) {
@@ -239,6 +266,8 @@ export function criarBeco(cena, { solidos, malhasSolidas, acertaveis, altura }) 
     const im = new THREE.InstancedMesh(geoSaco, saco, lista.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
     lista.forEach(([a, b, c], k) => { const p = new THREE.Vector3(a, b, c).applyAxisAngle(new THREE.Vector3(0, 1, 0), ang).add(new THREE.Vector3(x, y0, z)); im.setMatrixAt(k, M.compose(p, Q.setFromEuler(E.set(0, ang + (rnd() - 0.5) * 0.15, (rnd() - 0.5) * 0.1)), new THREE.Vector3(1, 1, 1))); });
     im.castShadow = im.receiveShadow = true; g.add(im); acertaveis.push(im); malhasSolidas.push(im); im.computeBoundingSphere();
+    // (01/01/2027) a barricada de sacos de verdade (Sint3D, CC BY 4.0) entra no lugar das bolas quando carrega
+    objeto('sacos-areia', comp, x, z, ang, 0).then((o) => { if (o) { im.visible = false; o.scale.y *= (alt * 0.25 + 0.2) / (comp * 0.41); } });
     const c = Math.abs(Math.cos(ang)), sn = Math.abs(Math.sin(ang)), hx = comp / 2 * c + 0.2, hz = comp / 2 * sn + 0.2;
     solidos.push({ min: new THREE.Vector3(x - hx, y0, z - hz), max: new THREE.Vector3(x + hx, y0 + alt * 0.25 + 0.15, z + hz) });
   }

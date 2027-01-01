@@ -6,7 +6,7 @@
   "altura": 9.600000000000001,
   "andares": 3,
   "caido": false,
-  "vertices": 14996
+  "vertices": 7160
  },
  {
   "nome": "w10f4",
@@ -15,7 +15,7 @@
   "altura": 12.8,
   "andares": 4,
   "caido": false,
-  "vertices": 18605
+  "vertices": 9512
  },
  {
   "nome": "w12f2",
@@ -24,7 +24,7 @@
   "altura": 6.4,
   "andares": 2,
   "caido": false,
-  "vertices": 11712
+  "vertices": 5573
  },
  {
   "nome": "w10f3",
@@ -33,7 +33,7 @@
   "altura": 9.600000000000001,
   "andares": 3,
   "caido": false,
-  "vertices": 18762
+  "vertices": 9304
  },
  {
   "nome": "w12f4c",
@@ -42,7 +42,7 @@
   "altura": 12.8,
   "andares": 4,
   "caido": true,
-  "vertices": 18852
+  "vertices": 10075
  },
  {
   "nome": "w8f4c",
@@ -51,6 +51,6 @@
   "altura": 12.8,
   "andares": 4,
   "caido": true,
-  "vertices": 15741
+  "vertices": 8244
  }
 ]

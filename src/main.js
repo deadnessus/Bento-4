@@ -8,6 +8,7 @@ import { criarBarricadas } from './barricadas.js';
 import { criarFachadas } from './fachadas.js';
 import { criarAtmosfera } from './atmosfera.js';
 import { criarEstrago } from './estrago.js';
+import { criarObjetosCidade } from './objetos-cidade.js';
 import { criarBeco, RET_BECO, BECO } from './beco.js';
 import { MODO, trocarVersao } from './modo.js';
 import { materialPBR } from './pbr.js';
@@ -474,6 +475,24 @@ const beco = MODO.beco ? criarBeco(cena, { solidos, malhasSolidas, acertaveis, a
 if (beco) predio.retangulos.push(...beco.retangulos);
 const atmosfera = criarAtmosfera(cena, { ruas: planta.ruas, altura: terreno, dirSol: DIR_SOL });
 const fachadas = criarFachadas(cena, casasFeitas, { solidos, malhasSolidas, acertaveis, ruas: planta.ruas, altura: terreno });
+// (01/01/2027) os objetos escaneados de verdade espalhados pelas ruas (src/objetos-cidade.js): só onde não tem parede
+const objetosCidade = (() => {
+  const grade = new Map(), C = 4, chave = (i, j) => i * 100000 + j;
+  for (const b of solidos) {
+    if (b.piso || b.max.x - b.min.x > 80 || b.max.z - b.min.z > 80) continue;
+    for (let i = Math.floor(b.min.x / C); i <= Math.floor(b.max.x / C); i++) for (let j = Math.floor(b.min.z / C); j <= Math.floor(b.max.z / C); j++) {
+      const k = chave(i, j); if (!grade.has(k)) grade.set(k, []); grade.get(k).push(b);
+    }
+  }
+  const livre = (x, z, comp) => {
+    const r = comp / 2 + 0.4;
+    for (let i = Math.floor((x - r) / C); i <= Math.floor((x + r) / C); i++) for (let j = Math.floor((z - r) / C); j <= Math.floor((z + r) / C); j++) {
+      for (const b of grade.get(chave(i, j)) || []) if (x + r > b.min.x && x - r < b.max.x && z + r > b.min.z && z - r < b.max.z) return false;
+    }
+    return true;
+  };
+  return criarObjetosCidade(cena, { ruas: planta.ruas, altura: terreno, solidos, acertaveis, livre });
+})();
 // as barricadas das ruas (01/01/2027, a foto de referência): sacos de areia, grades e os fios entre postes velhos
 const barricadas = criarBarricadas(cena, { ruas: planta.ruas, altura: terreno, solidos, malhasSolidas, acertaveis,
   livre: (x, z, r) => Math.hypot(x, z - 10) > 8 && !predio.retangulos.some((R) => x > R.x0 - r && x < R.x1 + r && z > R.z0 - r && z < R.z1 + r) });
@@ -3147,4 +3166,4 @@ function quadro(agora) {
 requestAnimationFrame(quadro);
 
 // para testes automáticos
-window.__ermo = { estrago, beco, MODO, atmosfera, fachadas, barricadas, impactos, guia, salvarJogo, carregarJogo, guardarPego, perguntarOnde, quebrarPegavel, resgate, missao, falarComPai, abrirCelaDaMissao, continuarCena, get cenaR() { return cenaR; }, praiaGuerra, solidos, gfx, fratura, CONTADORES, falarComContador, itensDaMao, postes, cabanas, praia, bau, baus, armasNoChao, pegarArma, abrirBau, usarChoque, gente, acamp, planta, falarComMedico, cena, particulas, pocas, ambiente, portas, espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, tomarDano, mundo, terreno, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };
+window.__ermo = { estrago, objetosCidade, beco, MODO, atmosfera, fachadas, barricadas, impactos, guia, salvarJogo, carregarJogo, guardarPego, perguntarOnde, quebrarPegavel, resgate, missao, falarComPai, abrirCelaDaMissao, continuarCena, get cenaR() { return cenaR; }, praiaGuerra, solidos, gfx, fratura, CONTADORES, falarComContador, itensDaMao, postes, cabanas, praia, bau, baus, armasNoChao, pegarArma, abrirBau, usarChoque, gente, acamp, planta, falarComMedico, cena, particulas, pocas, ambiente, portas, espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, tomarDano, mundo, terreno, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };

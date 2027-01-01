@@ -21,11 +21,11 @@ export const NIVEIS = {
 export const ORDEM_NIVEIS = ['alto', 'medio', 'baixo'];
 // o gráfico fixo do celular (pedido do dono, 28/12/2026: sem opção de gráficos, sempre o melhor): todos os efeitos
 // ligados, como no mundo plano (o mesmo baixo daquele dia, com a iluminação global, o foco e o desfoque de movimento)
-NIVEIS.celular = { pixel: 1, sombra: 1024, sombraLonge: 1024, ao: false, bloom: true, amostras: 0, raios: 20, foco: 8, movimento: 5, ssr: 18, gi: [4, 4], vol: 14 };
+NIVEIS.celular = { pixel: 0.8, sombra: 1024, sombraLonge: 1024, ao: false, bloom: true, amostras: 0, raios: 16, foco: 6, movimento: 4, ssr: 12, gi: [3, 3], vol: 10 }; // (01/01/2027: "está travando": imagem interna um pouco menor e menos passos em cada efeito; os mesmos efeitos ligados)
 
 // direção do sol: baixo no horizonte, na frente de quem começa o jogo (para o norte, -z)
 export const DIR_SOL = new THREE.Vector3(-0.38, 0.26, -1).normalize();
-export const COR_NEVOA = new THREE.Color(0xd4cdc6);
+export const COR_NEVOA = new THREE.Color(0xd9cdb9); // (01/01/2027: a poeira quente e clara da foto de referência)
 
 // O céu, com o dia e a noite (src/graficos.js: CICLO) e as nuvens.
 // As nuvens são feitas com ruído procedural (o "fbm": várias camadas de ruído somadas, cada uma com o dobro do
@@ -191,7 +191,7 @@ export function criarGraficos(canvas, cena, camera) {
 
   // ---- luzes
   // a luz que rebate (01/01/2027): céu azulado de cima e o chão quente de baixo, para as sombras não ficarem pretas
-  const luzCeu = new THREE.HemisphereLight(0xaec4e6, 0x8a847a, 1.7); // (sombras azuladas e chão neutro: menos marrom)
+  const luzCeu = new THREE.HemisphereLight(0xc9ccc8, 0xa8967c, 1.95); // (01/01/2027: como a foto: o chão claro devolve luz quente e as sombras não ficam pretas) // (sombras azuladas e chão neutro: menos marrom)
   cena.add(luzCeu);
   // Mapas de sombras: o sol é dividido em duas luzes na mesma direção, cada uma com o seu mapa.
   // - perto (68 m em volta do jogador): mapa detalhado, refeito a cada quadro;
@@ -264,9 +264,9 @@ export function criarGraficos(canvas, cena, camera) {
   // (dá para mexer pelo console: __ermo.gfx.correcao).
   // (01/01/2027, "estilo Call of Duty"): mais contraste, um pouco menos de cor, sombras frias (azul-petróleo) e as
   // luzes diretas quentes, cantos escuros leves e o grão de filme
-  const CORRECAO = { exposicao: 1.06, contraste: 1.2, saturacao: 0.82, vibracao: 0.14, temperatura: 0.0,
-    sombras: [0.02, 0.03, 0.055], // (01/01/2027: as sombras mais abertas, como na foto de referência)
-    meios: [0.99, 0.99, 1.0], luzes: [1.05, 1.0, 0.94], cantos: 0.5, grao: 0.03 };
+  const CORRECAO = { exposicao: 1.08, contraste: 1.16, saturacao: 0.84, vibracao: 0.1, temperatura: 0.035, // (01/01/2027: a luz dourada e clara da foto de referência)
+    sombras: [0.05, 0.045, 0.04], // (01/01/2027: as sombras mais abertas, como na foto de referência)
+    meios: [0.99, 0.99, 1.0], luzes: [1.07, 1.01, 0.9], cantos: 0.45, grao: 0.03 };
   // cor de filme: sombras puxando para o roxo, luzes quentes, cantos escuros e um grão leve
   const filme = new ShaderPass({
     uniforms: { tDiffuse: { value: null }, tempo: { value: 0 },
