@@ -13,6 +13,7 @@ import { texturaBuraco, texturaTiros } from './estrago.js';
 import { materialPBR, desgastar } from './pbr.js';
 import { texturaConcreto, texturaAsfalto } from './texturasCanvas.js';
 import { criarJipe } from './fachadas.js';
+import { carregarGLB } from './arma.js';
 
 export const BECO = { x: 0, z0: -181, z1: -143, larg: 7.2, calcada: 1.7 }; // o beco vai de z1 (entrada, sul) a z0 (fundo, norte)
 export const RET_BECO = { x0: -22, x1: 22, z0: -185, z1: -139 };              // a área que a cidade deixa livre para ele
@@ -129,13 +130,49 @@ export function criarBeco(cena, { solidos, malhasSolidas, acertaveis, altura }) 
     if (!caido) { caixa(mat, 0.25, 0.8, L, xp - lado * 0.12, H + 0.4, zc, { solida: false }); if (rnd() < 0.6) { const ax = xc, az = zc; caixa(aco, 0.04, 2.2, 0.04, ax, H + 1.1, az, { solida: false }); caixa(aco, 0.04, 0.04, 1.6, ax, H + 2.0, az, { solida: false }); caixa(aco, 0.04, 0.04, 1.1, ax, H + 1.6, az, { solida: false }); } }
     return { xp, H, zA, zB };
   }
+  // (01/01/2027) os prédios feitos no Blender (ferramentas/blender/predios.py): bordas chanfradas, lajes, varandas,
+  // janelas fundas, reboco caído com o tijolo aparecendo e a sombra dos cantos calculada. O jogo põe por cima as
+  // fotos escaneadas, pelo nome de cada material. Larguras de 8, 10 e 12 m; os "c" têm o último andar caído.
+  const VARIANTES = { 8: ['w8f3', 'w8f4c'], 10: ['w10f4', 'w10f3'], 12: ['w12f2', 'w12f4c'] };
+  const ALT = { w8f3: 3, w8f4c: 4, w10f4: 4, w10f3: 3, w12f2: 2, w12f4c: 4 };
+  const matsBlender = new Map();
+  const matBlender = (nome, k) => {
+    const base = nome.split('.')[0], chave = base + (base === 'reboco' ? k % 2 : '');
+    if (matsBlender.has(chave)) return matsBlender.get(chave);
+    const cinza = (t) => new THREE.Color(t).lerp(new THREE.Color(0xbfc3c8), 0.6);
+    const m = ({
+      reboco: () => materialPBR(k % 2 ? 'parede-quebrada' : 'reboco-gasto', { metros: 2.6, cor: cinza(TONS[k % TONS.length]), relevo: 1.3 }),
+      tijolo: () => materialPBR('tijolo-quebrado', { metros: 1.4, cor: 0xd8d0c8, relevo: 1.5 }),
+      laje: () => materialPBR('concreto-rachado', { metros: 2, cor: 0xcdcac3, relevo: 1.4 }),
+      metal: () => materialPBR('metal-pintado', { metros: 1.5, cor: 0x77706a, relevo: 1.2 }),
+      ferrugem: () => materialPBR('ferrugem', { metros: 1, metal: true }),
+      madeira: () => materialPBR('tabuas-cabana', { metros: 1.2, cor: 0xa08a70 }),
+      vidro: () => new THREE.MeshStandardMaterial({ color: 0x2b2a28, roughness: 0.3, metalness: 0.2 }),
+      ar: () => new THREE.MeshStandardMaterial({ color: 0xd9d6cc, roughness: 0.6, metalness: 0.2 }),
+    }[base] || (() => materialPBR('reboco-gasto', { metros: 2.6, cor: 0xbfc0c0 })))();
+    m.vertexColors = true; // a sombra dos cantos que o Blender calculou
+    matsBlender.set(chave, m); return m;
+  };
+  let nPredio = 0;
+  function predioBlender(lado, zA, zB, nome) {
+    const k = nPredio++, L = zB - zA, zc = (zA + zB) / 2, H = ALT[nome] * ANDAR, xp = B.x + lado * (frente + 0.25);
+    // a parede (sólida) já entra agora; o desenho chega quando o arquivo carrega
+    const bb = { min: new THREE.Vector3(Math.min(xp, xp + lado * 9), y0, zA + 0.02), max: new THREE.Vector3(Math.max(xp, xp + lado * 9), y0 + H, zB - 0.02) };
+    solidos.push(bb);
+    carregarGLB('modelos/predios-beco/predio-' + nome + '.glb').then((gltf) => {
+      const o = gltf.scene; o.position.set(xp, y0, zc); o.rotation.y = lado < 0 ? Math.PI / 2 : -Math.PI / 2;
+      o.traverse((m) => { if (!m.isMesh) return; m.material = matBlender(m.material.name || 'reboco', k); m.castShadow = true; m.receiveShadow = true; acertaveis.push(m); malhasSolidas.push(m); });
+      g.add(o);
+    }).catch(() => {});
+    return { xp, H, zA, zB, blender: true };
+  }
   const fachadas = [];
   for (const lado of [-1, 1]) {
     let z = B.z0 - 2;
     let k = 0;
     while (z < B.z1 + 2) {
-      const L = 7 + rnd() * 5, zB = Math.min(B.z1 + 3, z + L);
-      fachadas.push(predio(lado, z, zB, 2 + Math.floor(rnd() * 3), TONS[Math.floor(rnd() * TONS.length)], lado === -1 && k === 1));
+      const L = [8, 10, 12][Math.floor(rnd() * 3)], zB = z + L, lista = VARIANTES[L];
+      fachadas.push(predioBlender(lado, z, zB, lista[(lado === -1 && k === 1) ? 1 : Math.floor(rnd() * 2)]));
       z = zB; k++;
     }
   }
@@ -169,6 +206,7 @@ export function criarBeco(cena, { solidos, malhasSolidas, acertaveis, altura }) 
   const vergalhao = (x, y, z, comp, rx, rz) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, comp, 5), ferroVerg); m.position.set(x, y0 + y, z); m.rotation.set(rx, 0, rz); g.add(m); };
   for (const f of fachadas) {
     const lado = Math.sign(f.xp), xf = f.xp - lado * 0.02, L = f.zB - f.zA;
+    if (f.blender) { if (rnd() < 0.6) monte(f.xp - lado * (0.9 + rnd() * 0.5), f.zA + 1 + rnd() * (L - 2), 0.8 + rnd() * 1.0, 0.4 + rnd() * 0.5, 12 + Math.floor(rnd() * 12)); continue; } // (o prédio do Blender já vem com o estrago dele)
     // buracos com tijolos: 1 a 3 por prédio, em alturas variadas
     const nb = 1 + Math.floor(rnd() * 3);
     for (let k = 0; k < nb; k++) for (let t = 0; t < 8; t++) { const w = 0.8 + rnd() * 1.2, y = 0.8 + rnd() * (f.H - 1.8), z = f.zA + 1 + rnd() * (L - 2); if (!livre(f.xp, y, z, w)) continue; decalque(texBuraco[k % 3], lado, xf - lado * 0.005 * k, y, z, w, w * (0.7 + rnd() * 0.5)); break; }

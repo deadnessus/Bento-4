@@ -88,9 +88,9 @@ export function criarModeloFuzilTatico() {
 
   // (01/01/2027) o corpo de verdade: o fuzil estilo M4 dos pacotes grátis do Quaternius (CC0), no lugar das caixas.
   // Fica a mira holográfica e as luvas feitas aqui; o corpo feito de caixas só aparece se o arquivo não carregar.
-  carregarGLB('modelos/armas/fuzil-m4.glb').then((gltf) => {
+  carregarGLB('modelos/armas/carabina.glb').then((gltf) => {
     const m = gltf.scene;
-    m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; const mt = o.material; if (mt) { mt.envMapIntensity = 0.35; mt.roughness = Math.max(0.5, mt.roughness ?? 0.5); mt.metalness = Math.min(0.6, mt.metalness ?? 0.4); if (mt.color && mt.color.getHSL({}).l > 0.3) mt.color.multiplyScalar(0.55); desgastar(mt, { forca: 0.35, metalico: true, escala: 14 }); } } });
+    m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; const mt = o.material; if (mt) { mt.envMapIntensity = 0.8; } } }); // (01/01/2027: mais claro e com reflexo do céu, como o metal fosco da foto; antes ficava preto chapado) // (01/01/2027) a carabina realista do pacote Sint3D (CC BY 4.0) já vem com as texturas de metal gasto: não pinta por cima
     const caixa0 = new THREE.Box3().setFromObject(m), tam = caixa0.getSize(new THREE.Vector3());
     // o lado comprido vira o eixo z (o cano para a frente); 1,0 m de comprimento
     if (tam.x >= tam.z) m.rotation.y = -Math.PI / 2;

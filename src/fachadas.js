@@ -9,6 +9,21 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/three-extras.min.js';
 import { materialPBR, desgastar } from './pbr.js';
 import { texturaConcreto } from './texturasCanvas.js';
+import { carregarGLB } from './arma.js';
+
+// o Humvee, carregado uma vez só: o comprimento no eixo z (4,6 m), as rodas no chão e o meio no zero
+let promessaHumvee = null;
+function humvee() {
+  if (!promessaHumvee) promessaHumvee = carregarGLB('modelos/carros/humvee.glb').then((gltf) => {
+    const m = gltf.scene, pai = new THREE.Group(); pai.add(m);
+    let bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3());
+    if (sz.x > sz.z) { m.rotation.y = Math.PI / 2; m.updateMatrixWorld(true); bb = new THREE.Box3().setFromObject(m); sz = bb.getSize(new THREE.Vector3()); }
+    m.scale.multiplyScalar(4.6 / sz.z); m.updateMatrixWorld(true);
+    bb = new THREE.Box3().setFromObject(m); const c = bb.getCenter(new THREE.Vector3());
+    m.position.set(-c.x, -bb.min.y, -c.z); return pai;
+  }).catch(() => null);
+  return promessaHumvee;
+}
 
 function grelha() {
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
@@ -115,5 +130,12 @@ const ferro = materialPBR('ferrugem', { metros: 1, metal: true, local: true });
   [[-0.95, 1.35], [0.95, 1.35], [-0.95, -1.35], [0.95, -1.35]].forEach(([x, z], k) => { const m = new THREE.Mesh(roda, pneu); m.position.set(x, k === 1 ? 0.32 : 0.45, z); if (k === 1) m.scale.set(1, 0.75, 1); m.castShadow = true; g.add(m); }); // (um pneu furado: o jipe fica torto)
   const estepe = new THREE.Mesh(roda, pneu); estepe.rotation.y = Math.PI / 2; estepe.position.set(0, 1.2, -2.2); g.add(estepe);
   g.rotation.z = 0.05;
+  // (01/01/2027) o Humvee realista (HMMWV M998A1, de 42manako, CC BY 4.0) entra no lugar das caixas quando carrega
+  humvee().then((h) => {
+    if (!h) return;
+    for (const o of [...g.children]) o.visible = false;
+    const c = h.clone(true); c.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.material) o.material.envMapIntensity = 0.7; } });
+    g.add(c);
+  });
   return g;
 }

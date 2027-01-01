@@ -1,0 +1,56 @@
+[
+ {
+  "nome": "w8f3",
+  "largura": 8.0,
+  "fundo": 9.0,
+  "altura": 9.600000000000001,
+  "andares": 3,
+  "caido": false,
+  "vertices": 14996
+ },
+ {
+  "nome": "w10f4",
+  "largura": 10.0,
+  "fundo": 9.0,
+  "altura": 12.8,
+  "andares": 4,
+  "caido": false,
+  "vertices": 18605
+ },
+ {
+  "nome": "w12f2",
+  "largura": 12.0,
+  "fundo": 9.0,
+  "altura": 6.4,
+  "andares": 2,
+  "caido": false,
+  "vertices": 11712
+ },
+ {
+  "nome": "w10f3",
+  "largura": 10.0,
+  "fundo": 9.0,
+  "altura": 9.600000000000001,
+  "andares": 3,
+  "caido": false,
+  "vertices": 18762
+ },
+ {
+  "nome": "w12f4c",
+  "largura": 12.0,
+  "fundo": 9.0,
+  "altura": 12.8,
+  "andares": 4,
+  "caido": true,
+  "vertices": 18852
+ },
+ {
+  "nome": "w8f4c",
+  "largura": 8.0,
+  "fundo": 9.0,
+  "altura": 12.8,
+  "andares": 4,
+  "caido": true,
+  "vertices": 15741
+ }
+]

@@ -101,6 +101,7 @@ export const criarModeloMetralhadora = () => criarModeloFuturo('modelos/futuro/f
 export const criarModeloPlasma = () => criarModeloFuturo('modelos/futuro/sniper.glb', 0.68, 1.277, 0.06, true, 0x90ffb0, 0x0a5a20);
 export const MODELO_DA_ARMA = { relampago: criarModeloRelampago, plasma: criarModeloPlasma, revolver: criarModeloRevolver, sniper: criarModeloSniper, regun: () => criarModeloReGun(), smg: criarModeloSmg, escopeta: criarModeloEscopeta, laser: criarModeloLaser, lanca: criarModeloLanca, metralhadora: criarModeloFuzilTatico, };
 
+const GIRO_PISTOLA = 0; // (se o cano ficar para trás, troque por Math.PI)
 export function criarModeloPistola() {
   const g = new THREE.Group();     // a origem é o punho; o cano aponta para +z
   const aco = desgastar(new THREE.MeshStandardMaterial({ color: 0x2b2c2e, roughness: 0.35, metalness: 0.92 }), { escala: 6 });
@@ -122,12 +123,18 @@ export function criarModeloPistola() {
   const ejetor = new THREE.Object3D(); ejetor.position.set(0.018, 0.065, 0.06); g.add(ejetor);
   // A pistola futurista entra no lugar da de peças assim que o arquivo carrega.
   let real = null;
-  carregarGLB('modelos/futuro/pistola.glb').then((gltf) => {
-    real = gltf.scene.clone(true); sombras(real);
-    real.rotation.y = Math.PI / 2; real.scale.setScalar(ESCALA_PISTOLA); // no arquivo o cano aponta para -x
+  // (01/01/2027) a pistola realista do pacote Sint3D (CC BY 4.0), com as texturas de metal e o cabo de madeira
+  carregarGLB('modelos/armas/pistola-real.glb').then((gltf) => {
+    const p = gltf.scene.clone(true); sombras(p);
+    p.traverse((o) => { if (o.isMesh && o.material) o.material.envMapIntensity = 0.8; });
+    p.rotation.y = GIRO_PISTOLA; p.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(p), sz = bb.getSize(new THREE.Vector3()), esc = 0.2 / sz.z;
+    p.scale.multiplyScalar(esc); p.updateMatrixWorld(true);
+    const b2 = new THREE.Box3().setFromObject(p), c = b2.getCenter(new THREE.Vector3());
+    real = new THREE.Group(); p.position.set(-c.x, -b2.min.y - 0.005, -c.z + 0.055); real.add(p); // o cabo embaixo, o meio da arma onde a mão segura
     for (const o of [...g.children]) if (o.isMesh) o.visible = false;
     g.add(real);
-    boca.position.set(0, 0.05, 0.372 * ESCALA_PISTOLA + 0.005); ejetor.position.set(0.02, 0.07, 0.05);
+    boca.position.set(0, (b2.max.y - b2.min.y) * 0.78, 0.055 + 0.1 + 0.005); ejetor.position.set(0.02, 0.07, 0.05);
   }).catch(() => {});
   function coice(v) {
     ferrolho.position.z = 0.06 - v * 0.03;

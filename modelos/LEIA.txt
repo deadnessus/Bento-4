@@ -140,3 +140,6 @@ A família da missão do resgate (desde 28/12/2026), em modelos/familia/:
 - porao/barril.glb (Barrel_01) e porao/caixa-municao.glb (ammo_box): a carga do porão dos navios. Poly Haven, CC0.
 - porao/caixote-militar.glb (old_military_crate) e porao/caixote-madeira.glb (wooden_crate_02): os caixotes do porão. Poly Haven, CC0.
 - armas/fuzil-m4.glb: fuzil estilo M4 dos pacotes grátis do Quaternius (quaternius.com), CC0, pego da coleção "shooter-asset-library" no GitHub (01/01/2027). É o corpo da Metralhadora (a recompensa da missão).
+- predios-beco/*.glb: prédios destruídos do beco, feitos no Blender pelo script ferramentas/blender/predios.py (01/01/2027). As texturas escaneadas vêm do Poly Haven (CC0); o tijolo é "Broken Brick Wall" (Poly Haven, CC0).
+- armas/carabina.glb e armas/pistola-real.glb: "tactical-carbine" e "service-pistol" do pacote Arsenal do projeto Sint3D (github.com/inhabitants/sint-3d), licença CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Texturas diminuídas para 1024 px.
+- carros/humvee.glb: "HMMWV M998A1 (soft top)" de 42manako (sketchfab.com/3d-models/hmmwv-m998a1-soft-top-ffbc4b053628413fb84acf5b89595d96), licença CC BY 4.0. Tirada a compressão e as texturas convertidas para jpg/png de 1024 px.
