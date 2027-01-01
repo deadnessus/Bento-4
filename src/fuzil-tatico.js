@@ -84,8 +84,7 @@ export function criarModeloFuzilTatico() {
     caixa(0.08, 0.05, 0.05, luva, 0, 0.002, -0.06, 0, 0, 0, m);                    // o punho da luva
     return m;
   };
-  mao(0.0, 0.018, 0.33, 0, true).rotation.z = Math.PI / 2 + 0.2;   // a mão de apoio, por baixo do guarda-mão
-  mao(0.025, -0.05, -0.05, -0.32, true).rotation.z = Math.PI / 2;   // a mão do gatilho, no punho
+  // (01/01/2027) o dono pediu para tirar as luvas que seguravam a metralhadora: a função mao() fica, sem uso
 
   // (01/01/2027) o corpo de verdade: o fuzil estilo M4 dos pacotes grátis do Quaternius (CC0), no lugar das caixas.
   // Fica a mira holográfica e as luvas feitas aqui; o corpo feito de caixas só aparece se o arquivo não carregar.
