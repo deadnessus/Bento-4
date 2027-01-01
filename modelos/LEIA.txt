@@ -139,3 +139,4 @@ A família da missão do resgate (desde 28/12/2026), em modelos/familia/:
   com poses-chave pela mesma skill (receitas em ferramentas/receita-familia.json).
 - porao/barril.glb (Barrel_01) e porao/caixa-municao.glb (ammo_box): a carga do porão dos navios. Poly Haven, CC0.
 - porao/caixote-militar.glb (old_military_crate) e porao/caixote-madeira.glb (wooden_crate_02): os caixotes do porão. Poly Haven, CC0.
+- armas/fuzil-m4.glb: fuzil estilo M4 dos pacotes grátis do Quaternius (quaternius.com), CC0, pego da coleção "shooter-asset-library" no GitHub (01/01/2027). É o corpo da Metralhadora (a recompensa da missão).

@@ -25,7 +25,15 @@ export function criarBeco(cena, { solidos, malhasSolidas, acertaveis, altura }) 
   y0 += 0.06;
   const B = BECO, meio = B.larg / 2, frente = meio + B.calcada; // onde fica a fachada dos prédios
   const C = texturaConcreto(0xd6d2c8), A = texturaAsfalto(); // (concreto mais cinza, como na foto)
-  const concreto = (tom, rep = 1 / 3) => { const m = new THREE.MeshStandardMaterial({ map: C.map, bumpMap: C.bumpMap, bumpScale: 2.4, roughnessMap: C.roughnessMap, roughness: 1, color: tom }); m.userData.rep = rep; return m; };
+  // (01/01/2027) as paredes com fotos escaneadas de verdade (Poly Haven, CC0): o reboco cinza descascado e o reboco
+  // velho quebrado; um material de cada tom, guardado para não repetir
+  const mats = new Map();
+  const concreto = (tom, rep = 1 / 3) => {
+    const chave = tom + '|' + rep; if (mats.has(chave)) return mats.get(chave);
+    const nome = (mats.size % 3 === 1) ? 'parede-quebrada' : 'reboco-gasto'; // (1 em cada 3 materiais com o reboco quebrado; o resto, o cinza gasto)
+    const cor = new THREE.Color(tom); if (nome === 'parede-quebrada') cor.multiply(new THREE.Color(0.78, 0.84, 1.08)); else cor.multiply(new THREE.Color(1.08, 1.04, 0.98)); // (a foto do reboco quebrado é amarelada; a do gasto, cinza)
+    const m = materialPBR(nome, { metros: 1 / rep, cor, relevo: 1.3 }); m.userData.rep = rep; mats.set(chave, m); return m;
+  };
   // cada caixa com a textura no tamanho de verdade (3 m por repetição), sem esticar
   const caixa = (mat, lx, ly, lz, x, y, z, { solida = true, ry = 0, rx = 0, rz = 0, sombra = true } = {}) => {
     const geo = new THREE.BoxGeometry(lx, ly, lz), uv = geo.attributes.uv, k = mat.userData.rep || 1 / 3, ox = rnd(), oy = rnd();
@@ -38,7 +46,8 @@ export function criarBeco(cena, { solidos, malhasSolidas, acertaveis, altura }) 
   };
 
   // ---- o chão: o asfalto no meio, as calçadas e o meio-fio
-  const asf = new THREE.MeshStandardMaterial({ map: A.map, normalMap: A.normalMap, roughnessMap: A.roughnessMap, roughness: 1, color: 0xffffff, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  // o chão do beco: a foto escaneada de concreto rachado e empoeirado (Poly Haven, CC0), como a rua da foto de referência
+  const asf = materialPBR('concreto-rachado', { metros: 3.5, cor: 0xd9d6d0, relevo: 1.4 }); asf.polygonOffset = true; asf.polygonOffsetFactor = -2; asf.polygonOffsetUnits = -2;
   for (const t of [A.map, A.normalMap, A.roughnessMap]) { t.repeat.set(1, 1); }
   const comp = B.z1 - B.z0 + 8;
   const chao = new THREE.Mesh(new THREE.PlaneGeometry(B.larg, comp), asf); chao.rotation.x = -Math.PI / 2; chao.position.set(B.x, y0 + 0.03, (B.z0 + B.z1) / 2);
@@ -48,7 +57,7 @@ export function criarBeco(cena, { solidos, malhasSolidas, acertaveis, altura }) 
   { const baixo = Math.max(1, y0 - altura(B.x, B.z1 + 6) + 0.5), pis = concreto(0x8f887c, 1 / 2);
     const m = new THREE.Mesh(new THREE.BoxGeometry(B.larg + 2 * B.calcada + 2, baixo, comp + 0.1), pis); m.position.set(B.x, y0 - baixo / 2 + 0.02, (B.z0 + B.z1) / 2); m.receiveShadow = true; g.add(m);
     m.updateMatrixWorld(); const bb = new THREE.Box3().setFromObject(m); solidos.push({ min: bb.min, max: bb.max, piso: true }); acertaveis.push(m); }
-  const calc = concreto(0xb9b2a6, 1 / 2);
+  const calc = materialPBR('calcada', { metros: 2.4, cor: 0xe2ddd4, relevo: 1.2 }); calc.userData.rep = 1 / 2;
   for (const lado of [-1, 1]) {
     caixa(calc, B.calcada, 0.16, comp, B.x + lado * (meio + B.calcada / 2), 0.08, (B.z0 + B.z1) / 2, { solida: true });
     caixa(concreto(0x9d978c), 0.14, 0.2, comp, B.x + lado * (meio + 0.07), 0.1, (B.z0 + B.z1) / 2, { solida: false }); // o meio-fio

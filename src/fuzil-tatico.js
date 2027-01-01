@@ -7,6 +7,7 @@
 // O cano aponta para +z, como os outros modelos de arma do jogo.
 import * as THREE from 'three';
 import { desgastar } from './pbr.js';
+import { carregarGLB } from './arma.js';
 
 export function criarModeloFuzilTatico() {
   const g = new THREE.Group();
@@ -51,20 +52,21 @@ export function criarModeloFuzilTatico() {
   caixa(0.04, 0.075, 0.13, polimero, 0, 0.03, -0.24);
   caixa(0.042, 0.11, 0.025, polimero, 0, 0.02, -0.31);
   caixa(0.044, 0.02, 0.05, polimero, 0, 0.082, -0.24);
+  const mira = new THREE.Group(); arma.add(mira);
   // a mira holográfica: a base no trilho, a caixa com a janela (4 lados) e a lente com o retículo aceso
-  caixa(0.03, 0.014, 0.08, trilhoM, 0, 0.098, 0.03);
-  caixa(0.054, 0.012, 0.075, metal, 0, 0.11, 0.03);
-  caixa(0.054, 0.01, 0.075, metal, 0, 0.18, 0.03);
-  caixa(0.008, 0.07, 0.075, metal, -0.023, 0.145, 0.03);
-  caixa(0.008, 0.07, 0.075, metal, 0.023, 0.145, 0.03);
-  caixa(0.054, 0.02, 0.03, metal, 0, 0.102, -0.02); // a traseira baixa (onde ficam os botões): a janela fica aberta para o olho
+  caixa(0.03, 0.014, 0.08, trilhoM, 0, 0.098, 0.03, 0, 0, 0, mira);
+  caixa(0.054, 0.012, 0.075, metal, 0, 0.11, 0.03, 0, 0, 0, mira);
+  caixa(0.054, 0.01, 0.075, metal, 0, 0.18, 0.03, 0, 0, 0, mira);
+  caixa(0.008, 0.07, 0.075, metal, -0.023, 0.145, 0.03, 0, 0, 0, mira);
+  caixa(0.008, 0.07, 0.075, metal, 0.023, 0.145, 0.03, 0, 0, 0, mira);
+  caixa(0.054, 0.02, 0.03, metal, 0, 0.102, -0.02, 0, 0, 0, mira); // a traseira baixa (onde ficam os botões): a janela fica aberta para o olho
   const vidro = new THREE.MeshPhysicalMaterial({ color: 0x8fb8c8, metalness: 0, roughness: 0.05, transmission: 0, transparent: true, opacity: 0.22, depthWrite: false });
-  add(new THREE.PlaneGeometry(0.038, 0.058), vidro, 0, 0.145, 0.06);
+  add(new THREE.PlaneGeometry(0.038, 0.058), vidro, 0, 0.145, 0.06, 0, 0, 0, mira);
   const rc = document.createElement('canvas'); rc.width = rc.height = 64; const x2 = rc.getContext('2d');
   x2.strokeStyle = '#ff2a1a'; x2.lineWidth = 3; x2.beginPath(); x2.arc(32, 32, 20, 0, Math.PI * 2); x2.stroke();
   x2.fillStyle = '#ff2a1a'; x2.beginPath(); x2.arc(32, 32, 3.5, 0, Math.PI * 2); x2.fill();
   const ret = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(rc), transparent: true, depthWrite: false, color: new THREE.Color(3, 1.2, 1) }); // acima de 1: pega o brilho (bloom)
-  add(new THREE.PlaneGeometry(0.03, 0.03), ret, 0, 0.145, 0.058);
+  add(new THREE.PlaneGeometry(0.03, 0.03), ret, 0, 0.145, 0.058, 0, 0, 0, mira);
   // a lanterna do lado do guarda-mão
   tubo(0.012, 0.06, metal, 0.045, 0.048, 0.38);
 
@@ -85,9 +87,27 @@ export function criarModeloFuzilTatico() {
   mao(0.0, 0.018, 0.33, 0, true).rotation.z = Math.PI / 2 + 0.2;   // a mão de apoio, por baixo do guarda-mão
   mao(0.025, -0.05, -0.05, -0.32, true).rotation.z = Math.PI / 2;   // a mão do gatilho, no punho
 
+  // (01/01/2027) o corpo de verdade: o fuzil estilo M4 dos pacotes grátis do Quaternius (CC0), no lugar das caixas.
+  // Fica a mira holográfica e as luvas feitas aqui; o corpo feito de caixas só aparece se o arquivo não carregar.
+  carregarGLB('modelos/armas/fuzil-m4.glb').then((gltf) => {
+    const m = gltf.scene;
+    m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; const mt = o.material; if (mt) { mt.envMapIntensity = 0.35; mt.roughness = Math.max(0.5, mt.roughness ?? 0.5); mt.metalness = Math.min(0.6, mt.metalness ?? 0.4); if (mt.color && mt.color.getHSL({}).l > 0.3) mt.color.multiplyScalar(0.55); desgastar(mt, { forca: 0.35, metalico: true, escala: 14 }); } } });
+    const caixa0 = new THREE.Box3().setFromObject(m), tam = caixa0.getSize(new THREE.Vector3());
+    // o lado comprido vira o eixo z (o cano para a frente); 1,0 m de comprimento
+    if (tam.x >= tam.z) m.rotation.y = -Math.PI / 2;
+    m.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3()), esc = 1.0 / sz.z;
+    m.scale.multiplyScalar(esc); m.updateMatrixWorld(true);
+    const b2 = new THREE.Box3().setFromObject(m);
+    // a traseira da coronha em z = -0.31 e o alto da caixa da culatra em y = 0.095 (onde a mira se apoia)
+    m.position.set(-(b2.min.x + b2.max.x) / 2, 0.095 - (b2.min.y + (b2.max.y - b2.min.y) * 0.72), -0.31 - b2.min.z);
+    for (const c of [...arma.children]) if (c !== mira) c.visible = false;
+    arma.add(m); modeloReal = m;
+  }).catch(() => {});
+  let modeloReal = null;
   const boca = new THREE.Object3D(); boca.position.set(0, 0.05, 0.74); g.add(boca);
   const ejetor = new THREE.Object3D(); ejetor.position.set(0.03, 0.065, 0.04); g.add(ejetor);
   g.scale.setScalar(0.85);
   function coice(v) { arma.position.z = -v * 0.03; }
-  return { g, boca, ejetor, coice, comprida: true, tatico: true };
+  return { g, boca, ejetor, coice, comprida: true, tatico: true, get real() { return modeloReal; } };
 }

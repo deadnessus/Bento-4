@@ -537,7 +537,7 @@ const mat = (cor, rough = 0.9, metal = 0) => materialPBR('metal-pintado', { metr
 
 // ---------------------------------------------------------------- Coisas para interagir
 const ITENS = ['Garrafa de água', 'Lata de feijão', 'Parafusos', 'Pilha', 'Fita adesiva', 'Bússola velha', 'Maçã', 'Corda'];
-const mochila = { Paraquedas: 1, Metralhadora: 1 }; // o paraquedas já vem na mochila desde o começo; e (01/01/2027) o fuzil tático, como na foto de referência
+const mochila = { Paraquedas: 1 }; // o paraquedas já vem na mochila desde o começo (01/01/2027: o dono pediu para começar com a pistola, não com o fuzil)
 // as coisas soltas do prédio (saco de lixo, caixa, pneu…) que você pegou: na mão (cada uma num quadradinho) ou na mochila
 const pegos = { mao: [], mochila: [] };
 const MAO_LIVRES = 5; // a pistola e a granada ficam nos 2 primeiros quadradinhos
@@ -2906,9 +2906,8 @@ function terminarAbertura() {
   if (!jog.abertura) return;
   jog.abertura = null; $('abertura').hidden = true; $('hud').hidden = false;
   estado = 'jogando';
-  // (01/01/2027) depois da abertura: em primeira pessoa, olhando o beco, com o fuzil na mão
-  cam.primeira = true; cam.yaw = 0; cam.pitch = -0.04;
-  { const i = itensDaMao().indexOf('Metralhadora'); if (i >= 0) { mao.sel = i; arma.estado.pronta = 0; } }
+  // (01/01/2027) depois da abertura: em primeira pessoa, olhando o beco, com a pistola na mão
+  cam.primeira = true; cam.yaw = 0; cam.pitch = -0.04; mao.sel = 0;
 }
 $('btn-pular-abertura').addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); terminarAbertura(); });
 function pausar() { if (estado !== 'jogando') return; estado = 'pausa'; teclas.clear(); mostrar('tela-pausa'); if (document.pointerLockElement) document.exitPointerLock(); }

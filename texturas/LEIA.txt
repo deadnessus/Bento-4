@@ -19,3 +19,4 @@ Cabanas realistas das montanhas (src/cabana.js, criarCabanaReal; 28/12/2026), do
 - tabuas-cabana: "Dark Planks" (tábuas escuras sobrepostas de cabana)   - zinco: "Corrugated Iron" (zinco ondulado)
 - assoalho: "Old Wood Floor" (assoalho velho)                          - pedra-base: "Old Stone Wall" (base e chaminé)
 - chapa-piso (metal_plate), chapa-parede (rusty_metal_02) e chapa-teto (metal_plate_02): o porão dos navios. Poly Haven, CC0.
+- parede-quebrada-*, reboco-gasto-*, concreto-rachado-*, calcada-*: "Rough Plaster Broken", "Worn Plaster Wall", "Cracked Concrete" e "Concrete Pavement", Poly Haven (polyhaven.com), CC0. Usadas no beco do começo (01/01/2027).
