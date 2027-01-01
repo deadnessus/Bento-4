@@ -191,7 +191,7 @@ export function criarGraficos(canvas, cena, camera) {
 
   // ---- luzes
   // a luz que rebate (01/01/2027): céu azulado de cima e o chão quente de baixo, para as sombras não ficarem pretas
-  const luzCeu = new THREE.HemisphereLight(0xc9ccc8, 0xa8967c, 1.95); // (01/01/2027: como a foto: o chão claro devolve luz quente e as sombras não ficam pretas) // (sombras azuladas e chão neutro: menos marrom)
+  const luzCeu = new THREE.HemisphereLight(0xc9ccc8, 0xa8967c, 2.35); // (01/01/2027: como a foto: o chão claro devolve luz quente e as sombras não ficam pretas) // (sombras azuladas e chão neutro: menos marrom)
   cena.add(luzCeu);
   // Mapas de sombras: o sol é dividido em duas luzes na mesma direção, cada uma com o seu mapa.
   // - perto (68 m em volta do jogador): mapa detalhado, refeito a cada quadro;
@@ -264,7 +264,7 @@ export function criarGraficos(canvas, cena, camera) {
   // (dá para mexer pelo console: __ermo.gfx.correcao).
   // (01/01/2027, "estilo Call of Duty"): mais contraste, um pouco menos de cor, sombras frias (azul-petróleo) e as
   // luzes diretas quentes, cantos escuros leves e o grão de filme
-  const CORRECAO = { exposicao: 1.08, contraste: 1.16, saturacao: 0.84, vibracao: 0.1, temperatura: 0.035, // (01/01/2027: a luz dourada e clara da foto de referência)
+  const CORRECAO = { exposicao: 1.2, contraste: 1.16, saturacao: 0.84, vibracao: 0.1, temperatura: 0.035, // (01/01/2027: a luz dourada e clara da foto de referência)
     sombras: [0.05, 0.045, 0.04], // (01/01/2027: as sombras mais abertas, como na foto de referência)
     meios: [0.99, 0.99, 1.0], luzes: [1.07, 1.01, 0.9], cantos: 0.45, grao: 0.03 };
   // cor de filme: sombras puxando para o roxo, luzes quentes, cantos escuros e um grão leve

@@ -27,7 +27,7 @@ export function carregarModelo(url, urlMovimentos, opcoes = {}) {
         if (o.isMesh) {
           o.castShadow = true; o.receiveShadow = true;
           o.frustumCulled = false; // a malha com esqueleto pode sumir errado nas bordas da tela
-          if (o.material) { o.material.envMapIntensity = 1; o.material.roughness = 0.85; }
+          if (o.material) { o.material.envMapIntensity = 1; o.material.roughness = 0.85; o.material.metalness = Math.min(o.material.metalness ?? 0, 0.25); o.material.metalnessMap = null; o.material.needsUpdate = true; } // (01/01/2027: "o personagem está preto": metal puro fica preto quando o reflexo do céu não chega (no iPad); quase sem metal, a cor aparece sempre)
         }
       });
       // ajusta a altura para 1,8 m e põe os pés no chão

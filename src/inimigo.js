@@ -97,7 +97,7 @@ export function criarInimigo(cena, { solidos, malhasSolidas, arena, som, mensage
         const novos = mats.map((mt) => {
           const c = mt.clone();
           c.color = new THREE.Color(0x4a5560);          // escurece a armadura (a textura continua por baixo)
-          c.metalness = 0.75; c.roughness = 0.35;        // brilho de metal
+          c.metalness = 0.3; c.roughness = 0.45;         // brilho de metal (01/01/2027: menos metal, para não ficar preto no iPad)
           c.emissive = new THREE.Color(0xff2a1a);        // luzes vermelhas nas partes claras
           c.emissiveMap = mt.map || null; c.emissiveIntensity = 0.35;
           return c;
