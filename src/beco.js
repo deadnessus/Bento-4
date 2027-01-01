@@ -129,15 +129,15 @@ export function criarBeco(cena, { solidos, malhasSolidas, acertaveis, altura }) 
 
   // ---- as coisas no beco
   const saco = materialPBR('tecido', { metros: 0.8, cor: 0xb8a582, local: true });
-  const geoSaco = new THREE.SphereGeometry(0.5, 12, 8); geoSaco.scale(0.62, 0.24, 0.34);
+  const geoSaco = new THREE.SphereGeometry(0.5, 14, 10); geoSaco.scale(0.66, 0.3, 0.42); // (gordos, como saco cheio de areia)
   function sacos(x, z, comp, alt, ang) {
     const lista = [];
-    for (let f = 0; f < alt; f++) for (let i = 0; i < Math.round(comp / 0.62); i++) lista.push([(i + (f % 2) * 0.5) * 0.62 - comp / 2, f * 0.22 + 0.12, (rnd() - 0.5) * 0.04]);
+    for (let f = 0; f < alt; f++) for (let i = 0; i < Math.round(comp / 0.62); i++) lista.push([(i + (f % 2) * 0.5) * 0.62 - comp / 2, f * 0.25 + 0.15, (rnd() - 0.5) * 0.06]);
     const im = new THREE.InstancedMesh(geoSaco, saco, lista.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
     lista.forEach(([a, b, c], k) => { const p = new THREE.Vector3(a, b, c).applyAxisAngle(new THREE.Vector3(0, 1, 0), ang).add(new THREE.Vector3(x, y0, z)); im.setMatrixAt(k, M.compose(p, Q.setFromEuler(E.set(0, ang + (rnd() - 0.5) * 0.15, (rnd() - 0.5) * 0.1)), new THREE.Vector3(1, 1, 1))); });
     im.castShadow = im.receiveShadow = true; g.add(im); acertaveis.push(im); malhasSolidas.push(im); im.computeBoundingSphere();
     const c = Math.abs(Math.cos(ang)), sn = Math.abs(Math.sin(ang)), hx = comp / 2 * c + 0.2, hz = comp / 2 * sn + 0.2;
-    solidos.push({ min: new THREE.Vector3(x - hx, y0, z - hz), max: new THREE.Vector3(x + hx, y0 + alt * 0.22 + 0.1, z + hz) });
+    solidos.push({ min: new THREE.Vector3(x - hx, y0, z - hz), max: new THREE.Vector3(x + hx, y0 + alt * 0.25 + 0.15, z + hz) });
   }
   sacos(B.x - 2.0, B.z1 - 12, 3.6, 5, 0.15);   // a barricada da esquerda, como na foto
   sacos(B.x + 2.4, B.z1 - 23, 3.0, 4, -0.2);    // a do meio, do outro lado, mais para o fundo

@@ -25,7 +25,7 @@ NIVEIS.celular = { pixel: 1, sombra: 1024, sombraLonge: 1024, ao: false, bloom: 
 
 // direção do sol: baixo no horizonte, na frente de quem começa o jogo (para o norte, -z)
 export const DIR_SOL = new THREE.Vector3(-0.38, 0.26, -1).normalize();
-export const COR_NEVOA = new THREE.Color(0xd9b9b0);
+export const COR_NEVOA = new THREE.Color(0xd4cdc6);
 
 // O céu, com o dia e a noite (src/graficos.js: CICLO) e as nuvens.
 // As nuvens são feitas com ruído procedural (o "fbm": várias camadas de ruído somadas, cada uma com o dobro do
@@ -120,7 +120,7 @@ THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace('gl_Frag
   // perspectiva aérea ("aerial perspective"): o que está longe perde cor e fica azulado e mais claro, como as
   // montanhas vistas através de muito ar; o ar longe tem a cor do céu, um pouco mais azul que a névoa
   '\tfloat ar = 1.0 - exp( - vFogDepth * 0.0022 );\n\tfloat cinzaAr = dot( gl_FragColor.rgb, vec3( 0.299, 0.587, 0.114 ) );\n\tgl_FragColor.rgb = mix( gl_FragColor.rgb, vec3( cinzaAr ), ar * 0.3 );\n\tvec3 corAr = mix( fogColor, fogColor * vec3( 0.82, 0.95, 1.22 ), 0.7 );\n\tgl_FragColor.rgb = mix( gl_FragColor.rgb, corAr, ar * 0.2 );\n\tgl_FragColor.rgb = mix(');
-export const CICLO = { manha: 300, tarde: 60, noite: 300, t: 40, parado: false };
+export const CICLO = { manha: 300, tarde: 60, noite: 300, t: 150, parado: false }; // (01/01/2027: começa com o sol já alto, a luz da foto de referência)
 const C = (h) => new THREE.Color(h);
 const PALETA = {
   dia: { h: C(0xd8cbbd), m: C(0xa8bad0), t: C(0x6c8cbf), n: C(0xf6f1ea), ns: C(0xa4a8b4), sol: C(0xfff1de) },
@@ -191,7 +191,7 @@ export function criarGraficos(canvas, cena, camera) {
 
   // ---- luzes
   // a luz que rebate (01/01/2027): céu azulado de cima e o chão quente de baixo, para as sombras não ficarem pretas
-  const luzCeu = new THREE.HemisphereLight(0xb9c8dc, 0x8a6a4e, 1.25);
+  const luzCeu = new THREE.HemisphereLight(0xaec4e6, 0x7d766c, 1.2); // (sombras azuladas e chão neutro: menos marrom)
   cena.add(luzCeu);
   // Mapas de sombras: o sol é dividido em duas luzes na mesma direção, cada uma com o seu mapa.
   // - perto (68 m em volta do jogador): mapa detalhado, refeito a cada quadro;

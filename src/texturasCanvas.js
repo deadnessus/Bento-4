@@ -62,17 +62,17 @@ export function texturaConcreto(tom = 0xcdc3b0, repeticao = 1) {
   const base = new THREE.Color(tom), cor = new Uint8ClampedArray(N * N * 4), alt = new Float32Array(N * N), asp = new Float32Array(N * N);
   // as rachaduras e as lascas numa camada à parte
   const c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
-  g.strokeStyle = '#fff'; rachaduras(g, N, r, 7, 2.2);
+  g.strokeStyle = '#fff'; rachaduras(g, N, r, 4, 1.1); // (finas e poucas: de longe quase não aparecem)
   const fenda = g.getImageData(0, 0, N, N).data;
   // os pedaços de reboco que caíram: manchas onde aparecem os tijolos
   const buracos = [];
-  for (let k = 0; k < 3; k++) buracos.push({ x: r() * N, y: r() * N, rx: 22 + r() * 40, ry: 16 + r() * 28 }); // (poucos, como na foto de referência)
+  for (let k = 0; k < 2; k++) buracos.push({ x: r() * N, y: r() * N, rx: 30 + r() * 30, ry: 14 + r() * 14 }); // (poucos e baixos, como na foto de referência)
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const i = y * N + x;
     const m = fbm(rd, x, y, 4), fino = fbm(rd2, x, y, 32, 3), escorre = fbm(rd, x * 0.15, y, 10, 3);
     // o reboco caído: forma torta (ruído somado na distância ao centro do buraco)
     let tij = 0;
-    for (const b of buracos) { let dx = Math.abs(x - b.x); dx = Math.min(dx, N - dx); let dy = Math.abs(y - b.y); dy = Math.min(dy, N - dy); const d = (dx / b.rx) ** 2 + (dy / b.ry) ** 2 + (fbm(rd2, x, y, 8, 3) - 0.5) * 1.6; if (d < 1) tij = Math.max(tij, 1 - d); }
+    for (const b of buracos) { let dx = Math.abs(x - b.x); dx = Math.min(dx, N - dx); let dy = Math.abs(y - b.y); dy = Math.min(dy, N - dy); const d = (dx / b.rx) ** 2 + (dy / b.ry) ** 2 + (fbm(rd2, x, y, 8, 3) - 0.5) * 3.2; if (d < 1) tij = Math.max(tij, 1 - d); } // (a borda bem torta: não vira um círculo)
     let R = base.r, G = base.g, B = base.b, h = 0.55 + (fino - 0.5) * 0.35 + (m - 0.5) * 0.2, a = 0.88;
     const sujo = 0.78 + m * 0.34 - Math.max(0, escorre - 0.55) * 0.6 * (y / N); // manchas e a água escorrida (mais em baixo)
     R *= sujo; G *= sujo; B *= sujo * 0.98;
@@ -84,7 +84,7 @@ export function texturaConcreto(tom = 0xcdc3b0, repeticao = 1) {
       a = 0.95;
       if (tij < 0.2) { h = 0.65; R = base.r * 0.75; G = base.g * 0.72; B = base.b * 0.7; } // a borda lascada do reboco
     }
-    if (fenda[i * 4] > 40) { const k = fenda[i * 4] / 255; R *= 1 - 0.75 * k; G *= 1 - 0.75 * k; B *= 1 - 0.75 * k; h -= 0.4 * k; }
+    if (fenda[i * 4] > 40) { const k = fenda[i * 4] / 255; R *= 1 - 0.45 * k; G *= 1 - 0.45 * k; B *= 1 - 0.45 * k; h -= 0.35 * k; }
     cor.set([R * 255, G * 255, B * 255, 255], i * 4); alt[i] = Math.max(0, Math.min(1, h)); asp[i] = a - (1 - m) * 0.06;
   }
   return (cache[chave] = entregar(N, cor, alt, asp, repeticao));
