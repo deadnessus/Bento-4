@@ -90,7 +90,7 @@ export function criarModeloFuzilTatico() {
   // Fica a mira holográfica e as luvas feitas aqui; o corpo feito de caixas só aparece se o arquivo não carregar.
   carregarGLB('modelos/armas/carabina.glb').then((gltf) => {
     const m = gltf.scene;
-    m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; const mt = o.material; if (mt) { mt.envMapIntensity = 0.8; } } }); // (01/01/2027: mais claro e com reflexo do céu, como o metal fosco da foto; antes ficava preto chapado) // (01/01/2027) a carabina realista do pacote Sint3D (CC BY 4.0) já vem com as texturas de metal gasto: não pinta por cima
+    m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; const mt = o.material; if (mt) { mt.envMapIntensity = 0.8; if (mt.color) mt.color.multiplyScalar(0.32); mt.roughness = Math.max(mt.roughness ?? 0.6, 0.55); } /* (02/01/2027, a foto de referência: o M4 todo preto fosco, sem a coronha cor de areia) */ } }); // (01/01/2027: mais claro e com reflexo do céu, como o metal fosco da foto; antes ficava preto chapado) // (01/01/2027) a carabina realista do pacote Sint3D (CC BY 4.0) já vem com as texturas de metal gasto: não pinta por cima
     const caixa0 = new THREE.Box3().setFromObject(m), tam = caixa0.getSize(new THREE.Vector3());
     // o lado comprido vira o eixo z (o cano para a frente); 1,0 m de comprimento
     if (tam.x >= tam.z) m.rotation.y = -Math.PI / 2;

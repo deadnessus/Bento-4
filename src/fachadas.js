@@ -38,9 +38,9 @@ export function criarFachadas(cena, casas, { solidos, malhasSolidas, acertaveis,
   let s = 4242; const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
   const grupo = new THREE.Group(); grupo.name = 'fachadas'; cena.add(grupo);
   const T = texturaConcreto(0xcdc3b0, 1);
-  const concreto = new THREE.MeshStandardMaterial({ map: T.map, bumpMap: T.bumpMap, bumpScale: 2, roughnessMap: T.roughnessMap, roughness: 1, color: 0xd2c9b8 });
+  const concreto = new THREE.MeshStandardMaterial({ map: T.map, bumpMap: T.bumpMap, bumpScale: 2, roughnessMap: T.roughnessMap, roughness: 1, color: 0xb9b1a3 }); // (02/01/2027: o concreto da foto de referência)
   const tabua = materialPBR('tabuas-cabana', { metros: 1.2, cor: 0xb09a80, local: true });
-  const ferro = materialPBR('ferrugem', { metros: 1, metal: true, local: true });
+  const ferro = materialPBR('ferrugem', { metros: 1, metal: true, local: true, cor: 0x5a524c }); // (02/01/2027: ferro escuro, como a grade da foto)
   const arCond = new THREE.MeshStandardMaterial({ map: grelha(), roughness: 0.6, metalness: 0.3 });
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1), E = new THREE.Euler();
   const tabuas = [], aparelhos = [], varandas = [], grades = [];
@@ -112,6 +112,17 @@ export function criarFachadas(cena, casas, { solidos, malhasSolidas, acertaveis,
   return { grupo, jipes, quantos: { tabuas: tabuas.length, aparelhos: aparelhos.length, varandas: varandas.length, blocos: blocos.length, jipes: jipes.length } };
 }
 
+const enferrujados = new Map();
+function enferrujar(m) {
+  if (!enferrujados.has(m)) {
+    const r = m.clone();
+    if (r.color) r.color.multiply(new THREE.Color(0x8a6a52)).multiplyScalar(0.75);
+    r.roughness = Math.max(r.roughness ?? 0.8, 0.82); r.metalness = Math.min(r.metalness ?? 0.3, 0.35); r.envMapIntensity = 0.5;
+    desgastar(r, { forca: 1.6, metalico: true, escala: 2.5 });
+    enferrujados.set(m, r);
+  }
+  return enferrujados.get(m);
+}
 // ---- o jipe militar abandonado e enferrujado (também usado no beco do começo, src/beco.js)
 export function criarJipe() {
 const ferro = materialPBR('ferrugem', { metros: 1, metal: true, local: true });
@@ -134,7 +145,8 @@ const ferro = materialPBR('ferrugem', { metros: 1, metal: true, local: true });
   humvee().then((h) => {
     if (!h) return;
     for (const o of [...g.children]) o.visible = false;
-    const c = h.clone(true); c.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.material) o.material.envMapIntensity = 0.7; } });
+    // (02/01/2027, a foto de referência: o Humvee abandonado, queimado e enferrujado) a pintura escurece para ferrugem
+    const c = h.clone(true); c.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.material) o.material = enferrujar(o.material); } });
     g.add(c);
   });
   return g;

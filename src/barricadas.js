@@ -3,6 +3,7 @@
 // todos (instanciamento). Os sacos e as grades seguram o corpo e as balas.
 import * as THREE from 'three';
 import { materialPBR } from './pbr.js';
+import { carregarGLB } from './arma.js';
 import { mergeGeometries } from '../vendor/three-extras.min.js';
 
 export function criarBarricadas(cena, { ruas, altura, solidos, malhasSolidas, acertaveis, livre }) {
@@ -25,7 +26,7 @@ export function criarBarricadas(cena, { ruas, altura, solidos, malhasSolidas, ac
   const matPoste = materialPBR('madeira', { metros: 1, cor: 0x7a6a58 });
   const matFio = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.6 });
 
-  const sacos = [], grades = [], postes = [], fios = [];
+  const sacos = [], grades = [], postes = [], fios = [], muros = [];
   const temEspaco = (x, z, r) => livre(x, z, r);
   ruas.forEach((rua, ir) => {
     const pts = rua.pts; let dist = 0, prox = 18 + rnd() * 20, lado = 1, proxPoste = 10;
@@ -47,6 +48,7 @@ export function criarBarricadas(cena, { ruas, altura, solidos, malhasSolidas, ac
               sacos.push({ x: cx + ux * t + (rnd() - 0.5) * 0.06, y: y0 + 0.13 + f * 0.27, z: cz + uz * t + (rnd() - 0.5) * 0.06, ang: ang + Math.PI / 2 + (rnd() - 0.5) * 0.25 });
             }
             const meio = n * 0.46 + 0.3, alto = filas * 0.27 + 0.05;
+            muros.push({ x: cx, y: y0, z: cz, ang, comp: meio * 2, alto });
             solidos.push({ min: new THREE.Vector3(cx - Math.abs(ux) * meio - 0.35, y0, cz - Math.abs(uz) * meio - 0.35), max: new THREE.Vector3(cx + Math.abs(ux) * meio + 0.35, y0 + alto, cz + Math.abs(uz) * meio + 0.35) });
           } else {
             // 2 ou 3 grades em fila, uma um pouco torta
@@ -79,7 +81,22 @@ export function criarBarricadas(cena, { ruas, altura, solidos, malhasSolidas, ac
     lista.forEach((o, k) => { fn(o, E); Q.setFromEuler(E); im.setMatrixAt(k, M.compose(P.set(o.x, o.y, o.z), Q, S)); });
     im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); grupo.add(im); malhasSolidas.push(im); acertaveis.push(im); return im;
   };
-  instanciar(geoSaco, matSaco, sacos, (o, e) => e.set((rnd() - 0.5) * 0.08, o.ang, (rnd() - 0.5) * 0.08));
+  const imSacos = instanciar(geoSaco, matSaco, sacos, (o, e) => e.set((rnd() - 0.5) * 0.08, o.ang, (rnd() - 0.5) * 0.08));
+  // (02/01/2027) quando a barricada de sacos de juta feita no Blender carrega (modelos/beco/sacos-areia.glb), ela
+  // entra no lugar dos sacos redondos: um muro inteiro por barricada, no comprimento e na altura de cada uma
+  carregarGLB('modelos/beco/sacos-areia.glb').then((gltf) => {
+    gltf.scene.updateMatrixWorld(true);
+    let malha = null; gltf.scene.traverse((o) => { if (o.isMesh && !malha) malha = o; });
+    if (!malha || !muros.length) return;
+    const geo = malha.geometry.clone(); geo.applyMatrix4(malha.matrixWorld);
+    geo.computeBoundingBox(); const bb = geo.boundingBox, L = bb.max.x - bb.min.x, H = bb.max.y - bb.min.y;
+    geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2);
+    const im = new THREE.InstancedMesh(geo, malha.material, muros.length);
+    muros.forEach((o, k) => { Q.setFromEuler(E.set(0, o.ang - Math.PI / 2, 0)); S.set(o.comp / L, (o.alto + 0.15) / H, o.comp / L); im.setMatrixAt(k, M.compose(P.set(o.x, o.y, o.z), Q, S)); });
+    S.set(1, 1, 1);
+    im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); grupo.add(im); malhasSolidas.push(im); acertaveis.push(im);
+    imSacos.visible = false;
+  }).catch(() => {});
   instanciar(geoGrade, matGrade, grades, (o, e) => e.set(0, o.ang, 0));
   instanciar(geoPoste, matPoste, postes, (o, e) => e.set(o.inc, 0, o.inc * 0.5));
   // os fios: curvas caídas (catenária) entre os postes, 3 por vão

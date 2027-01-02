@@ -21,7 +21,7 @@ export const NIVEIS = {
 export const ORDEM_NIVEIS = ['alto', 'medio', 'baixo'];
 // o gráfico fixo do celular (pedido do dono, 28/12/2026: sem opção de gráficos, sempre o melhor): todos os efeitos
 // ligados, como no mundo plano (o mesmo baixo daquele dia, com a iluminação global, o foco e o desfoque de movimento)
-NIVEIS.celular = { pixel: 0.8, sombra: 2048, sombraLonge: 1024, ao: false, bloom: true, amostras: 0, raios: 14, foco: 0, movimento: 5, ssr: 0, gi: null, vol: 8 }; // (02/01/2027: o dono pediu o desfoque de movimento de volta) // (02/01/2027: ainda travava: sem o foco, o desfoque de movimento e os reflexos na tela, que pesam muito e pouco aparecem; ficam a luz dourada, a cor, o brilho, os raios e a poeira no ar) // (02/01/2027: ainda travava: sem a iluminação global, o efeito mais pesado) // (01/01/2027: "está travando": imagem interna um pouco menor e menos passos em cada efeito; os mesmos efeitos ligados)
+NIVEIS.celular = { pixel: 0.8, sombra: 2048, sombraLonge: 1024, ao: true, bloom: true, amostras: 0, raios: 14, foco: 8, movimento: 5, ssr: 0, gi: null, vol: 8 }; // (02/01/2027, a direção de arte do dono: sombra de contato (SSAO) e foco suave também no celular) // (02/01/2027: o dono pediu o desfoque de movimento de volta) // (02/01/2027: ainda travava: sem o foco, o desfoque de movimento e os reflexos na tela, que pesam muito e pouco aparecem; ficam a luz dourada, a cor, o brilho, os raios e a poeira no ar) // (02/01/2027: ainda travava: sem a iluminação global, o efeito mais pesado) // (01/01/2027: "está travando": imagem interna um pouco menor e menos passos em cada efeito; os mesmos efeitos ligados)
 
 // direção do sol: baixo no horizonte, na frente de quem começa o jogo (para o norte, -z)
 export const DIR_SOL = new THREE.Vector3(-0.38, 0.26, -1).normalize();
@@ -187,7 +187,7 @@ export function criarGraficos(canvas, cena, camera) {
 
   // névoa que engrossa com a distância (mais fina desde que o mundo ganhou montanhas: elas ficam lá no fundo,
   // apagadas pelo ar, como montanhas de verdade vistas de longe)
-  cena.fog = new THREE.FogExp2(COR_NEVOA, 0.0008); // (02/01/2027: ar limpo e nítido, como as fotos do Poly Haven) // (01/01/2027: um pouco menos de névoa, o meio da cena mais nítido)
+  cena.fog = new THREE.FogExp2(COR_NEVOA, 0.0011); // (02/01/2027: ar limpo e nítido, como as fotos do Poly Haven) // (01/01/2027: um pouco menos de névoa, o meio da cena mais nítido)
 
   // ---- luzes
   // a luz que rebate (01/01/2027): céu azulado de cima e o chão quente de baixo, para as sombras não ficarem pretas
@@ -257,7 +257,7 @@ export function criarGraficos(canvas, cena, camera) {
       }`,
   });
   const solTela = new THREE.Vector3(), frente = new THREE.Vector3();
-  const RAIOS = { forca: 0.25 };
+  const RAIOS = { forca: 0.35 };
 
   // Correção de cor: exposição, contraste, saturação, temperatura (quente ou frio), sombras, meios-tons
   // e luzes separados (lift, gamma e gain), cantos escuros e um grão leve. Os números ficam em CORRECAO

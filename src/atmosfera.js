@@ -39,6 +39,17 @@ export function criarAtmosfera(cena, { ruas, altura, dirSol }) {
     sp.userData = { x0: p.x + (rnd() - 0.5) * 6, z0: p.z + (rnd() - 0.5) * 6, fase: rnd() * 100, vel: 0.2 + rnd() * 0.4, tam };
     grupo.add(sp); fumacas.push(sp);
   }
+  // (02/01/2027, a foto de referência) colunas de fumaça escura subindo de prédios queimados, longe, no meio da cidade
+  const colunas = [];
+  for (let c = 0; c < 5 && pontosDeRua.length; c++) {
+    const p = pontosDeRua[Math.floor(rnd() * pontosDeRua.length)], x0 = p.x + (rnd() - 0.5) * 20, z0 = p.z + (rnd() - 0.5) * 20;
+    for (let k = 0; k < 26; k++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: texFumaca, color: 0x6e6862, transparent: true, opacity: 0, depthWrite: false }));
+      sp.userData = { x0, z0, idade: k / 26, vel: 0.045 + rnd() * 0.01, giro: rnd() * 6.28 };
+      sp.material.rotation = rnd() * 6.28;
+      grupo.add(sp); colunas.push(sp);
+    }
+  }
   const eixo = new THREE.Vector3(), paraCam = new THREE.Vector3(), lado = new THREE.Vector3(), frente = new THREE.Vector3(), mtx = new THREE.Matrix4();
   let t = 0;
   function atualizar(dt, camera) {
@@ -59,6 +70,13 @@ export function criarAtmosfera(cena, { ruas, altura, dirSol }) {
       const contra = Math.max(0, -paraCam.normalize().dot(eixo)) * 0.6 + 0.4;
       m.material.opacity = 0.11 * u.forca * dia * contra * THREE.MathUtils.clamp((d - 3) / 10, 0, 1);
     }
+    for (const sp of colunas) {
+      const u = sp.userData; u.idade = (u.idade + dt * u.vel) % 1;
+      const h = u.idade * 45, tam = 3 + u.idade * 16;
+      const x = u.x0 + u.idade * 14 + Math.sin(u.giro + u.idade * 6) * 1.5, z = u.z0 + u.idade * 6;
+      sp.position.set(x, altura(u.x0, u.z0) + 4 + h, z); sp.scale.set(tam, tam, 1);
+      sp.material.opacity = 0.55 * Math.min(1, u.idade * 8) * (1 - u.idade);
+    }
     for (const sp of fumacas) {
       const u = sp.userData, a = t * u.vel * 0.15 + u.fase;
       const x = u.x0 + Math.sin(a) * 4 + t * u.vel * 0.3 % 0, z = u.z0 + Math.cos(a * 0.8) * 3;
@@ -68,5 +86,5 @@ export function criarAtmosfera(cena, { ruas, altura, dirSol }) {
       sp.material.opacity = (0.1 + 0.05 * Math.sin(a * 2)) * THREE.MathUtils.clamp((d - 2) / 8, 0, 1) * (0.5 + dia * 0.5);
     }
   }
-  return { grupo, atualizar, feixes, fumacas };
+  return { grupo, atualizar, feixes, fumacas, colunas };
 }

@@ -50,7 +50,8 @@ export function criarLente(camera) {
     fragmentShader: `
       uniform sampler2D tDiffuse, tProf; uniform vec2 pixel; uniform float forca, raioMax; varying vec2 vUv;
       // desfoque: começa no dobro da distância do foco (nunca a menos de 15 m) e cresce devagar
-      float borrao(float z, float f) { float ini = max(f * 2.0, 15.0); return clamp((z - ini) / (f * 4.0 + 40.0), 0.0, 1.0); }
+      // (02/01/2027, a direção de arte do dono) e o que está muito perto da câmera (a traseira da arma, o painel do carro) também
+      float borrao(float z, float f) { float ini = max(f * 2.0, 15.0); float longe = clamp((z - ini) / (f * 4.0 + 40.0), 0.0, 1.0); float perto = clamp((0.42 - z) / 0.3, 0.0, 1.0) * 0.55; return max(longe, perto); }
       void main(){
         // o foco: a distância do que está no meio da tela (a média de 5 pontos em volta da mira)
         float f = 0.0;

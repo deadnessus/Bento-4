@@ -176,7 +176,7 @@ export function criarMundo(cena) {
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.92, 0.95, 0.9), smoothstep(0.55, 0.7, medio));
         float kRocha = quantoRocha();
         // o concreto da cidade: no plano do vale (até uns 300 m do meio), em manchas grandes, com a areia nas beiradas
-        float kCidade = (1.0 - smoothstep(270.0, 320.0, length(vPosMundo.xz))) * smoothstep(0.38, 0.55, fbm(vPosMundo.xz * 0.035 + 3.0)) * (1.0 - kRocha);
+        float kCidade = (1.0 - smoothstep(270.0, 320.0, length(vPosMundo.xz))) * smoothstep(0.16, 0.3, fbm(vPosMundo.xz * 0.035 + 3.0)) * (1.0 - kRocha); // (02/01/2027: a cidade quase toda de concreto e asfalto, como a foto de referência)
         vec2 pC = vPosMundo.xz / 4.0;
         vec3 corCidade = texture2D(cidadeCor, pC).rgb * vec3(1.02, 1.0, 0.96) * mix(0.9, 1.08, medio);
         diffuseColor.rgb = mix(diffuseColor.rgb, corCidade, kCidade * 0.92);

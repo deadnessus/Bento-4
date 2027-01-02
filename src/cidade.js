@@ -85,22 +85,22 @@ export function planejarCidade(ocupados, maxLotes = 70) {
     const acum = [0];
     for (let i = 1; i < R.pts.length; i++) acum.push(acum[i - 1] + Math.hypot(R.pts[i].x - R.pts[i - 1].x, R.pts[i].z - R.pts[i - 1].z));
     const total = acum[acum.length - 1];
-    for (let s = 6 + rnd() * 6; s < total - 4; s += 13 + rnd() * 9) {
+    for (let s = 5 + rnd() * 3; s < total - 4; s += 8.5 + rnd() * 3.5) { // (02/01/2027: prédios colados, como a rua da foto de referência)
       let i = 1; while (acum[i] < s) i++;
       const a = R.pts[i - 1], b = R.pts[i], k = (s - acum[i - 1]) / (acum[i] - acum[i - 1]);
       const px = a.x + (b.x - a.x) * k, pz = a.z + (b.z - a.z) * k;
       const L = Math.hypot(b.x - a.x, b.z - a.z), nx = -(b.z - a.z) / L, nz = (b.x - a.x) / L;
       for (const lado of [1, -1]) {
-        if (lotes.length >= maxLotes || rnd() < 0.18) continue;
-        const bloco = rnd() < 0.24;
+        if (lotes.length >= maxLotes || rnd() < 0.03) continue;
+        const bloco = rnd() < 0.4;
         const larg = bloco ? 10 + Math.round(rnd() * 4) : 7 + Math.round(rnd() * 3);
         const fundo = bloco ? 9 + Math.round(rnd() * 3) : 6 + Math.round(rnd() * 2);
         const meioN = Math.abs(nx) * larg / 2 + Math.abs(nz) * fundo / 2;
-        const d = R.larg / 2 + 2.2 + meioN + rnd() * 1.5;
+        const d = R.larg / 2 + 1.9 + meioN + rnd() * 0.25; // (encostados na calçada)
         const cx = px + nx * lado * d, cz = pz + nz * lado * d, r = Math.hypot(cx, cz);
         if (r > BORDA || r < PRACA + 8) continue;
         const ret = { x0: cx - larg / 2, x1: cx + larg / 2, z0: cz - fundo / 2, z1: cz + fundo / 2 };
-        if (bate(ret, 2.5)) continue;
+        if (bate(ret, 0.35)) continue;
         // a casa não pode pisar em nenhuma rua (confere os cantos e o meio das paredes)
         let pisa = false;
         for (const [u, w] of [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0], [0.5, 1], [0, 0.5], [1, 0.5], [0.5, 0.5]]) {
@@ -111,7 +111,10 @@ export function planejarCidade(ocupados, maxLotes = 70) {
         const vx = -nx * lado, vz = -nz * lado;
         const porta = Math.abs(vx) > Math.abs(vz) ? (vx > 0 ? '+x' : '-x') : (vz > 0 ? '+z' : '-z');
         usados.push(ret);
-        lotes.push({ x: cx, z: cz, largura: larg, fundo, porta, semente: semente++, ...(bloco ? { andares: 3 + (rnd() < 0.5 ? 1 : 0), laje: true } : {}), longe: r > 70 });
+        // (02/01/2027, a foto de referência do dono: prédios de concreto de telhado reto) todas as casas viram
+        // prédios de laje, de 2 a 4 andares (os andares das casas pequenas saem da semente, sem gastar sorteio)
+        const hs = Math.abs(Math.sin(semente * 91.7) * 43758.5453) % 1;
+        lotes.push({ x: cx, z: cz, largura: larg, fundo, porta, semente: semente++, ...(bloco ? { andares: 3 + (rnd() < 0.5 ? 1 : 0), laje: true } : { andares: hs < 0.55 ? 2 : 3, laje: true }), longe: r > 70 });
       }
     }
   }
@@ -135,7 +138,7 @@ export function planejarCidade(ocupados, maxLotes = 70) {
 export function desenharCidade(cena, planta, altura) {
   const rnd = sorteio(77);
   // (01/01/2027) o asfalto desenhado pelo jogo: rachaduras em rede, manchas de terra, remendos e pedriscos (4 m por repetição)
-  const asfalto = materialPBR('concreto-rachado', { metros: 3.5, cor: 0xd6d2ca, relevo: 1.4 }); // (a foto escaneada de concreto rachado e empoeirado, como a rua da foto de referência)
+  const asfalto = materialPBR('asfalto', { metros: 3.5, cor: 0xcfcac3, relevo: 1.5 }); // (02/01/2027: o asfalto rachado da foto de referência do dono) // (a foto escaneada de concreto rachado e empoeirado, como a rua da foto de referência)
   const buraco = materialPBR('lama', { metros: 2.5, cor: 0x8a7a66 });
   const praca = materialPBR('piso', { metros: 3, cor: 0xc8c0b2 });
   asfalto.polygonOffset = true; asfalto.polygonOffsetFactor = -2; asfalto.polygonOffsetUnits = -2;
@@ -183,6 +186,30 @@ export function desenharCidade(cena, planta, altura) {
       w0 = w1;
     }
   });
+  // (02/01/2027, a foto de referência do dono) a calçada com meio-fio dos dois lados das ruas, menos onde ela
+  // cairia em cima de outra rua (nos cruzamentos)
+  const posC = [], idxC = [];
+  const segs = []; planta.ruas.forEach((R, ri) => { for (let i = 0; i < R.pts.length - 1; i++) segs.push({ a: R.pts[i], b: R.pts[i + 1], w: R.larg, ri }); });
+  const distSeg = (x, z, S) => { const dx = S.b.x - S.a.x, dz = S.b.z - S.a.z, L2 = dx * dx + dz * dz || 1; let t = ((x - S.a.x) * dx + (z - S.a.z) * dz) / L2; t = Math.max(0, Math.min(1, t)); return Math.hypot(x - S.a.x - dx * t, z - S.a.z - dz * t); };
+  const naOutraRua = (x, z, ri) => segs.some((S) => S.ri !== ri && distSeg(x, z, S) < S.w / 2 + 0.6);
+  const quad = (p0, p1, p2, p3) => { const b = posC.length / 3; posC.push(...p0, ...p1, ...p2, ...p3); idxC.push(b, b + 1, b + 2, b, b + 2, b + 3); };
+  const ALT = 0.13, LARG_C = 1.7;
+  for (const S of segs) {
+    const dx = S.b.x - S.a.x, dz = S.b.z - S.a.z, L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L;
+    for (const lado of [-1, 1]) {
+      const o0 = S.w / 2 + 0.05, o1 = o0 + LARG_C;
+      const mx = (S.a.x + S.b.x) / 2 + nx * lado * (o0 + LARG_C / 2), mz = (S.a.z + S.b.z) / 2 + nz * lado * (o0 + LARG_C / 2);
+      if (naOutraRua(mx, mz, S.ri) || naOutraRua(S.a.x + nx * lado * o0, S.a.z + nz * lado * o0, S.ri) || naOutraRua(S.b.x + nx * lado * o0, S.b.z + nz * lado * o0, S.ri)) continue;
+      const P = (Q, o, y) => [Q.x + nx * lado * o, altura(Q.x + nx * lado * o, Q.z + nz * lado * o) + y, Q.z + nz * lado * o];
+      const y0 = 0.03;
+      // o tampo da calçada e a face do meio-fio virada para a rua (a ordem dos cantos depende do lado)
+      if (lado > 0) { quad(P(S.a, o0, y0 + ALT), P(S.a, o1, y0 + ALT), P(S.b, o1, y0 + ALT), P(S.b, o0, y0 + ALT)); quad(P(S.a, o0, y0), P(S.a, o0, y0 + ALT), P(S.b, o0, y0 + ALT), P(S.b, o0, y0)); }
+      else { quad(P(S.a, o1, y0 + ALT), P(S.a, o0, y0 + ALT), P(S.b, o0, y0 + ALT), P(S.b, o1, y0 + ALT)); quad(P(S.a, o0, y0 + ALT), P(S.a, o0, y0), P(S.b, o0, y0), P(S.b, o0, y0 + ALT)); }
+    }
+  }
+  const calcada = materialPBR('calcada', { metros: 2, cor: 0xcfc8bc, relevo: 1.2 });
+  calcada.side = THREE.DoubleSide;
+
   // a praça: concreto quebrado com crateras
   const posP = [], idxP = [];
   disco(posP, idxP, 0, 0, PRACA + 1.5, 0.04, 40);
@@ -191,5 +218,6 @@ export function desenharCidade(cena, planta, altura) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(i); g.computeVertexNormals();
     const o = new THREE.Mesh(g, m); o.receiveShadow = true; o.name = nome; cena.add(o); return o;
   };
-  return [malha(pos, idx, asfalto, 'ruas'), malha(posB, idxB, buraco, 'buracos'), malha(posP, idxP, praca, 'praca')];
+  const mc = malha(posC, idxC, calcada, 'calcadas'); mc.castShadow = false;
+  return [malha(pos, idx, asfalto, 'ruas'), malha(posB, idxB, buraco, 'buracos'), malha(posP, idxP, praca, 'praca'), mc];
 }

@@ -67,12 +67,12 @@ export function criarCasa(cena, solidos, malhasSolidas, op) {
     // (02/01/2027, as fotos "Hidden Alley" do Poly Haven) parte das casas com tijolo vermelho escaneado, puro ou com
     // remendos de reboco; escolhido pelo lugar da casa, sem gastar sorteio
     const h = Math.abs(Math.sin(op.x * 12.9898 + op.z * 78.233) * 43758.5453) % 1;
-    if (deFora && h < 0.45) {
-      const tij = h < 0.28 ? 'tijolo-vermelho' : 'tijolo-reboco';
-      const mp = materialPBR(tij, { metros: 1.4, cor: 0xffffff, relevo: 1.2 }); mp.userData.metros = 1.4; return mp;
+    // (02/01/2027, a foto de referência com o M4: concreto cor de areia com remendos de tijolo à mostra)
+    if (deFora && h < 0.1) {
+      const mp = materialPBR('tijolo-reboco', { metros: 1.6, cor: new THREE.Color(0xc9c0b6), relevo: 1.2 }); mp.userData.metros = 1.6; return mp;
     }
-    const nome = sorte < 0.35 ? 'parede-quebrada' : 'reboco-gasto';
-    const cor = new THREE.Color(tom).lerp(new THREE.Color(0xa8a7a2), 0.75);
+    const nome = sorte < 0.15 ? 'parede-quebrada' : 'reboco-gasto';
+    const cor = new THREE.Color(tom).lerp(new THREE.Color(0xe2d6c0), 0.85); // (02/01/2027: o concreto claro cor de areia da referência)
     const mp = materialPBR(nome, { metros: 2.2, cor, relevo: 1.3 }); mp.userData.metros = 2.2; return mp;
     // (o concreto desenhado pelo jogo, de antes, fica como reserva)
     // eslint-disable-next-line no-unreachable
@@ -87,7 +87,7 @@ export function criarCasa(cena, solidos, malhasSolidas, op) {
   const M = {
     // (01/01/2027) o concreto de fora e de dentro é desenhado pelo jogo (texturasCanvas.js): manchas, água escorrida,
     // rachaduras, lascas e pedaços do reboco caídos com os tijolos aparecendo; 3 m por repetição, com relevo e aspereza
-    fora: reboco ? matConcreto(CORES[Math.floor(rnd() * CORES.length)], true) : matFoto('modelos/predio/parede-fora', 1.5, { color: 0xd9cfc6 }),
+    fora: matConcreto(CORES[Math.floor(rnd() * CORES.length)], true), // (02/01/2027: todas de concreto, como a foto de referência; o sorteio do reboco ficou, sem uso)
     dentro: matConcreto(0xc9c0b0),
     chao: matFoto('modelos/predio/chao', 5),
     teto: matFoto('modelos/predio/teto', 2.7),
@@ -159,6 +159,7 @@ export function criarCasa(cena, solidos, malhasSolidas, op) {
     // (01/01/2027) a porta também fica anotada: o estrago (marcas de tiro, buracos) não pode cair em cima de um vão
     if (W.nome === frente) { const i = Math.floor(n / 2), ap = W.a0 + (i + 0.5) * (comp / n); portas.push({ x: W.eixo === 'x' ? ap : W.fixo, z: W.eixo === 'x' ? W.fixo : ap, y0: 0, y1: 2.15, nx: W.eixo === 'x' ? 0 : W.fora, nz: W.eixo === 'x' ? W.fora : 0, larg: comp / n }); }
     let anterior = null;
+    W.topos = []; W.passo = passo; W.n = n;
     for (let i = 0; i < n; i++) {
       const a = W.a0 + (i + 0.5) * passo, u = (a - W.a0) / comp;
       let topo = ALTO + MURETA;
@@ -178,6 +179,7 @@ export function criarCasa(cena, solidos, malhasSolidas, op) {
       const partes = []; let y = 0;
       for (const [v0, v1] of (vaos.get(i) || []).sort((p, r) => p[0] - r[0])) { if (v0 > y + 0.05 && v0 < topo) partes.push([y, Math.min(v0, topo)]); y = Math.max(y, v1); }
       if (topo > y + 0.05) partes.push([y, topo]);
+      W.topos.push(topo);
       const chave = JSON.stringify(partes.map((p) => p.map((v) => v.toFixed(2))));
       for (const [y0, y1] of partes) {
         const h = y1 - y0, c = y0 + h / 2;
@@ -199,6 +201,34 @@ export function criarCasa(cena, solidos, malhasSolidas, op) {
         for (const s of caixas) solidos.push(s);
         anterior = { chave, caixas };
       }
+    }
+  }
+
+  // ---- (02/01/2027, a foto de referência) a faixa da laje que sai da parede em cada andar e em cima, como nos
+  // prédios de concreto; só onde a parede ainda está de pé. E antenas em cima de parte dos prédios.
+  if (laje) {
+    for (const W of PAREDES) {
+      for (let k = 1; k <= andares; k++) {
+        const yb = k * ANDAR + (k === andares ? 0.1 : 0), alto = k === andares ? 0.3 : 0.24, sai = 0.14;
+        let ini = -1;
+        for (let i = 0; i <= W.n; i++) {
+          const dePe = i < W.n && W.topos[i] > yb + alto * 0.5;
+          if (dePe && ini < 0) ini = i;
+          if (!dePe && ini >= 0) {
+            const a0 = W.a0 + ini * W.passo - (ini === 0 ? 0.14 : 0), a1 = W.a0 + i * W.passo + (i === W.n ? 0.14 : 0);
+            const c = (a0 + a1) / 2, L = a1 - a0, f = W.fixo + W.fora * (PAREDE / 2 + sai / 2 - 0.02);
+            if (W.eixo === 'x') bloco(M.dentro, L, alto, sai + PAREDE * 0.2, V(c, yb, f), null, { tom: 0.95 });
+            else bloco(M.dentro, sai + PAREDE * 0.2, alto, L, V(f, yb, c), null, { tom: 0.95 });
+            ini = -1;
+          }
+        }
+      }
+    }
+    const nAnt = rnd() < 0.5 ? 1 + Math.floor(rnd() * 2) : 0;
+    for (let k = 0; k < nAnt; k++) {
+      const ax = X0 + 1 + rnd() * (larg - 2), az = Z0 + 1 + rnd() * (fundo - 2), ha = 2 + rnd() * 1.5;
+      bloco(M.madeira, 0.05, ha, 0.05, V(ax, ALTO + ha / 2, az), null, { tom: 0.35 });
+      for (let b = 0; b < 3; b++) bloco(M.madeira, 0.9 - b * 0.2, 0.03, 0.03, V(ax, ALTO + ha - 0.25 - b * 0.3, az), [0, rnd() * 3, 0], { tom: 0.35 });
     }
   }
 

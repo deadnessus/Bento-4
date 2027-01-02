@@ -288,12 +288,12 @@ export function criarArma(cena, camera, { acertaveis, acertar, som, aoAcertar, a
       modelo.g.position.addScaledVector(lado, balanco.x * (1 - m * 0.7) + Math.sin(passos) * 0.007 * amp).addScaledVector(cima, balanco.y * (1 - m * 0.7) - Math.abs(Math.cos(passos)) * 0.006 * amp);
       if (modelo.tatico) { // o fuzil tático: embaixo à direita; mirando, o olho fica bem atrás da mira holográfica
         modelo.g.position.copy(camera.position).addScaledVector(dirCam, 0.4 - m * 0.16 - estado.coice * 0.04)
-          .addScaledVector(lado, 0.19 * (1 - m) + balanco.x * (1 - m * 0.7) + Math.sin(passos) * 0.006 * amp)
-          .addScaledVector(cima, -0.225 * (1 - m) - 0.125 * m + balanco.y * (1 - m * 0.7) - Math.abs(Math.cos(passos)) * 0.005 * amp - (estado.recarregando > 0 ? 0.08 : 0));
+          .addScaledVector(lado, 0.17 * (1 - m) + balanco.x * (1 - m * 0.7) + Math.sin(passos) * 0.006 * amp)
+          .addScaledVector(cima, -0.255 * (1 - m) - 0.125 * m + balanco.y * (1 - m * 0.7) - Math.abs(Math.cos(passos)) * 0.005 * amp - (estado.recarregando > 0 ? 0.08 : 0));
       }
       modelo.g.quaternion.copy(camera.quaternion); modelo.g.rotateY(Math.PI); // o modelo aponta para +z
       modelo.g.rotateZ(balanco.x * 2.5); modelo.g.rotateX(-balanco.y * 1.5);
-      if (modelo.tatico) modelo.g.rotateY(0.08 * (1 - m)); // o fuzil aponta um pouco para o meio da tela (mostra o lado dele, como na foto)
+      if (modelo.tatico) modelo.g.rotateY(0.05 * (1 - m)); // o fuzil aponta um pouco para o meio da tela (mostra o lado dele, como na foto)
       modelo.g.rotateX(-estado.coice * 0.25);
     } else {
       modelo.g.scale.setScalar(modelo.comprida ? 1 : 1.35);
