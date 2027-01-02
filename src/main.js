@@ -2,7 +2,7 @@
 // Controles: teclado + mouse, controle de PS4/PS5/Xbox (Gamepad API) e toque.
 // Three.js fica guardado em vendor/ (nada de fora). Gráficos em graficos.js, mundo em mundo.js, personagem em personagem.js, texturas em texturas.js.
 import * as THREE from 'three';
-import { ligarLuzAssada, LUZ as LUZ_ASSADA, ajustarLuz } from './luz-assada.js';
+import { ligarLuzAssada, ligarLuzChao, LUZ as LUZ_ASSADA, ajustarLuz } from './luz-assada.js';
 import { VENTO } from './vento.js';
 import { criarImpactos } from './impactos.js';
 import { criarBarricadas } from './barricadas.js';
@@ -33,7 +33,7 @@ const telaCarregando = (() => {
 })();
 import { materialPBR } from './pbr.js';
 import { criarGraficos, NIVEIS, CICLO, DIR_SOL } from './graficos.js';
-import { criarMundo, solidos, malhasSolidas, lugaresCaixas } from './mundo.js';
+import { criarMundo, solidos, malhasSolidas, lugaresCaixas, LUZ_CHAO } from './mundo.js';
 import { criarPersonagem } from './personagem.js';
 import { carregarModelo } from './modelo.js';
 import { criarArma, PENTE, criarModeloGranada, MODELO_DA_ARMA } from './arma.js';
@@ -251,6 +251,7 @@ const blocosCasas = [];
 }
 // a luz calculada no Blender nas casas da cidade (02/01/2027; src/luz-assada.js)
 ligarLuzAssada(blocosCasas);
+ligarLuzChao(LUZ_CHAO);
 // o baú com o aparelho de choque, numa casa sorteada (depois de aberto, aparece outro em outra casa)
 // Desde a cidade maior: 6 baús ao mesmo tempo, cada um numa casa diferente (mais os das casas secretas)
 // Desde 28/12/2026 (pedido do dono): os baús ficam só nas casas e prédios normais da cidade, um em cada 4, na

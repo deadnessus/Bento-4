@@ -15,9 +15,10 @@ import numpy as np
 
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[-5:]
 pasta, saida = args[0], args[1]
-ini = int(args[2]) if len(args) > 2 else 0
+MODO_CHAO = len(args) > 2 and args[2] == 'chao'  # (02/01/2027) 'chao': calcula a luz do chão da cidade (texturas/luz/chao.jpg)
+ini = 0 if MODO_CHAO or len(args) <= 2 else int(args[2])
 cab = json.load(open(os.path.join(pasta, 'cabecalho.json')))
-fim = int(args[3]) if len(args) > 3 else len(cab['blocos']) - 1
+fim = int(args[3]) if len(args) > 3 and not MODO_CHAO else len(cab['blocos']) - 1
 AMOSTRAS = int(args[4]) if len(args) > 4 else 48
 TAM = 1024
 ESCALA = 3.0   # o valor guardado na imagem: sqrt(luz / ESCALA) (raiz para ter mais detalhe no escuro)
@@ -124,6 +125,55 @@ def assar(o, filtro):
     bpy.ops.object.bake(type='DIFFUSE', save_mode='INTERNAL')
 
 import time
+def gravar(tot, nome, tam):
+    enc = np.sqrt(np.clip(tot / ESCALA, 0, 1))
+    out = bpy.data.images.new(nome, tam, tam, alpha=False)
+    out.colorspace_settings.name = 'Non-Color'
+    out.pixels.foreach_set(np.concatenate([enc, np.ones((tam, tam, 1), np.float32)], 2).ravel())
+    out.filepath_raw = os.path.join(saida, nome + '.png'); out.file_format = 'PNG'; out.save()
+    bpy.data.images.remove(out)
+
+if MODO_CHAO:
+    # o chão fino da cidade (600 x 600 m, a cada 1 m), visto de cima: a imagem cobre o quadrado todo
+    bpy.data.objects.remove(chao)
+    LC = 600; nc = LC + 1; TC = 2048
+    hc = np.fromfile(os.path.join(pasta, 'chao-fino.bin'), dtype=np.float32).reshape(nc, nc)
+    xs = np.arange(nc, dtype=np.float32) - LC / 2
+    X, Z = np.meshgrid(xs, xs)
+    P3 = np.stack([X.ravel(), -Z.ravel(), hc.ravel()], 1)
+    me = bpy.data.meshes.new('chao-fino')
+    me.vertices.add(nc * nc); me.vertices.foreach_set('co', P3.ravel())
+    q = np.arange(nc * nc).reshape(nc, nc)
+    a, b, c, d = q[:-1, :-1].ravel(), q[:-1, 1:].ravel(), q[1:, 1:].ravel(), q[1:, :-1].ravel()
+    quads = np.stack([a, d, c, b], 1).astype(np.int32)
+    nq = len(quads)
+    me.loops.add(nq * 4); me.loops.foreach_set('vertex_index', quads.ravel())
+    me.polygons.add(nq); me.polygons.foreach_set('loop_start', np.arange(0, nq * 4, 4, dtype=np.int32))
+    me.update(calc_edges=True)
+    uvv = np.stack([(X.ravel() + LC / 2) / LC, 1.0 - (Z.ravel() + LC / 2) / LC], 1)
+    uvl = me.uv_layers.new(name='luz'); uvl.data.foreach_set('uv', uvv[quads.ravel()].ravel())
+    fino = bpy.data.objects.new('chao-fino', me); cena.collection.objects.link(fino)
+    m = bpy.data.materials.new('chao-fino'); m.use_nodes = True; t = m.node_tree
+    t.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.5, 0.4, 0.29, 1); t.nodes['Principled BSDF'].inputs['Roughness'].default_value = 1.0
+    img = bpy.data.images.new('luz-chao', TC, TC, float_buffer=True)
+    tex = t.nodes.new('ShaderNodeTexImage'); tex.image = img; t.nodes.active = tex
+    me.materials.append(m)
+    # os blocos de casas não gravam nada aqui: tira a imagem deles do caminho
+    for o, im in objs:
+        for n in o.active_material.node_tree.nodes:
+            if n.type == 'TEX_IMAGE': n.select = False
+    t0 = time.time()
+    luz.energy = 0.0; fundo.inputs['Strength'].default_value = FORCA_CEU
+    assar(fino, {'DIRECT', 'INDIRECT'})
+    ceu = np.array(img.pixels[:], dtype=np.float32).reshape(TC, TC, 4)[:, :, :3].copy()
+    luz.energy = 4.0; fundo.inputs['Strength'].default_value = 0.0
+    assar(fino, {'INDIRECT'})
+    rebate = np.array(img.pixels[:], dtype=np.float32).reshape(TC, TC, 4)[:, :, :3]
+    tot = ceu + rebate
+    gravar(tot, 'chao', TC)
+    print(f'chão: {time.time() - t0:.0f} s, média {tot.mean():.3f} máx {tot.max():.2f}', flush=True)
+    sys.exit(0)
+
 for i in range(ini, fim + 1):
     t0 = time.time()
     o, img = objs[i]

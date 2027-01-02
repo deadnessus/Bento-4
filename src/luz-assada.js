@@ -129,3 +129,11 @@ export function ligarLuzAssada(blocos, pasta = 'texturas/luz/') {
     return ligados;
   }).catch(() => 0);
 }
+
+// a luz do chão da cidade (uma imagem vista de cima, 600 x 600 m): vai para o material do chão (src/mundo.js, LUZ_CHAO)
+export function ligarLuzChao(LUZ_CHAO, pasta = 'texturas/luz/') {
+  new THREE.TextureLoader().load(pasta + 'chao.jpg', (tex) => {
+    tex.colorSpace = THREE.NoColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter;
+    LUZ_CHAO.mapa.value = tex; LUZ_CHAO.peso.value = 1;
+  }, undefined, () => {});
+}

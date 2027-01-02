@@ -102,6 +102,9 @@ export const CASAS_SECRETAS = (() => {
   return lista;
 })();
 
+// a luz do chão da cidade calculada no Blender (02/01/2027; src/luz-assada.js, ligarLuzChao): 600 x 600 m em volta do meio
+export const LUZ_CHAO = { mapa: { value: new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1) }, peso: { value: 0 }, forca: { value: 1 } };
+LUZ_CHAO.mapa.value.needsUpdate = true;
 export function criarMundo(cena) {
   // ---- a grade (vértices a cada 10 m; o meio é plano de verdade)
   const L = N + 1, alt = new Float32Array(L * L);
@@ -204,7 +207,15 @@ export function criarMundo(cena) {
           normal = normalize(mix(normal, normalize((viewMatrix * vec4(nr, 0.0)).xyz), kRocha));
         }`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
-        { float ao = mix(1.0, tri(rochaArm, pR, wR).r, kRocha); reflectedLight.indirectDiffuse *= ao; }`);
+        { float ao = mix(1.0, tri(rochaArm, pR, wR).r, kRocha); reflectedLight.indirectDiffuse *= ao; }
+        {
+          vec2 uvL = vec2((vPosMundo.x + 300.0) / 600.0, 1.0 - (vPosMundo.z + 300.0) / 600.0);
+          float pesoL = chaoLuzPeso * (1.0 - smoothstep(250.0, 295.0, max(abs(vPosMundo.x), abs(vPosMundo.z))));
+          vec3 lz = texture2D(chaoLuz, clamp(uvL, 0.0, 1.0)).rgb; lz = lz * lz * 3.0;
+          reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, diffuseColor.rgb * lz * chaoLuzForca, pesoL);
+        }`);
+    sh.uniforms.chaoLuz = LUZ_CHAO.mapa; sh.uniforms.chaoLuzPeso = LUZ_CHAO.peso; sh.uniforms.chaoLuzForca = LUZ_CHAO.forca;
+    sh.fragmentShader = 'uniform sampler2D chaoLuz; uniform float chaoLuzPeso; uniform float chaoLuzForca;\n' + sh.fragmentShader;
   };
   mat.customProgramCacheKey = () => 'chao-montanhas';
   const chao = new THREE.Mesh(geo, mat);
