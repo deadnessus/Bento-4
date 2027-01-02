@@ -21,7 +21,7 @@ export const NIVEIS = {
 export const ORDEM_NIVEIS = ['alto', 'medio', 'baixo'];
 // o gráfico fixo do celular (pedido do dono, 28/12/2026: sem opção de gráficos, sempre o melhor): todos os efeitos
 // ligados, como no mundo plano (o mesmo baixo daquele dia, com a iluminação global, o foco e o desfoque de movimento)
-NIVEIS.celular = { pixel: 0.8, sombra: 1024, sombraLonge: 1024, ao: false, bloom: true, amostras: 0, raios: 14, foco: 0, movimento: 0, ssr: 0, gi: null, vol: 8 }; // (02/01/2027: ainda travava: sem o foco, o desfoque de movimento e os reflexos na tela, que pesam muito e pouco aparecem; ficam a luz dourada, a cor, o brilho, os raios e a poeira no ar) // (02/01/2027: ainda travava: sem a iluminação global, o efeito mais pesado) // (01/01/2027: "está travando": imagem interna um pouco menor e menos passos em cada efeito; os mesmos efeitos ligados)
+NIVEIS.celular = { pixel: 0.8, sombra: 1024, sombraLonge: 1024, ao: false, bloom: true, amostras: 0, raios: 14, foco: 0, movimento: 5, ssr: 0, gi: null, vol: 8 }; // (02/01/2027: o dono pediu o desfoque de movimento de volta) // (02/01/2027: ainda travava: sem o foco, o desfoque de movimento e os reflexos na tela, que pesam muito e pouco aparecem; ficam a luz dourada, a cor, o brilho, os raios e a poeira no ar) // (02/01/2027: ainda travava: sem a iluminação global, o efeito mais pesado) // (01/01/2027: "está travando": imagem interna um pouco menor e menos passos em cada efeito; os mesmos efeitos ligados)
 
 // direção do sol: baixo no horizonte, na frente de quem começa o jogo (para o norte, -z)
 export const DIR_SOL = new THREE.Vector3(-0.38, 0.26, -1).normalize();
