@@ -62,8 +62,16 @@ export function criarCasa(cena, solidos, malhasSolidas, op) {
   const CORES = [0xd6ccba, 0xcfc4b0, 0xc4baa8, 0xd9d0bf, 0xbdb4a4, 0xcbc2b2];
   // (01/01/2027) as paredes com as fotos escaneadas de reboco de verdade (Poly Haven, CC0), em cinza claro como a
   // foto de referência: o reboco gasto e, em parte das casas, o reboco quebrado
-  const matConcreto = (tom) => {
-    const nome = rnd() < 0.35 ? 'parede-quebrada' : 'reboco-gasto';
+  const matConcreto = (tom, deFora) => {
+    const sorte = rnd(); // (o sorteio fica igual: a forma das casas não muda e a luz calculada no Blender continua valendo)
+    // (02/01/2027, as fotos "Hidden Alley" do Poly Haven) parte das casas com tijolo vermelho escaneado, puro ou com
+    // remendos de reboco; escolhido pelo lugar da casa, sem gastar sorteio
+    const h = Math.abs(Math.sin(op.x * 12.9898 + op.z * 78.233) * 43758.5453) % 1;
+    if (deFora && h < 0.45) {
+      const tij = h < 0.28 ? 'tijolo-vermelho' : 'tijolo-reboco';
+      const mp = materialPBR(tij, { metros: 1.4, cor: 0xffffff, relevo: 1.2 }); mp.userData.metros = 1.4; return mp;
+    }
+    const nome = sorte < 0.35 ? 'parede-quebrada' : 'reboco-gasto';
     const cor = new THREE.Color(tom).lerp(new THREE.Color(0xa8a7a2), 0.75);
     const mp = materialPBR(nome, { metros: 2.2, cor, relevo: 1.3 }); mp.userData.metros = 2.2; return mp;
     // (o concreto desenhado pelo jogo, de antes, fica como reserva)
@@ -79,7 +87,7 @@ export function criarCasa(cena, solidos, malhasSolidas, op) {
   const M = {
     // (01/01/2027) o concreto de fora e de dentro é desenhado pelo jogo (texturasCanvas.js): manchas, água escorrida,
     // rachaduras, lascas e pedaços do reboco caídos com os tijolos aparecendo; 3 m por repetição, com relevo e aspereza
-    fora: reboco ? matConcreto(CORES[Math.floor(rnd() * CORES.length)]) : matFoto('modelos/predio/parede-fora', 1.5, { color: 0xd9cfc6 }),
+    fora: reboco ? matConcreto(CORES[Math.floor(rnd() * CORES.length)], true) : matFoto('modelos/predio/parede-fora', 1.5, { color: 0xd9cfc6 }),
     dentro: matConcreto(0xc9c0b0),
     chao: matFoto('modelos/predio/chao', 5),
     teto: matFoto('modelos/predio/teto', 2.7),

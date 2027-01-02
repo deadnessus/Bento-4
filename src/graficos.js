@@ -116,15 +116,15 @@ THREE.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\n varying float vFogDepth;\n
 THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\n vFogDepth = - mvPosition.z;\n vFogY = ((mvPosition.xyz - viewMatrix[3].xyz) * mat3(viewMatrix)).y;\n#endif';
 THREE.ShaderChunk.fog_pars_fragment = THREE.ShaderChunk.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth;\n varying float vFogY;');
 THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace('gl_FragColor.rgb = mix(',
-  'float nevoaBaixa = exp( - max( vFogY - 1.0, 0.0 ) * 0.045 ) * ( 1.0 - exp( - vFogDepth * 0.0065 ) ) * 0.4;\n\tfogFactor = 1.0 - ( 1.0 - fogFactor ) * ( 1.0 - nevoaBaixa );\n' +
+  'float nevoaBaixa = exp( - max( vFogY - 1.0, 0.0 ) * 0.045 ) * ( 1.0 - exp( - vFogDepth * 0.0065 ) ) * 0.15;\n\tfogFactor = 1.0 - ( 1.0 - fogFactor ) * ( 1.0 - nevoaBaixa );\n' +
   // perspectiva aérea ("aerial perspective"): o que está longe perde cor e fica azulado e mais claro, como as
   // montanhas vistas através de muito ar; o ar longe tem a cor do céu, um pouco mais azul que a névoa
-  '\tfloat ar = 1.0 - exp( - vFogDepth * 0.0022 );\n\tfloat cinzaAr = dot( gl_FragColor.rgb, vec3( 0.299, 0.587, 0.114 ) );\n\tgl_FragColor.rgb = mix( gl_FragColor.rgb, vec3( cinzaAr ), ar * 0.3 );\n\tvec3 corAr = mix( fogColor, fogColor * vec3( 0.82, 0.95, 1.22 ), 0.7 );\n\tgl_FragColor.rgb = mix( gl_FragColor.rgb, corAr, ar * 0.2 );\n\tgl_FragColor.rgb = mix(');
+  '\tfloat ar = 1.0 - exp( - vFogDepth * 0.0022 );\n\tfloat cinzaAr = dot( gl_FragColor.rgb, vec3( 0.299, 0.587, 0.114 ) );\n\tgl_FragColor.rgb = mix( gl_FragColor.rgb, vec3( cinzaAr ), ar * 0.15 );\n\tvec3 corAr = mix( fogColor, fogColor * vec3( 0.82, 0.95, 1.22 ), 0.7 );\n\tgl_FragColor.rgb = mix( gl_FragColor.rgb, corAr, ar * 0.12 );\n\tgl_FragColor.rgb = mix(');
 export const CICLO = { manha: 300, tarde: 60, noite: 300, t: 262, parado: true }; // (02/01/2027, pedido do dono: "quero o gráfico", como a foto "The Shed" do Poly Haven: a hora fica parada no fim de tarde dourado, com o sol baixo, sombras compridas e luz quente; para voltar o dia e a noite, parado: false) // (01/01/2027: começa com o sol já alto, a luz da foto de referência)
 const C = (h) => new THREE.Color(h);
 const PALETA = {
   dia: { h: C(0xd8cbbd), m: C(0xa8bad0), t: C(0x6c8cbf), n: C(0xf6f1ea), ns: C(0xa4a8b4), sol: C(0xfff1de) },
-  por: { h: C(0xd9b9b0), m: C(0xd6aab4), t: C(0x8f93b8), n: C(0xf4d8c8), ns: C(0x8a7a8c), sol: C(0xffb880) },
+  por: { h: C(0xcfc3b8), m: C(0xd6aab4), t: C(0x8f93b8), n: C(0xf4d8c8), ns: C(0x8a7a8c), sol: C(0xffb880) },
   noite: { h: C(0x1c2232), m: C(0x121a2e), t: C(0x070b18), n: C(0x2a3044), ns: C(0x141a28), sol: C(0x9fb4ff) },
 };
 export function estadoDoCiclo(t) {
@@ -187,7 +187,7 @@ export function criarGraficos(canvas, cena, camera) {
 
   // névoa que engrossa com a distância (mais fina desde que o mundo ganhou montanhas: elas ficam lá no fundo,
   // apagadas pelo ar, como montanhas de verdade vistas de longe)
-  cena.fog = new THREE.FogExp2(COR_NEVOA, 0.0017); // (01/01/2027: um pouco menos de névoa, o meio da cena mais nítido)
+  cena.fog = new THREE.FogExp2(COR_NEVOA, 0.0008); // (02/01/2027: ar limpo e nítido, como as fotos do Poly Haven) // (01/01/2027: um pouco menos de névoa, o meio da cena mais nítido)
 
   // ---- luzes
   // a luz que rebate (01/01/2027): céu azulado de cima e o chão quente de baixo, para as sombras não ficarem pretas
@@ -257,16 +257,17 @@ export function criarGraficos(canvas, cena, camera) {
       }`,
   });
   const solTela = new THREE.Vector3(), frente = new THREE.Vector3();
-  const RAIOS = { forca: 0.45 };
+  const RAIOS = { forca: 0.25 };
 
   // Correção de cor: exposição, contraste, saturação, temperatura (quente ou frio), sombras, meios-tons
   // e luzes separados (lift, gamma e gain), cantos escuros e um grão leve. Os números ficam em CORRECAO
   // (dá para mexer pelo console: __ermo.gfx.correcao).
   // (01/01/2027, "estilo Call of Duty"): mais contraste, um pouco menos de cor, sombras frias (azul-petróleo) e as
   // luzes diretas quentes, cantos escuros leves e o grão de filme
-  const CORRECAO = { exposicao: 0.92, contraste: 1.3, saturacao: 0.92, vibracao: 0.12, temperatura: 0.05, // (01/01/2027: a luz dourada e clara da foto de referência)
-    sombras: [0.012, 0.01, 0.008], // (01/01/2027: as sombras mais abertas, como na foto de referência)
-    meios: [0.99, 0.99, 1.0], luzes: [1.1, 1.0, 0.86], cantos: 0.6, grao: 0.03 };
+  // (02/01/2027, as fotos "Hidden Alley" e "The Shed" do Poly Haven: cor natural, sol quente e sombras frias e fundas)
+  const CORRECAO = { exposicao: 0.95, contraste: 1.2, saturacao: 1.02, vibracao: 0.1, temperatura: -0.01,
+    sombras: [0.0, 0.005, 0.016],
+    meios: [0.99, 0.99, 1.0], luzes: [1.08, 1.0, 0.9], cantos: 0.5, grao: 0.025 };
   // cor de filme: sombras puxando para o roxo, luzes quentes, cantos escuros e um grão leve
   const filme = new ShaderPass({
     uniforms: { tDiffuse: { value: null }, tempo: { value: 0 },
@@ -392,7 +393,7 @@ export function criarGraficos(canvas, cena, camera) {
   // ---- o dia e a noite (CICLO, lá em cima): a cada quadro o sol (ou a lua) anda e as cores mudam
   const CIC = { amb: 1, expo: 1, raios: 1, parte: 'manhã', relogio: 0 };
   const _p = { h: new THREE.Color(), m: new THREE.Color(), t: new THREE.Color(), n: new THREE.Color(), ns: new THREE.Color(), sol: new THREE.Color() };
-  const corCeuDia = new THREE.Color(0xd8c4d8), corCeuNoite = new THREE.Color(0x6a7cb8), luaDir = new THREE.Vector3();
+  const corCeuDia = new THREE.Color(0xa8bbd8), corCeuNoite = new THREE.Color(0x6a7cb8), luaDir = new THREE.Vector3();
   const sstep = THREE.MathUtils.smoothstep;
   function ciclo(dt) {
     if (!CICLO.parado) CICLO.t += dt;

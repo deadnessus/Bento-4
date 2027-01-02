@@ -22,3 +22,5 @@ Cabanas realistas das montanhas (src/cabana.js, criarCabanaReal; 28/12/2026), do
 - parede-quebrada-*, reboco-gasto-*, concreto-rachado-*, calcada-*: "Rough Plaster Broken", "Worn Plaster Wall", "Cracked Concrete" e "Concrete Pavement", Poly Haven (polyhaven.com), CC0. Usadas no beco do começo (01/01/2027).
 - tijolo-quebrado-*: "Broken Brick Wall", Poly Haven (polyhaven.com), CC0. Usada nos prédios do beco feitos no Blender (01/01/2027), com menos cor.
 - chao-cidade-*: "Dirty Concrete", Poly Haven (polyhaven.com), CC0. O chão de concreto sujo da cidade, em manchas no meio da areia (02/01/2027).
+- tijolo-vermelho-* ("Red Brick 03") e tijolo-reboco-* ("Red Brick Plaster Patch 02"): Poly Haven (polyhaven.com), CC0. Paredes de fora de parte das casas da cidade (02/01/2027).
+- luz/bloco-*.jpg: a luz que rebate nas casas da cidade, calculada no Blender (ferramentas/blender/assar-luz.py), com o sol do fim de tarde (02/01/2027).

@@ -2,6 +2,7 @@
 // Controles: teclado + mouse, controle de PS4/PS5/Xbox (Gamepad API) e toque.
 // Three.js fica guardado em vendor/ (nada de fora). Gráficos em graficos.js, mundo em mundo.js, personagem em personagem.js, texturas em texturas.js.
 import * as THREE from 'three';
+import { ligarLuzAssada, LUZ as LUZ_ASSADA, ajustarLuz } from './luz-assada.js';
 import { VENTO } from './vento.js';
 import { criarImpactos } from './impactos.js';
 import { criarBarricadas } from './barricadas.js';
@@ -248,6 +249,8 @@ const blocosCasas = [];
   const velhas = new Set(casasLonge.flatMap((c) => c.malhas));
   for (let i = malhasSolidas.length - 1; i >= 0; i--) if (velhas.has(malhasSolidas[i])) malhasSolidas.splice(i, 1);
 }
+// a luz calculada no Blender nas casas da cidade (02/01/2027; src/luz-assada.js)
+ligarLuzAssada(blocosCasas);
 // o baú com o aparelho de choque, numa casa sorteada (depois de aberto, aparece outro em outra casa)
 // Desde a cidade maior: 6 baús ao mesmo tempo, cada um numa casa diferente (mais os das casas secretas)
 // Desde 28/12/2026 (pedido do dono): os baús ficam só nas casas e prédios normais da cidade, um em cada 4, na
@@ -3183,4 +3186,4 @@ function quadro(agora) {
 requestAnimationFrame(quadro);
 
 // para testes automáticos
-window.__ermo = { estrago, objetosCidade, beco, MODO, atmosfera, fachadas, barricadas, impactos, guia, salvarJogo, carregarJogo, guardarPego, perguntarOnde, quebrarPegavel, resgate, missao, falarComPai, abrirCelaDaMissao, continuarCena, get cenaR() { return cenaR; }, praiaGuerra, solidos, gfx, fratura, CONTADORES, falarComContador, itensDaMao, postes, cabanas, praia, bau, baus, armasNoChao, pegarArma, abrirBau, usarChoque, gente, acamp, planta, falarComMedico, cena, particulas, pocas, ambiente, portas, espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, tomarDano, mundo, terreno, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };
+window.__ermo = { LUZ_ASSADA, ajustarLuz, blocosCasas, estrago, objetosCidade, beco, MODO, atmosfera, fachadas, barricadas, impactos, guia, salvarJogo, carregarJogo, guardarPego, perguntarOnde, quebrarPegavel, resgate, missao, falarComPai, abrirCelaDaMissao, continuarCena, get cenaR() { return cenaR; }, praiaGuerra, solidos, gfx, fratura, CONTADORES, falarComContador, itensDaMao, postes, cabanas, praia, bau, baus, armasNoChao, pegarArma, abrirBau, usarChoque, gente, acamp, planta, falarComMedico, cena, particulas, pocas, ambiente, portas, espalhados, voando, tacar, pegos, comecarPegar, guardarPego, largar, get estado() { return estado; }, jog, cam, ent, FIS, interativos, mochila, arma, THREE, camera, atirar, tomarDano, mundo, terreno, pegarEscada, equip, pq, porNasCostas, abrirParaquedas, abrirMochila, arena, inimigo, soldado, predio, placar, colina, lago, carros, usar: () => usarDaMao(), escolherMao, mao, bolas, explodir, explosoes, get carro() { return carro; }, entrarNoCarro, sairDoCarro, portas };
