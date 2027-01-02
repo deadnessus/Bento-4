@@ -21,3 +21,4 @@ Cabanas realistas das montanhas (src/cabana.js, criarCabanaReal; 28/12/2026), do
 - chapa-piso (metal_plate), chapa-parede (rusty_metal_02) e chapa-teto (metal_plate_02): o porão dos navios. Poly Haven, CC0.
 - parede-quebrada-*, reboco-gasto-*, concreto-rachado-*, calcada-*: "Rough Plaster Broken", "Worn Plaster Wall", "Cracked Concrete" e "Concrete Pavement", Poly Haven (polyhaven.com), CC0. Usadas no beco do começo (01/01/2027).
 - tijolo-quebrado-*: "Broken Brick Wall", Poly Haven (polyhaven.com), CC0. Usada nos prédios do beco feitos no Blender (01/01/2027), com menos cor.
+- chao-cidade-*: "Dirty Concrete", Poly Haven (polyhaven.com), CC0. O chão de concreto sujo da cidade, em manchas no meio da areia (02/01/2027).

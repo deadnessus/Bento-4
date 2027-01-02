@@ -139,14 +139,17 @@ export function criarMundo(cena) {
   const carregador = new THREE.TextureLoader();
   const foto = (nome, cor) => { const tx = carregador.load('texturas/' + nome); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.anisotropy = 8; if (cor) tx.colorSpace = THREE.SRGBColorSpace; return tx; };
   const rocha = { cor: foto('rocha-cor.jpg', true), relevo: foto('rocha-relevo.jpg'), arm: foto('rocha-arm.jpg') };
+  // (02/01/2027) o chão da cidade: o concreto sujo e empoeirado do Poly Haven ("Dirty Concrete", CC0), em manchas, como a foto de referência
+  const cidadeCor = foto('chao-cidade-cor.jpg', true), cidadeArm = foto('chao-cidade-arm.jpg');
   const mat = new THREE.MeshStandardMaterial({ ...t, roughness: 1, normalScale: new THREE.Vector2(1.4, 1.4) });
   mat.onBeforeCompile = (sh) => {
+    sh.uniforms.cidadeCor = { value: cidadeCor }; sh.uniforms.cidadeArm = { value: cidadeArm };
     sh.uniforms.rochaCor = { value: rocha.cor }; sh.uniforms.rochaRelevo = { value: rocha.relevo }; sh.uniforms.rochaArm = { value: rocha.arm };
     sh.vertexShader = 'varying vec3 vPosMundo; varying vec3 vNorMundo;\n' + sh.vertexShader
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vPosMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;')
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n vNorMundo = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = `varying vec3 vPosMundo; varying vec3 vNorMundo;
-      uniform sampler2D rochaCor, rochaRelevo, rochaArm;
+      uniform sampler2D rochaCor, rochaRelevo, rochaArm, cidadeCor, cidadeArm;
       float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float rn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
@@ -169,6 +172,11 @@ export function criarMundo(cena) {
         diffuseColor.rgb *= mix(0.78, 1.18, grande) * mix(0.9, 1.08, medio);
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.92, 0.95, 0.9), smoothstep(0.55, 0.7, medio));
         float kRocha = quantoRocha();
+        // o concreto da cidade: no plano do vale (até uns 300 m do meio), em manchas grandes, com a areia nas beiradas
+        float kCidade = (1.0 - smoothstep(270.0, 320.0, length(vPosMundo.xz))) * smoothstep(0.38, 0.55, fbm(vPosMundo.xz * 0.035 + 3.0)) * (1.0 - kRocha);
+        vec2 pC = vPosMundo.xz / 4.0;
+        vec3 corCidade = texture2D(cidadeCor, pC).rgb * vec3(1.02, 1.0, 0.96) * mix(0.9, 1.08, medio);
+        diffuseColor.rgb = mix(diffuseColor.rgb, corCidade, kCidade * 0.92);
         // a praia: areia clara perto do mar (molhada e mais escura na beira da água, com a espuma branca)
         float rMar = length(vPosMundo.xz);
         float kPraia = smoothstep(560.0, 700.0, rMar) * (1.0 - smoothstep(5.0, 16.0, vPosMundo.y));
@@ -184,7 +192,8 @@ export function criarMundo(cena) {
         float espuma = kPraia * smoothstep(-0.25, 0.0, vPosMundo.y) * (1.0 - smoothstep(0.0, 0.3, vPosMundo.y)) * smoothstep(0.35, 0.6, fbm(vPosMundo.xz * 0.6));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.94, 0.95), espuma);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = mix(roughnessFactor, tri(rochaArm, pR, wR).g, kRocha);`)
+        roughnessFactor = mix(roughnessFactor, tri(rochaArm, pR, wR).g, kRocha);
+        roughnessFactor = mix(roughnessFactor, texture2D(cidadeArm, vPosMundo.xz / 4.0).g, kCidade);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         if (kRocha > 0.01) {
           // o relevo da rocha (whiteout dos 3 lados), levado para a câmera

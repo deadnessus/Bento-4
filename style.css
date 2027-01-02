@@ -214,3 +214,11 @@ body.toque #minimapa { left: auto; right: 24px; top: 70px; bottom: auto; width: 
 body.toque #objetivo { top: 96px; max-width: 34vw; } /* no celular e no iPad a vida fica em cima: o objetivo vai logo abaixo dela */
 /* (01/01/2027) o botão pequeno da tela do começo que troca para a versão da foto */
 #btn-versao-foto { margin-top: 14px; background: transparent; border: 1px solid rgba(255,255,255,.35); color: rgba(255,255,255,.8); font-size: 13px; padding: 8px 14px; border-radius: 6px; }
+
+/* (02/01/2027) a tela preta de carregamento */
+#carregando { position: fixed; inset: 0; z-index: 9999; background: #000; color: #e8e4dc; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; transition: opacity .8s; font-family: inherit; }
+#carregando.some { opacity: 0; pointer-events: none; }
+#carregando .titulo { font-size: clamp(26px, 6vw, 54px); letter-spacing: .18em; font-weight: 300; }
+#carregando .texto { font-size: 15px; letter-spacing: .12em; opacity: .85; }
+#carregando .barra { width: min(320px, 70vw); height: 3px; background: rgba(255,255,255,.15); border-radius: 2px; overflow: hidden; }
+#carregando-barra { width: 0; height: 100%; background: #e8e4dc; transition: width .3s; }

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { carregarGLB } from './arma.js';
 
 const TIPOS = [ // nome, tamanho no chão (o lado mais comprido), quantos, sólido, faz sombra
-  ['trashbag', 0.7, 110, false, false], ['old_tyre', 0.8, 70, false, true], ['barrel_03', 0.6, 80, true, true],
+  ['trashbag', 0.7, 110, false, false], ['old_tyre', 0.8, 70, false, false], ['barrel_03', 0.6, 80, true, false],
   ['metal_jerrycan_green', 0.36, 50, false, false], ['cement_bag', 0.75, 50, false, false],
   ['concrete_road_barrier_02', 2.2, 36, true, true], ['sacos-areia', 2.8, 34, true, true],
 ];

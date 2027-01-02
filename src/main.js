@@ -11,6 +11,25 @@ import { criarEstrago } from './estrago.js';
 import { criarObjetosCidade } from './objetos-cidade.js';
 import { criarBeco, RET_BECO, BECO } from './beco.js';
 import { MODO, trocarVersao } from './modo.js';
+
+// (02/01/2027) a tela preta de carregamento: mostra quanto já carregou e some quando o jogo está pronto
+const telaCarregando = (() => {
+  const el = document.getElementById('carregando'), pct = document.getElementById('carregando-pct'), barra = document.getElementById('carregando-barra');
+  let maior = 0, fim = false, ultimo = performance.now();
+  const mostrar = (f) => { maior = Math.max(maior, Math.min(0.99, f)); if (pct) pct.textContent = Math.round(maior * 100) + '%'; if (barra) barra.style.width = (maior * 100) + '%'; };
+  THREE.DefaultLoadingManager.onProgress = (url, feitos, total) => { ultimo = performance.now(); if (total) mostrar(feitos / total * 0.95); };
+  const inicio = performance.now();
+  const sumir = () => { if (fim || !el) return; fim = true; if (pct) pct.textContent = '100%'; if (barra) barra.style.width = '100%'; setTimeout(() => el.classList.add('some'), 250); setTimeout(() => el.remove(), 1200); };
+  const conferir = () => {
+    if (fim) return;
+    const E = window.__ermo, m = THREE.DefaultLoadingManager;
+    const pronto = E && E.modelo && E.gfx && E.gfx.estado.luzImagem && performance.now() - ultimo > 1500;
+    if (!pronto) mostrar(Math.max(maior, Math.min(0.9, (performance.now() - inicio) / 40000)));
+    if (pronto || performance.now() - inicio > 90000) sumir(); else setTimeout(conferir, 300);
+  };
+  setTimeout(conferir, 500);
+  return { sumir };
+})();
 import { materialPBR } from './pbr.js';
 import { criarGraficos, NIVEIS, CICLO, DIR_SOL } from './graficos.js';
 import { criarMundo, solidos, malhasSolidas, lugaresCaixas } from './mundo.js';
