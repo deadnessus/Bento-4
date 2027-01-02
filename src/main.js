@@ -10,7 +10,7 @@ import { criarAtmosfera } from './atmosfera.js';
 import { criarEstrago } from './estrago.js';
 import { criarObjetosCidade } from './objetos-cidade.js';
 import { criarBeco, RET_BECO, BECO } from './beco.js';
-import { MODO, trocarVersao } from './modo.js';
+import { MODO } from './modo.js'; // (02/01/2027: o dono pediu para tirar o botão da versão da foto; o beco só abre com ?beco no endereço)
 
 // (02/01/2027) a tela preta de carregamento: mostra quanto já carregou e some quando o jogo está pronto
 const telaCarregando = (() => {
@@ -2954,8 +2954,6 @@ function terminarAbertura() {
     const i = itensDaMao().indexOf('Metralhadora'); if (i >= 0) { mao.sel = i; arma.estado.pronta = 0; }
   }
 }
-$('btn-versao-foto').textContent = MODO.beco ? 'Versão normal (cidade)' : 'Versão da foto (beco)';
-$('btn-versao-foto').addEventListener('click', trocarVersao);
 $('btn-pular-abertura').addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); terminarAbertura(); });
 function pausar() { if (estado !== 'jogando') return; estado = 'pausa'; teclas.clear(); mostrar('tela-pausa'); if (document.pointerLockElement) document.exitPointerLock(); }
 function continuar() { if (estado !== 'pausa') return; estado = 'jogando'; mostrar(null); if (!ehToque && ultimoDispositivo === 'teclado') canvas.requestPointerLock?.(); }
