@@ -267,7 +267,7 @@ export function criarBeco(cena, { solidos, malhasSolidas, acertaveis, altura }) 
     lista.forEach(([a, b, c], k) => { const p = new THREE.Vector3(a, b, c).applyAxisAngle(new THREE.Vector3(0, 1, 0), ang).add(new THREE.Vector3(x, y0, z)); im.setMatrixAt(k, M.compose(p, Q.setFromEuler(E.set(0, ang + (rnd() - 0.5) * 0.15, (rnd() - 0.5) * 0.1)), new THREE.Vector3(1, 1, 1))); });
     im.castShadow = im.receiveShadow = true; g.add(im); acertaveis.push(im); malhasSolidas.push(im); im.computeBoundingSphere();
     // (01/01/2027) a barricada de sacos de verdade (Sint3D, CC BY 4.0) entra no lugar das bolas quando carrega
-    objeto('sacos-areia', comp, x, z, ang, 0).then((o) => { if (o) { im.visible = false; o.scale.y *= (alt * 0.25 + 0.2) / (comp * 0.41); } });
+    objeto('sacos-areia', comp, x, z, ang, 0).then((o) => { if (o) { im.visible = false; o.scale.y *= (alt * 0.25 + 0.2) / (comp * 0.36); } });
     const c = Math.abs(Math.cos(ang)), sn = Math.abs(Math.sin(ang)), hx = comp / 2 * c + 0.2, hz = comp / 2 * sn + 0.2;
     solidos.push({ min: new THREE.Vector3(x - hx, y0, z - hz), max: new THREE.Vector3(x + hx, y0 + alt * 0.25 + 0.15, z + hz) });
   }
