@@ -88,7 +88,7 @@ export function criarGI(ShaderPass, camera, prof) {
 
 /** Luz volumétrica: o sol aparecendo no ar empoeirado, com as sombras cortando a luz. */
 export function criarVolumetrica(ShaderPass, camera, prof, sol, solLonge, DIR_SOL) {
-  const CONFIG = { ligado: true, forca: 0.5, densidade: 0.006, alcance: 90 }; // (01/01/2027: feixes de sol na poeira, sem deixar a tela leitosa)
+  const CONFIG = { ligado: true, forca: 0.32, densidade: 0.006, alcance: 90 }; // (02/01/2027: mais fraca: com o sol baixo de frente a tela ficava branca) // (01/01/2027: feixes de sol na poeira, sem deixar a tela leitosa)
   const vol = new ShaderPass({
     defines: { PASSOS: 24 },
     uniforms: { tDiffuse: { value: null }, tProf: { value: prof }, projInv: { value: new THREE.Matrix4() }, camMundo: { value: new THREE.Matrix4() },

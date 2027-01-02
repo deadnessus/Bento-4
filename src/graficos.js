@@ -120,7 +120,7 @@ THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace('gl_Frag
   // perspectiva aérea ("aerial perspective"): o que está longe perde cor e fica azulado e mais claro, como as
   // montanhas vistas através de muito ar; o ar longe tem a cor do céu, um pouco mais azul que a névoa
   '\tfloat ar = 1.0 - exp( - vFogDepth * 0.0022 );\n\tfloat cinzaAr = dot( gl_FragColor.rgb, vec3( 0.299, 0.587, 0.114 ) );\n\tgl_FragColor.rgb = mix( gl_FragColor.rgb, vec3( cinzaAr ), ar * 0.3 );\n\tvec3 corAr = mix( fogColor, fogColor * vec3( 0.82, 0.95, 1.22 ), 0.7 );\n\tgl_FragColor.rgb = mix( gl_FragColor.rgb, corAr, ar * 0.2 );\n\tgl_FragColor.rgb = mix(');
-export const CICLO = { manha: 300, tarde: 60, noite: 300, t: 150, parado: false }; // (01/01/2027: começa com o sol já alto, a luz da foto de referência)
+export const CICLO = { manha: 300, tarde: 60, noite: 300, t: 262, parado: true }; // (02/01/2027, pedido do dono: "quero o gráfico", como a foto "The Shed" do Poly Haven: a hora fica parada no fim de tarde dourado, com o sol baixo, sombras compridas e luz quente; para voltar o dia e a noite, parado: false) // (01/01/2027: começa com o sol já alto, a luz da foto de referência)
 const C = (h) => new THREE.Color(h);
 const PALETA = {
   dia: { h: C(0xd8cbbd), m: C(0xa8bad0), t: C(0x6c8cbf), n: C(0xf6f1ea), ns: C(0xa4a8b4), sol: C(0xfff1de) },
@@ -191,7 +191,7 @@ export function criarGraficos(canvas, cena, camera) {
 
   // ---- luzes
   // a luz que rebate (01/01/2027): céu azulado de cima e o chão quente de baixo, para as sombras não ficarem pretas
-  const luzCeu = new THREE.HemisphereLight(0xc9ccc8, 0xa8967c, 2.35); // (01/01/2027: como a foto: o chão claro devolve luz quente e as sombras não ficam pretas) // (sombras azuladas e chão neutro: menos marrom)
+  const luzCeu = new THREE.HemisphereLight(0xc9ccc8, 0xa8967c, 1.5); // (02/01/2027: menos luz do céu: sombras fundas, como "The Shed") // (01/01/2027: como a foto: o chão claro devolve luz quente e as sombras não ficam pretas) // (sombras azuladas e chão neutro: menos marrom)
   cena.add(luzCeu);
   // Mapas de sombras: o sol é dividido em duas luzes na mesma direção, cada uma com o seu mapa.
   // - perto (68 m em volta do jogador): mapa detalhado, refeito a cada quadro;
@@ -257,16 +257,16 @@ export function criarGraficos(canvas, cena, camera) {
       }`,
   });
   const solTela = new THREE.Vector3(), frente = new THREE.Vector3();
-  const RAIOS = { forca: 0.7 };
+  const RAIOS = { forca: 0.45 };
 
   // Correção de cor: exposição, contraste, saturação, temperatura (quente ou frio), sombras, meios-tons
   // e luzes separados (lift, gamma e gain), cantos escuros e um grão leve. Os números ficam em CORRECAO
   // (dá para mexer pelo console: __ermo.gfx.correcao).
   // (01/01/2027, "estilo Call of Duty"): mais contraste, um pouco menos de cor, sombras frias (azul-petróleo) e as
   // luzes diretas quentes, cantos escuros leves e o grão de filme
-  const CORRECAO = { exposicao: 1.2, contraste: 1.16, saturacao: 0.84, vibracao: 0.1, temperatura: 0.035, // (01/01/2027: a luz dourada e clara da foto de referência)
-    sombras: [0.05, 0.045, 0.04], // (01/01/2027: as sombras mais abertas, como na foto de referência)
-    meios: [0.99, 0.99, 1.0], luzes: [1.07, 1.01, 0.9], cantos: 0.45, grao: 0.03 };
+  const CORRECAO = { exposicao: 0.92, contraste: 1.3, saturacao: 0.92, vibracao: 0.12, temperatura: 0.05, // (01/01/2027: a luz dourada e clara da foto de referência)
+    sombras: [0.012, 0.01, 0.008], // (01/01/2027: as sombras mais abertas, como na foto de referência)
+    meios: [0.99, 0.99, 1.0], luzes: [1.1, 1.0, 0.86], cantos: 0.6, grao: 0.03 };
   // cor de filme: sombras puxando para o roxo, luzes quentes, cantos escuros e um grão leve
   const filme = new ShaderPass({
     uniforms: { tDiffuse: { value: null }, tempo: { value: 0 },

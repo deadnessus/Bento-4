@@ -2879,7 +2879,7 @@ function carregarJogo() {
   (d.baus || []).forEach((v, i) => { const b = baus[i]; if (v && b) { b.aberto = true; b.grupo.visible = false; } });
   (d.armas || []).forEach((v, i) => { const a = armasNoChao[i]; if (v && a) { a.pega = true; a.g.visible = false; } });
   (d.cabanas || []).forEach((v, i) => { if (v && cabanas[i]) cabanas[i].revelada = true; });
-  if (typeof d.hora === 'number') CICLO.t = d.hora;
+  if (typeof d.hora === 'number' && !CICLO.parado) CICLO.t = d.hora; // (com a hora parada no fim de tarde, o jogo salvo não muda a hora)
   // as coisas soltas: cada uma no lugar onde estava (as pegas na mão e na mochila, as quebradas somem)
   if (d.coisas) {
     pegos.mao.length = 0; pegos.mochila.length = 0;
